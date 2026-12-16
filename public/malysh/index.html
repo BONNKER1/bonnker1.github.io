@@ -109,16 +109,29 @@
   .tile.selected{outline:4px solid var(--accent);outline-offset:3px;transform:translateY(-4px) rotate(-2deg)}
   .tile.drag-ghost{position:fixed;z-index:9999;pointer-events:none;margin:0;transform:scale(1.08) rotate(2deg);box-shadow:0 18px 28px #24372b47;opacity:.97;cursor:grabbing}
   .tile.hidden{visibility:hidden}
+  .level-three{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(12px,2.5vmin,22px)}
+  .memory-head{width:min(100%,680px);padding:clamp(8px,1.8vmin,16px) clamp(14px,3vmin,24px);border:3px solid #fff;border-radius:24px;background:var(--card);box-shadow:0 12px 30px #6b938d2e}
+  .memory-title{font-size:clamp(1.2rem,3.4vmin,1.9rem);font-weight:950;letter-spacing:-.02em;line-height:1.1;margin:2px 0 4px}
+  .memory-grid{width:min(100%,660px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,1.8vmin,16px)}
+  .memory-card{appearance:none;border:0;padding:0;background:transparent;width:100%;aspect-ratio:4/5;perspective:700px;cursor:pointer;touch-action:manipulation}
+  .memory-inner{display:block;position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .38s cubic-bezier(.2,.75,.3,1)}
+  .memory-card.flipped .memory-inner,.memory-card.matched .memory-inner{transform:rotateY(180deg)}
+  .memory-face{position:absolute;inset:0;display:grid;place-items:center;border-radius:clamp(12px,1.8vmin,20px);border:3px solid #fff;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 4px 0 #b9c9bd,0 8px 18px #6b938d24;overflow:hidden}
+  .memory-back{background:radial-gradient(circle at 28% 22%,#ffdfbd 0 14%,transparent 15%),radial-gradient(circle at 76% 74%,#ffcf9f 0 12%,transparent 13%),linear-gradient(145deg,#ffb98f,#ff9b6e);color:#fff;font-size:clamp(30px,5.4vmin,48px);font-weight:950;text-shadow:0 2px 0 #d95f3b}
+  .memory-front{transform:rotateY(180deg);background:#fffdf6;font-size:clamp(32px,6vmin,56px);line-height:1}
+  .memory-card.matched .memory-front{background:#e9f9df;border-color:#9bd294;box-shadow:0 0 0 4px #ffffff9c,0 4px 0 #8fc58a}
+  .memory-card.matched{pointer-events:none}
+  .memory-card.wrong{animation:shake .34s ease}
   .overlay{position:absolute;inset:0;z-index:30;display:grid;place-items:center;padding:clamp(8px,2vmin,20px);background:#24372b36;backdrop-filter:blur(3px);transition:opacity .18s}
   .overlay[hidden]{display:none}
   .panel{
-    width:min(100%,600px);max-height:100%;overflow-y:auto;text-align:center;padding:clamp(14px,3vmin,28px) clamp(14px,3.5vmin,34px);
+    width:min(100%,680px);max-height:100%;overflow-y:auto;text-align:center;padding:clamp(14px,3vmin,28px) clamp(14px,3.5vmin,34px);
     border:4px solid #fff;border-radius:28px;background:#fffdf8f2;box-shadow:0 18px 50px #24372b40;
   }
   .mascot{display:block;width:clamp(72px,13vmin,108px);height:auto;margin:0 auto 2px;filter:drop-shadow(0 5px 5px #0000001c)}
   .panel h2{margin:0 0 6px;font-size:clamp(1.35rem,3.4vw,1.85rem);letter-spacing:-.03em}
   .panel p{margin:0 auto 16px;max-width:470px;color:var(--muted);line-height:1.4;font-size:clamp(.86rem,2.1vmin,1rem);font-weight:650}
-  .level-picker{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 14px}
+  .level-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:4px 0 14px}
   .level-card{
     appearance:none; display:flex;align-items:center;gap:10px;min-height:84px;padding:10px 12px;text-align:left;
     background:#fff;border:3px solid #ffe0b8;border-radius:18px;box-shadow:0 4px 0 #efd8bf;cursor:pointer;color:var(--ink);
@@ -126,9 +139,11 @@
   }
   .level-card:hover{transform:translateY(-2px);box-shadow:0 6px 0 #efd8bf}
   .level-card:active{transform:translateY(2px);box-shadow:0 2px 0 #efd8bf}
-  .level-card:last-child{border-color:#bfe5f2;box-shadow:0 4px 0 #b2d7e2}
+  .level-card:nth-child(2){border-color:#bfe5f2;box-shadow:0 4px 0 #b2d7e2}
+  .level-card:nth-child(3){border-color:#d8c8f6;box-shadow:0 4px 0 #c8b4e8}
   .lc-badge{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border-radius:50%;background:var(--accent);color:#fff;font-size:1.2rem;font-weight:950;box-shadow:0 2px 0 var(--accent-dark)}
-  .level-card:last-child .lc-badge{background:#49b8d8;box-shadow:0 2px 0 #2d8fa9}
+  .level-card:nth-child(2) .lc-badge{background:#49b8d8;box-shadow:0 2px 0 #2d8fa9}
+  .level-card:nth-child(3) .lc-badge{background:#9b7ad8;box-shadow:0 2px 0 #7456b8}
   .lc-text{display:flex;flex-direction:column;min-width:0;line-height:1.15}
   .lc-text strong{font-size:clamp(.88rem,2.2vmin,1.02rem)}
   .lc-text small{font-size:clamp(.66rem,1.65vmin,.78rem);color:var(--muted);font-weight:650;margin-top:3px}
@@ -173,8 +188,11 @@
     .prompt-help{font-size:.75rem}
     .keyboard{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
     .key{height:clamp(38px,7.2vh,52px);font-size:clamp(16px,5.2vw,22px);border-radius:10px}
-    .level-one,.level-two{gap:10px}
+    .level-one,.level-two,.level-three{gap:10px}
     .word-title{font-size:clamp(1.5rem,8vw,2.2rem)}
+    .memory-grid{width:100%;gap:7px}
+    .memory-face{border-width:2px;border-radius:12px}
+    .memory-head{padding:8px 12px;border-radius:18px}
     .slot,.tile{width:clamp(46px,13vw,64px);height:clamp(54px,15vw,78px);font-size:clamp(22px,7vw,34px)}
     .tray-block{padding:5px 8px;border-radius:16px}
     .tray{min-height:clamp(54px,15vw,78px);gap:8px}
@@ -218,13 +236,16 @@
       <div class="panel">
         <img class="mascot" id="mascot" alt="" aria-hidden="true">
         <h2 id="overlay-title">Малыш: Весёлые буквы</h2>
-        <p id="overlay-copy">Игра из двух уровней: на первом нажимай на буквы, на втором — перетаскивай их в окошки.</p>
+        <p id="overlay-copy">Игра из трёх уровней: нажимай на буквы, перетаскивай их в окошки и находи одинаковые карточки.</p>
         <div class="level-picker" id="level-picker">
           <button class="level-card" type="button" data-level="1">
-            <span class="lc-badge">1</span><span class="lc-text"><strong>Нажми букву</strong><small>5 заданий на узнавание букв</small></span><span class="lc-icon" aria-hidden="true">🔤</span>
+            <span class="lc-badge">1</span><span class="lc-text"><strong>Нажми букву</strong><small>5 заданий на узнавание</small></span><span class="lc-icon" aria-hidden="true">🔤</span>
           </button>
           <button class="level-card" type="button" data-level="2">
-            <span class="lc-badge">2</span><span class="lc-text"><strong>Перетащи буквы</strong><small>3 слова — тяни буквы в окошки</small></span><span class="lc-icon" aria-hidden="true">🖐️</span>
+            <span class="lc-badge">2</span><span class="lc-text"><strong>Перетащи буквы</strong><small>3 слова в окошках</small></span><span class="lc-icon" aria-hidden="true">🖐️</span>
+          </button>
+          <button class="level-card" type="button" data-level="3">
+            <span class="lc-badge">3</span><span class="lc-text"><strong>Найди пару</strong><small>4 пары карточек</small></span><span class="lc-icon" aria-hidden="true">🧩</span>
           </button>
         </div>
         <div class="panel-actions" id="panel-actions" hidden>
@@ -272,6 +293,12 @@
     { word:'КОТ', emoji:'🐱' },
     { word:'ДОМ', emoji:'🏠' },
     { word:'ЛИСА', emoji:'🦊' }
+  ];
+  const LEVEL_THREE_PAIRS = [
+    { emoji:'🐱', word:'Кошка' },
+    { emoji:'🐶', word:'Собака' },
+    { emoji:'🍎', word:'Яблоко' },
+    { emoji:'🦊', word:'Лиса' }
   ];
   const LETTER_NAMES = {
     'А':'а','Б':'бэ','В':'вэ','Г':'гэ','Д':'дэ','Е':'е','Ё':'ё','Ж':'жэ','З':'зэ','И':'и','Й':'и краткое',
@@ -326,7 +353,10 @@
     selectedTile: null,
     lock: false,
     currentWord: null,
-    wordLetters: []
+    wordLetters: [],
+    matchedPairs: 0,
+    flippedCards: [],
+    memoryLock: false
   };
 
   let audioCtx = null;
@@ -387,27 +417,29 @@
     el.sound.setAttribute('aria-pressed', String(soundOn));
   }
   function updateHud() {
-    el.level.textContent = state.phase === 'intro' ? '—' : `${state.level} / 2`;
+    el.level.textContent = state.phase === 'intro' ? '—' : `${state.level} / 3`;
     el.score.textContent = String(state.stars);
     if (state.phase === 'playing1') el.progress.textContent = `${state.roundIndex} / ${LEVEL_ONE_TASKS.length}`;
     else if (state.phase === 'playing2') el.progress.textContent = `${state.wordIndex} / ${LEVEL_TWO_WORDS.length}`;
-    else if (state.phase === 'levelComplete') el.progress.textContent = `${LEVEL_ONE_TASKS.length} / ${LEVEL_ONE_TASKS.length}`;
-    else if (state.phase === 'gameComplete') el.progress.textContent = `${LEVEL_TWO_WORDS.length} / ${LEVEL_TWO_WORDS.length}`;
+    else if (state.phase === 'playing3') el.progress.textContent = `${state.matchedPairs} / ${LEVEL_THREE_PAIRS.length}`;
+    else if (state.phase === 'levelComplete') el.progress.textContent = state.level === 1 ? `${LEVEL_ONE_TASKS.length} / ${LEVEL_ONE_TASKS.length}` : `${LEVEL_TWO_WORDS.length} / ${LEVEL_TWO_WORDS.length}`;
+    else if (state.phase === 'gameComplete') el.progress.textContent = `${LEVEL_THREE_PAIRS.length} / ${LEVEL_THREE_PAIRS.length}`;
     else el.progress.textContent = '—';
   }
   function setSubtitle(text) { el.subtitle.textContent = text; }
 
   function buildStartScreen() {
     state.phase = 'intro'; state.level = 1; state.stars = 0; state.roundIndex = 0; state.wordIndex = 0; state.filled = 0; state.lock = false; state.currentWord = null;
+    state.matchedPairs = 0; state.flippedCards = []; state.memoryLock = false;
     clearConfetti(); el.area.innerHTML = '';
     updateHud(); setSubtitle('Учим буквы — играем вместе'); el.hint.textContent = 'Выбери уровень — и вперёд!';
     el.levelPicker.hidden = false;
     el.panelActions.hidden = true;
     el.mascot.hidden = false;
     el.overlayTitle.textContent = title;
-    el.overlayCopy.textContent = 'Игра из двух уровней: сначала нажимай на буквы, а потом перетаскивай их в окошки и собирай слова.';
+    el.overlayCopy.textContent = 'Игра из трёх уровней: нажимай на буквы, перетаскивай их в окошки и находи одинаковые карточки.';
     el.overlay.hidden = false;
-    announce('Выбери уровень: нажми букву или перетащи буквы.');
+    announce('Выбери уровень: нажми букву, перетащи буквы или найди пару.');
   }
 
   function hideOverlay() { el.overlay.hidden = true; }
@@ -431,6 +463,7 @@
 
   function startLevelOne() {
     state.phase = 'playing1'; state.level = 1; state.stars = 0; state.roundIndex = 0; state.filled = 0; state.lock = false;
+    state.matchedPairs = 0; state.flippedCards = []; state.memoryLock = false;
     setSubtitle('Уровень 1 · Нажми букву'); el.hint.textContent = 'Нажми на букву, с которой начинается слово · Можно печатать на клавиатуре';
     clearConfetti(); hideOverlay(); updateHud(); renderLevelOneRound();
   }
@@ -438,8 +471,16 @@
   function startLevelTwo(keepStars = false) {
     if (!keepStars) state.stars = 0;
     state.phase = 'playing2'; state.level = 2; state.wordIndex = 0; state.filled = 0; state.lock = false;
+    state.matchedPairs = 0; state.flippedCards = []; state.memoryLock = false;
     setSubtitle('Уровень 2 · Перетащи буквы'); el.hint.textContent = 'Перетащи буквы в пустые окошки — пальчиком или мышкой';
     clearConfetti(); hideOverlay(); updateHud(); renderLevelTwoWord();
+  }
+
+  function startLevelThree(keepStars = false) {
+    if (!keepStars) state.stars = 0;
+    state.phase = 'playing3'; state.level = 3; state.matchedPairs = 0; state.flippedCards = []; state.memoryLock = false; state.lock = false;
+    setSubtitle('Уровень 3 · Найди пару'); el.hint.textContent = 'Открывай по две карточки и находи одинаковые картинки';
+    clearConfetti(); hideOverlay(); updateHud(); renderLevelThree();
   }
 
   function renderLevelOneRound() {
@@ -509,7 +550,7 @@
   }
 
   function renderLevelTwoWord() {
-    if (state.wordIndex >= LEVEL_TWO_WORDS.length) { finishGame(); return; }
+    if (state.wordIndex >= LEVEL_TWO_WORDS.length) { finishLevelTwo(); return; }
     const item = LEVEL_TWO_WORDS[state.wordIndex];
     state.currentWord = item; state.filled = 0; state.selectedTile = null; state.lock = false;
     state.wordLetters = shuffleWordLetters(item.word);
@@ -654,16 +695,79 @@
     speak(`${word.toLowerCase()}. Молодец!`);
     setTimeout(() => {
       state.wordIndex += 1;
-      if (state.wordIndex >= LEVEL_TWO_WORDS.length) finishGame(); else { state.lock = false; renderLevelTwoWord(); }
+      if (state.wordIndex >= LEVEL_TWO_WORDS.length) finishLevelTwo(); else { state.lock = false; renderLevelTwoWord(); }
     }, 1250);
   }
 
+  function finishLevelTwo() {
+    state.phase = 'levelComplete'; state.level = 2; updateHud();
+    el.hint.textContent = 'Уровень 2 пройден — теперь найди пары карточек!';
+    burstConfetti(20);
+    showOverlay('Уровень 2 пройден!', `Все слова собраны! У тебя ${state.stars} ${starWord(state.stars)}. Теперь — уровень 3: найди одинаковые карточки.`, 'Дальше: уровень 3 →', () => startLevelThree(true), 'Повторить уровень 2', () => startLevelTwo(true));
+    setTimeout(() => speak('Уровень два пройден! Молодец!'), 250);
+  }
+
+  function renderLevelThree() {
+    el.area.innerHTML = `<div class="level-three">
+      <div class="memory-head">
+        <div class="prompt-kicker">Найди пару</div>
+        <div class="memory-title">Открой две одинаковые карточки</div>
+        <div class="prompt-help">Найдено пар: <b id="pair-count">0</b> из ${LEVEL_THREE_PAIRS.length}</div>
+      </div>
+      <div class="memory-grid" id="memory-grid" aria-label="Карточки для поиска пар"></div>
+    </div>`;
+    const deck = [];
+    LEVEL_THREE_PAIRS.forEach((pair, index) => { deck.push({ pair, index }); deck.push({ pair, index }); });
+    const shuffled = shuffle(deck, makeRandom((Number(config.seed) || 1) + 911));
+    const grid = document.getElementById('memory-grid');
+    shuffled.forEach(item => {
+      const card = document.createElement('button');
+      card.type = 'button'; card.className = 'memory-card'; card.dataset.pair = String(item.index);
+      card.setAttribute('aria-label', 'Закрытая карточка');
+      card.innerHTML = `<span class="memory-inner"><span class="memory-face memory-back" aria-hidden="true">?</span><span class="memory-face memory-front" aria-hidden="true">${item.pair.emoji}</span></span>`;
+      card.addEventListener('click', () => handleMemoryCard(card));
+      grid.appendChild(card);
+    });
+    updateHud();
+    announce(`Найди пару: открой две одинаковые карточки. Всего ${LEVEL_THREE_PAIRS.length} пары.`);
+    setTimeout(() => speak('Найди одинаковые карточки'), 250);
+  }
+
+  function handleMemoryCard(card) {
+    if (state.phase !== 'playing3' || state.memoryLock || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+    card.classList.add('flipped');
+    state.flippedCards.push(card);
+    playPop();
+    if (state.flippedCards.length < 2) { announce('Открой ещё одну карточку.'); return; }
+    state.memoryLock = true;
+    const [first, second] = state.flippedCards;
+    if (first.dataset.pair === second.dataset.pair) {
+      const pair = LEVEL_THREE_PAIRS[Number(first.dataset.pair)];
+      setTimeout(() => {
+        first.classList.add('matched'); second.classList.add('matched');
+        state.matchedPairs += 1; state.stars += 2; updateScore(); updateHud();
+        const counter = document.getElementById('pair-count');
+        if (counter) counter.textContent = String(state.matchedPairs);
+        playSuccess();
+        announce(`Пара «${pair.word}» найдена!`); speak(`${pair.word}. Молодец!`);
+        state.flippedCards = []; state.memoryLock = false;
+        if (state.matchedPairs >= LEVEL_THREE_PAIRS.length) setTimeout(finishGame, 700);
+      }, 450);
+    } else {
+      setTimeout(() => { first.classList.add('wrong'); second.classList.add('wrong'); playWrong(); }, 250);
+      setTimeout(() => {
+        first.classList.remove('flipped', 'wrong'); second.classList.remove('flipped', 'wrong');
+        state.flippedCards = []; state.memoryLock = false; announce('Попробуй ещё — открой две другие карточки.');
+      }, 1000);
+    }
+  }
+
   function finishGame() {
-    state.phase = 'gameComplete'; updateHud();
-    el.hint.textContent = 'Ура! Все слова собраны!';
-    burstConfetti(34);
-    showOverlay('Ура! Все слова собраны!', `У тебя ${state.stars} ${starWord(state.stars)}! Сыграй ещё раз или выбери уровень.`, 'Играть снова', startLevelOne, 'Выбрать уровень', buildStartScreen);
-    setTimeout(() => speak('Ура! Все слова собраны! Ты молодец!'), 250);
+    state.phase = 'gameComplete'; state.level = 3; updateHud();
+    el.hint.textContent = 'Ура! Все уровни пройдены!';
+    burstConfetti(40);
+    showOverlay('Ура! Все уровни пройдены!', `Все пары найдены! У тебя ${state.stars} ${starWord(state.stars)}. Сыграй ещё раз или выбери уровень.`, 'Играть снова', startLevelOne, 'Выбрать уровень', buildStartScreen);
+    setTimeout(() => speak('Ура! Все уровни пройдены! Ты молодец!'), 250);
   }
 
   function burstConfetti(count = 24) {
@@ -705,7 +809,7 @@
   document.querySelectorAll('.level-card').forEach(card => {
     card.addEventListener('click', () => {
       const level = Number(card.dataset.level);
-      if (level === 1) startLevelOne(); else startLevelTwo(false);
+      if (level === 1) startLevelOne(); else if (level === 2) startLevelTwo(false); else startLevelThree(false);
     });
   });
   window.addEventListener('keydown', onPhysicalKey);
@@ -734,6 +838,9 @@
     word: state.currentWord ? state.currentWord.word : null,
     filled: state.filled,
     slots: [...document.querySelectorAll('.slot')].map(slot => ({ letter: slot.dataset.letter, filled: slot.classList.contains('filled') })),
+    matchedPairs: state.matchedPairs,
+    pairGoal: LEVEL_THREE_PAIRS.length,
+    memoryCards: [...document.querySelectorAll('.memory-card')].map(card => ({ pair: Number(card.dataset.pair), flipped: card.classList.contains('flipped'), matched: card.classList.contains('matched') })),
     stage: { width: el.stage.clientWidth, height: el.stage.clientHeight }
   });
 })();
