@@ -7,7 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Малыш">
-<title>Малыш: Весёлые буквы</title>
+<meta name="description" content="Малыш: Учимся играя — офлайн игра для детей: буквы, слова, память, счёт, цвета, логика, пазлы, животные и числа.">
+<title>Малыш: Учимся играя</title>
 <style>
   :root{
     color-scheme:light;
@@ -213,6 +214,220 @@
   }
   @media(max-width:380px){.hint{display:none}.key{height:36px}}
   @media(prefers-reduced-motion:reduce){.overlay{transition:none}*,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important}}
+
+/* ===== v004: расширенная версия ===== */
+  :root{--gold:#e8a200}
+  .prompt-body,.word-info{flex:1 1 auto}
+  .speak-btn{appearance:none;flex:0 0 auto;width:44px;height:44px;border-radius:50%;border:2px solid #ffd9c7;background:#fff;font-size:1.25rem;line-height:1;display:grid;place-items:center;cursor:pointer;box-shadow:0 3px 0 #efd8bf;padding:0;margin-left:auto;touch-action:manipulation}
+  .speak-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #efd8bf}
+  .prompt-word.small-title{font-size:clamp(1.15rem,3.2vmin,1.9rem)}
+  .mascot.celebrate{animation:mascotBounce .6s ease}
+  .memory-head{display:flex;align-items:center;gap:10px}
+  .memory-info{flex:1 1 auto;min-width:0;text-align:left}
+  .result-stars{font-size:clamp(2rem,7vmin,3.1rem);letter-spacing:.08em;line-height:1;margin:2px 0 12px;color:var(--gold);text-shadow:0 2px 0 #fff}
+  .panel{width:min(100%,720px)}
+  .level-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:4px 0 12px}
+  .level-picker .level-card{
+    --lcb:#ffe0b8;--lc:#efd8bf;--lca:#ff8a65;
+    position:relative;appearance:none;display:flex;flex-direction:column;align-items:center;gap:3px;
+    min-height:96px;padding:12px 8px 7px;text-align:center;background:#fff;border:3px solid var(--lcb);
+    border-radius:18px;box-shadow:0 4px 0 var(--lc);cursor:pointer;color:var(--ink);
+    transition:transform .12s,box-shadow .12s;
+  }
+  .level-picker .level-card:hover{transform:translateY(-2px);box-shadow:0 6px 0 var(--lc)}
+  .level-picker .level-card:active{transform:translateY(2px);box-shadow:0 2px 0 var(--lc)}
+  .level-picker .level-card[data-color="blue"]{--lcb:#bfe5f2;--lc:#b2d7e2;--lca:#2d8fa9}
+  .level-picker .level-card[data-color="purple"]{--lcb:#d8c8f6;--lc:#c8b4e8;--lca:#7456b8}
+  .level-picker .level-card[data-color="green"]{--lcb:#c4ecc8;--lc:#b2ddb7;--lca:#2f8c45}
+  .level-picker .level-card[data-color="pink"]{--lcb:#ffd0e2;--lc:#efb6cd;--lca:#c24a7f}
+  .level-picker .level-card[data-color="teal"]{--lcb:#bfe9e2;--lc:#a9d9d1;--lca:#1f8176}
+  .level-picker .lc-num{position:absolute;top:6px;left:9px;font-size:.66rem;font-weight:900;color:var(--lca);opacity:.9}
+  .level-picker .lc-icon{font-size:clamp(1.5rem,4vmin,1.9rem);line-height:1;margin:2px 0 0}
+  .level-picker .lc-text{display:flex;flex-direction:column;gap:1px;line-height:1.12;min-width:0}
+  .level-picker .lc-text strong{font-size:clamp(.8rem,2vmin,.96rem)}
+  .level-picker .lc-text small{font-size:clamp(.62rem,1.55vmin,.74rem);color:var(--muted);font-weight:650;margin-top:0}
+  .level-picker .lc-rating{font-size:clamp(.66rem,1.7vmin,.8rem);letter-spacing:.05em;margin-top:auto;color:var(--gold);font-weight:900}
+  .medals-wrap{margin:0 0 8px}
+  .medals-title{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;font-weight:900;color:var(--muted);margin-bottom:5px}
+  .medals-title span{color:var(--ink)}
+  .medals{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+  .medal{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:1rem;background:#eef3ee;border:2px solid #dbe6dc;filter:grayscale(1);opacity:.6}
+  .medal.earned{background:#fff7d6;border-color:#ffd45e;filter:none;opacity:1;box-shadow:0 2px 0 #e9c75a}
+  .parent-link{appearance:none;border:0;background:transparent;color:var(--muted);font-weight:800;font-size:.78rem;text-decoration:underline;cursor:pointer;padding:8px 10px;border-radius:10px}
+  .parent-link:hover{color:var(--ink)}
+  @media(max-width:640px){
+    .overlay{padding:clamp(8px,2.4vmin,16px)}
+    .panel{max-height:calc(100% - 4px);padding:10px 12px;border-radius:20px}
+    .mascot{width:56px;margin-bottom:0}
+    .panel h2{font-size:1.2rem;margin-bottom:3px}
+    .panel p{margin-bottom:8px;font-size:.78rem;line-height:1.3}
+    .result-stars{font-size:2.2rem;margin:2px 0 8px}
+    .medals-wrap{margin-bottom:5px}
+    .medals-title{font-size:.62rem;margin-bottom:3px}
+    .medal{width:26px;height:26px;font-size:.8rem}
+    .level-picker{gap:6px;margin:3px 0 7px}
+    .level-picker .level-card{min-height:64px;padding:8px 4px 4px;gap:1px;border-radius:12px}
+    .level-picker .lc-icon{font-size:1.15rem;margin:0}
+    .level-picker .lc-text strong{font-size:.76rem}
+    .level-picker .lc-rating{font-size:.62rem}
+    .parent-link{padding:4px 8px;font-size:.72rem}
+    .panel-actions{gap:8px}
+    button.primary,button.secondary{min-height:42px;padding:8px 16px;font-size:.88rem}
+    .parent-stats li{padding:5px 8px;font-size:.72rem}
+    .setting-row{padding:6px 10px;font-size:.78rem}
+  }
+  @media(max-width:360px){
+    .overlay{padding:6px}
+    .panel{padding:8px 10px}
+    .mascot{width:44px}
+    .panel h2{font-size:1.08rem}
+    .panel p{font-size:.7rem;margin-bottom:6px}
+    .medal{width:22px;height:22px;font-size:.72rem}
+    .level-picker .level-card{min-height:56px;padding:7px 3px 3px}
+    .level-picker .lc-icon{font-size:1rem}
+    .level-picker .lc-text strong{font-size:.68rem}
+    .level-picker .lc-rating{font-size:.56rem}
+  }
+  .level-count,.level-odd,.level-color{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2.2vmin,20px)}
+  .count-field{width:min(100%,760px);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:clamp(6px,1.8vmin,18px);padding:clamp(8px,1.8vmin,16px) clamp(10px,2.5vmin,24px);min-height:clamp(84px,18vmin,150px);border-radius:24px;background:#ffffffb8;border:3px solid #fff;box-shadow:0 10px 26px #6b938d26}
+  .count-item{font-size:clamp(34px,8vmin,66px);line-height:1;filter:drop-shadow(0 4px 5px #00000018);animation:pop .32s both}
+  .number-options{width:min(100%,620px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,1.8vmin,14px)}
+  .num-btn{appearance:none;border:0;height:clamp(56px,11vmin,84px);border-radius:clamp(14px,2.4vmin,22px);font-weight:950;font-size:clamp(26px,5.6vmin,42px);color:#31463a;background:#fff;box-shadow:0 5px 0 #b9c9bd;cursor:pointer;touch-action:manipulation;transition:transform .08s,box-shadow .08s,background .15s}
+  .num-btn:nth-child(4n+1){background:#fff1bd;box-shadow:0 5px 0 #d2b66a}
+  .num-btn:nth-child(4n+2){background:#dcf4ff;box-shadow:0 5px 0 #8dbccd}
+  .num-btn:nth-child(4n+3){background:#ffe1e8;box-shadow:0 5px 0 #d5a3ae}
+  .num-btn:nth-child(4n){background:#e5f7d6;box-shadow:0 5px 0 #a2c68d}
+  .num-btn:active{transform:translateY(3px);box-shadow:0 2px 0 #b9c9bd}
+  .num-btn.correct{background:#92e39d !important;box-shadow:0 0 0 4px #ffffffb0,0 5px 0 #4f9c60 !important;animation:pop .4s ease}
+  .num-btn.wrong{animation:shake .34s ease}
+  .baskets{width:min(100%,760px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(6px,1.6vmin,14px)}
+  .basket{appearance:none;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;padding:6px 4px 8px;border:3px solid #fff;border-radius:20px;background:#ffffffc9;box-shadow:0 8px 22px #6b938d20;cursor:pointer;touch-action:manipulation;color:var(--ink);transition:transform .12s,box-shadow .12s,background .12s}
+  .basket.over{transform:translateY(-4px) scale(1.03);background:#fff;box-shadow:0 0 0 4px var(--c),0 10px 22px #6b938d2e}
+  .basket.ok{animation:pop .4s ease}
+  .basket.wrong{animation:shake .34s ease}
+  .basket-balls{display:flex;align-items:center;justify-content:center;gap:4px;height:clamp(22px,3.4vmin,28px)}
+  .basket-ball{width:clamp(15px,2.6vmin,20px);height:clamp(15px,2.6vmin,20px);border-radius:50%;background:radial-gradient(circle at 32% 28%,#ffffffd9 0 14%,transparent 15%),radial-gradient(circle at 50% 45%,var(--l),var(--c) 72%);box-shadow:0 2px 0 var(--cd);animation:pop .3s ease}
+  .basket-shape{display:block;width:min(100%,96px)}
+  .basket-shape svg{display:block;width:100%;height:auto}
+  .basket-label{font-size:clamp(.62rem,1.7vmin,.85rem);font-weight:900;color:var(--cd);letter-spacing:-.01em}
+  .ball-tray{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:clamp(6px,1.6vmin,14px);min-height:clamp(50px,10vmin,72px)}
+  .ball{appearance:none;padding:0;border:0;width:clamp(42px,7.4vmin,62px);height:clamp(42px,7.4vmin,62px);border-radius:50%;background:radial-gradient(circle at 32% 28%,#ffffffd9 0 13%,transparent 14%),radial-gradient(circle at 50% 45%,var(--l),var(--c) 72%);box-shadow:0 5px 0 var(--cd),0 8px 14px #6b938d2e;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .12s,box-shadow .12s}
+  .ball:active{cursor:grabbing}
+  .ball.selected{outline:4px solid var(--accent);outline-offset:3px;transform:translateY(-4px) scale(1.05)}
+  .ball.drag-ghost{position:fixed;z-index:9999;pointer-events:none;margin:0;transform:scale(1.12);opacity:.97;box-shadow:0 14px 22px #24372b3d}
+  .ball.hidden{visibility:hidden}
+  .ball.wrong{animation:shake .34s ease}
+  .odd-grid{width:min(100%,660px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,1.8vmin,16px)}
+  .odd-card{appearance:none;display:grid;place-items:center;aspect-ratio:1.35/1;border:3px solid #fff;border-radius:clamp(16px,2.6vmin,24px);background:#fffdf6;box-shadow:0 5px 0 #c9d8cb,0 10px 22px #6b938d26;font-size:clamp(46px,11vmin,84px);line-height:1;cursor:pointer;touch-action:manipulation;transition:transform .1s,box-shadow .1s,background .15s,opacity .2s}
+  .odd-card:hover{transform:translateY(-2px)}
+  .odd-card:active{transform:translateY(2px);box-shadow:0 2px 0 #c9d8cb}
+  .odd-card.correct{background:#dff7dc;border-color:#9bd294;box-shadow:0 0 0 4px #ffffffb0,0 5px 0 #6cb36a;pointer-events:none;animation:pop .4s ease}
+  .odd-card.wrong{animation:shake .34s ease;background:#ffe9e9}
+  .odd-card.dim{opacity:.42}
+  .parents-view{text-align:left}
+  .parent-lead{text-align:center;margin:0 0 12px;color:var(--muted);font-weight:700;font-size:.92rem}
+  .parent-form{display:flex;flex-direction:column;gap:10px;align-items:center}
+  .parent-question{font-size:clamp(1.4rem,4.5vmin,2rem);font-weight:950;letter-spacing:.02em}
+  .parent-form input{width:120px;height:52px;text-align:center;font:inherit;font-size:1.5rem;font-weight:900;border-radius:14px;border:3px solid #c8d9cb;background:#fff;color:var(--ink)}
+  .parent-form input:focus{outline:3px solid #ffd45e;outline-offset:2px}
+  .parent-error{color:#c94a4a;font-size:.82rem;font-weight:800;min-height:1.1em;margin:0;text-align:center}
+  .parent-stats{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}
+  .parent-stats li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:12px;background:#f4f8f3;font-size:.82rem;font-weight:750}
+  .parent-stats small{color:var(--muted);font-weight:650}
+  .pr-rating{color:var(--gold);font-weight:900;letter-spacing:.03em;white-space:nowrap}
+  .parent-total{font-size:.84rem;font-weight:750;color:var(--muted);margin:0 0 10px;text-align:center}
+  .parent-settings{display:grid;gap:8px;margin:0 0 12px}
+  .setting-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:12px;background:#f4f8f3;font-size:.84rem;font-weight:800}
+  .toggle{appearance:none;border:0;border-radius:999px;min-width:66px;padding:7px 12px;font-weight:900;font-size:.78rem;cursor:pointer;background:#92e39d;color:#1e4a2a;box-shadow:0 3px 0 #4f9c60}
+  .toggle[aria-pressed="false"]{background:#dfe7e0;color:#627569;box-shadow:0 3px 0 #b8c6ba}
+  button.secondary.danger{color:#b34141;border-color:#efc4c4}
+  @keyframes mascotBounce{0%{transform:translateY(0) scale(1)}35%{transform:translateY(-12px) scale(1.06) rotate(-4deg)}70%{transform:translateY(0) scale(.98)}100%{transform:translateY(0) scale(1)}}
+  @media(max-width:640px){
+    .speak-btn{width:38px;height:38px;font-size:1.05rem;border-width:2px}
+    .level-picker{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:10px}
+    .level-picker .level-card{min-height:78px;padding:8px 6px 6px;border-radius:14px;border-width:2px}
+    .level-picker .level-card:hover{box-shadow:0 4px 0 var(--lc)}
+    .level-picker .lc-text strong{font-size:.8rem}
+    .level-picker .lc-text small{display:none}
+    .level-picker .lc-icon{font-size:1.45rem}
+    .level-picker .lc-num{top:5px;left:7px;font-size:.6rem}
+    .medals-wrap{margin-bottom:6px}
+    .medal{width:30px;height:30px;font-size:.9rem}
+    .memory-head{gap:8px}
+    .prompt-word.small-title{font-size:clamp(1.05rem,5.6vw,1.4rem)}
+    .count-field{min-height:70px;padding:6px 8px;border-radius:18px;gap:6px}
+    .count-item{font-size:clamp(32px,10vw,48px)}
+    .number-options{gap:8px}
+    .num-btn{height:56px;border-radius:14px;font-size:clamp(24px,8vw,34px)}
+    .baskets{gap:5px}
+    .basket{padding:4px 2px 6px;border-radius:14px;border-width:2px}
+    .basket-label{font-size:.58rem}
+    .ball{width:46px;height:46px}
+    .ball-tray{gap:8px;min-height:50px}
+    .odd-grid{gap:8px}
+    .odd-card{aspect-ratio:1.25/1;font-size:clamp(44px,15vw,64px);border-radius:16px;box-shadow:0 4px 0 #c9d8cb}
+    .odd-card:active{box-shadow:0 1px 0 #c9d8cb}
+    .result-stars{font-size:2rem}
+    .parent-stats li{font-size:.76rem}
+  }
+
+  /* ===== v004: пазлы ===== */
+  .level-picker .level-card[data-color="gold"]{--lcb:#ffe6a3;--lc:#eccf7e;--lca:#a67c00}
+  .level-picker .level-card[data-color="orange"]{--lcb:#ffe0b8;--lc:#efd8bf;--lca:#ff8a65}
+  .level-picker .level-card[data-color="lime"]{--lcb:#d7f5c2;--lc:#b9e68d;--lca:#5a9a2f}
+  .level-picker .level-card[data-color="cyan"]{--lcb:#d5f4f6;--lc:#a9dde0;--lca:#17858f}
+  .level-picker .level-card[data-color="plum"]{--lcb:#ecd8ea;--lc:#d3a9cf;--lca:#96598e}
+  .level-picker .level-card.done{outline:3px solid #ffd45e;outline-offset:1px}
+  .puzzle-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+  .puzzle-toggle{appearance:none;border:2px solid #c8d9cb;border-radius:999px;min-height:36px;padding:5px 12px;background:#fff;color:#486252;font-weight:850;font-size:.78rem;cursor:pointer}
+  .puzzle-toggle[aria-pressed="true"]{background:#ffd45e;border-color:#e8a200;color:#5b4300;box-shadow:0 2px 0 #e8a200}
+  .puzzle-hint-note{font-size:.72rem;color:var(--muted);font-weight:700}
+  .level-puzzle{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:clamp(8px,1.8vmin,14px);overflow-y:auto;padding:2px 2px 8px;scrollbar-width:thin}
+  .level-puzzle>.prompt-card{width:min(100%,640px);flex:0 0 auto}
+  .puzzle-board-wrap{width:100%;display:flex;justify-content:center}
+  .puzzle-board{
+    --boardW:min(74vw,340px);
+    width:var(--boardW);aspect-ratio:var(--ar,1);display:grid;
+    grid-template-columns:repeat(var(--cols),1fr);grid-template-rows:repeat(var(--rows),1fr);
+    background-color:#e9f4f8;background-size:100% 100%;background-repeat:no-repeat;
+    border:3px solid #8ec4d8;border-radius:16px;overflow:hidden;box-shadow:0 10px 26px #6b938d2e;
+  }
+  .puzzle-board.show-hint{background-image:var(--puzzle-hint)}
+  .puzzle-slot{appearance:none;border:0;padding:0;margin:0;min-width:0;min-height:0;background:linear-gradient(145deg,#ffffffcc,#eef6fbcc);box-shadow:inset 0 0 0 2px #8ec4d899, inset 0 2px 6px #5a95a322;cursor:pointer;touch-action:manipulation;transition:background .15s,box-shadow .15s;position:relative}
+  .puzzle-slot::after{content:attr(data-num);position:absolute;inset:0;display:grid;place-items:center;font-weight:950;font-size:clamp(.7rem,2vmin,.9rem);color:#7a9aad;opacity:.55}
+  .puzzle-board.show-hint .puzzle-slot{background:rgba(255,255,255,.42)}
+  .puzzle-slot.over{background:#fff7e5;box-shadow:inset 0 0 0 3px var(--accent)}
+  .puzzle-slot.filled{background-color:#fff;box-shadow:inset 0 0 0 2px #ffd45e}
+  .puzzle-slot.filled::after{display:none}
+  .puzzle-slot.wrong{animation:shake .34s ease;box-shadow:inset 0 0 0 3px #e66666}
+  .puzzle-tray-wrap{width:min(100%,420px);padding:5px 8px 2px;border-radius:18px;background:#ffffffad;border:2px solid #fff;box-shadow:0 8px 24px #6b938d22}
+  .puzzle-tray-label{text-align:center;color:var(--muted);font-size:.68rem;letter-spacing:.09em;text-transform:uppercase;font-weight:900;margin-bottom:2px}
+  .puzzle-tray{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;align-content:center;gap:6px;padding:2px 2px 6px;min-height:48px}
+  .puzzle-piece{
+    appearance:none;flex:0 0 auto;padding:0;border:3px solid #fff;border-radius:10px;cursor:grab;touch-action:none;
+    width:min(calc(min(74vw,340px)/var(--cols)),84px);
+    background-repeat:no-repeat;background-color:#e9f4f8;box-shadow:0 4px 0 #c9d8cb,0 6px 12px #6b938d22;
+    transition:transform .12s,box-shadow .12s;user-select:none;-webkit-user-select:none;
+  }
+  .puzzle-preview{position:relative;width:120px;height:120px;overflow:hidden;border-radius:12px;border:3px solid #fff;box-shadow:0 6px 14px #6b938d26;background:#e9f4f8;flex:0 0 auto;margin:0 auto}
+  .puzzle-preview img{width:100%;height:100%;object-fit:cover;display:block}
+  .difficulty-wrap{margin:0 0 10px}
+  .difficulty-title{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;font-weight:900;color:var(--muted);margin-bottom:6px;text-align:center}
+  .difficulty{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+  .diff-btn{appearance:none;border:2px solid #c8d9cb;border-radius:999px;min-height:38px;padding:6px 14px;background:#fff;color:#486252;font-weight:850;font-size:.8rem;cursor:pointer}
+  .diff-btn[aria-pressed="true"]{background:#ffd45e;border-color:#e8a200;color:#5b4300;box-shadow:0 2px 0 #e8a200}
+  @media(max-width:640px){.diff-btn{min-height:34px;padding:5px 10px;font-size:.74rem}.difficulty-wrap{margin-bottom:8px}}
+  .puzzle-piece.selected{outline:4px solid var(--accent);outline-offset:3px;transform:translateY(-4px) rotate(-2deg)}
+  .puzzle-piece.drag-ghost{position:fixed;z-index:9999;pointer-events:none;margin:0;transform:scale(1.12);opacity:.97;box-shadow:0 14px 22px #24372b3d;cursor:grabbing}
+  .puzzle-piece.hidden{visibility:hidden}
+  .puzzle-piece.wrong{animation:shake .34s ease}
+  @media(max-width:640px){
+    .level-puzzle{gap:8px}
+    .puzzle-board{--boardW:min(78vw,320px);border-width:2px;border-radius:14px}
+    .puzzle-tray-wrap{width:100%;padding:4px 6px 0;border-radius:14px}
+    .puzzle-tray{gap:5px;padding:2px 2px 5px;min-height:42px}
+    .puzzle-piece{width:min(calc(min(78vw,320px)/var(--cols)),56px);border-width:2px;border-radius:7px}
+  }
 </style>
 </head>
 <body>
@@ -220,7 +435,7 @@
   <header class="topbar">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">🔤</div>
-      <div><h1 id="game-title"><span class="title-full">Малыш: Весёлые буквы</span><span class="title-short">Малыш</span></h1><div class="sub" id="subtitle">Учим буквы — играем вместе</div></div>
+      <div><h1 id="game-title"><span class="title-full">Малыш: Учимся играя</span><span class="title-short">Малыш</span></h1><div class="sub" id="subtitle">Учимся играя — 10 весёлых уровней</div></div>
     </div>
     <div class="stats" aria-label="Состояние игры">
       <span class="stat">Уровень <strong id="level">—</strong></span>
@@ -235,19 +450,26 @@
     <div class="overlay" id="overlay">
       <div class="panel">
         <img class="mascot" id="mascot" alt="" aria-hidden="true">
-        <h2 id="overlay-title">Малыш: Весёлые буквы</h2>
-        <p id="overlay-copy">Игра из трёх уровней: нажимай на буквы, перетаскивай их в окошки и находи одинаковые карточки.</p>
-        <div class="level-picker" id="level-picker">
-          <button class="level-card" type="button" data-level="1">
-            <span class="lc-badge">1</span><span class="lc-text"><strong>Нажми букву</strong><small>5 заданий на узнавание</small></span><span class="lc-icon" aria-hidden="true">🔤</span>
-          </button>
-          <button class="level-card" type="button" data-level="2">
-            <span class="lc-badge">2</span><span class="lc-text"><strong>Перетащи буквы</strong><small>3 слова в окошках</small></span><span class="lc-icon" aria-hidden="true">🖐️</span>
-          </button>
-          <button class="level-card" type="button" data-level="3">
-            <span class="lc-badge">3</span><span class="lc-text"><strong>Найди пару</strong><small>4 пары карточек</small></span><span class="lc-icon" aria-hidden="true">🧩</span>
-          </button>
+        <h2 id="overlay-title">Малыш: Учимся играя</h2>
+        <p id="overlay-copy">10 уровней для малыша: буквы, слова, память, счёт, цвета, логика, пазлы, животные и числа.</p>
+        <div id="intro-view">
+          <div class="medals-wrap">
+            <div class="medals-title">Награды: <span id="medal-count">0 / 10</span></div>
+            <div class="medals" id="medals" aria-label="Награды за уровни"></div>
+          </div>
+          <div class="difficulty-wrap" aria-label="Сложность">
+            <div class="difficulty-title">Сложность:</div>
+            <div class="difficulty" id="difficulty-picker">
+              <button class="diff-btn" type="button" data-diff="easy">Лёгкий</button>
+              <button class="diff-btn" type="button" data-diff="normal">Средний</button>
+              <button class="diff-btn" type="button" data-diff="hard">Сложный</button>
+            </div>
+          </div>
+          <div class="level-picker" id="level-picker"></div>
+          <button class="parent-link" id="parent-open" type="button">👨‍👩‍👧 Родителям</button>
         </div>
+        <div id="result-view" hidden><div class="result-stars" id="result-stars" aria-label="Оценка"></div></div>
+        <div id="parents-view" hidden></div>
         <div class="panel-actions" id="panel-actions" hidden>
           <button class="primary" id="primary" type="button">Играть</button>
           <button class="secondary" id="secondary" type="button">Как играть</button>
@@ -264,13 +486,13 @@
   </footer>
   <p id="sr-status" class="sr-status" aria-live="polite"></p>
 </main>
-<script id="opengame-config" type="application/json">{"collectible":"star","goal":5,"hazardCount":0,"hazardSpeed":85,"maxLives":3,"palette":{"accent":"#ff8a65","field":"#cdefff","sky":"#fff7d6"},"playerSpeed":220,"roundSeconds":180,"schema":"opengame.arcade.v1","seed":1729,"title":"Малыш: Весёлые буквы"}</script>
+<script id="opengame-config" type="application/json">{"collectible":"star","goal":5,"hazardCount":0,"hazardSpeed":85,"maxLives":3,"palette":{"accent":"#ff8a65","field":"#cdefff","sky":"#fff7d6"},"playerSpeed":220,"roundSeconds":180,"schema":"opengame.arcade.v1","seed":1729,"title":"Малыш: Учимся играя"}</script>
 <script id="opengame-assets" type="application/json">{"background":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjAwIiBoZWlnaHQ9IjgwMCIgdmlld0JveD0iMCAwIDEyMDAgODAwIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0ic2t5IiB4Mj0iMCIgeTI9IjEiPgogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjZmZmOGRkIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iLjYyIiBzdG9wLWNvbG9yPSIjZTZmNmZmIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2NkZWZmZiIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iaGlsbEJhY2siIHgyPSIwIiB5Mj0iMSI+CiAgICAgIDxzdG9wIHN0b3AtY29sb3I9IiNjNmYwY2YiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjYTVlMGI2Ii8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJoaWxsRnJvbnQiIHgyPSIwIiB5Mj0iMSI+CiAgICAgIDxzdG9wIHN0b3AtY29sb3I9IiM5ZmRkYTkiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjN2ZjOThmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iMTIwMCIgaGVpZ2h0PSI4MDAiIGZpbGw9InVybCgjc2t5KSIvPgogIDxjaXJjbGUgY3g9Ijk4NSIgY3k9IjEyNSIgcj0iNzQiIGZpbGw9IiNmZmYwYTAiIG9wYWNpdHk9Ii45NSIvPgogIDxjaXJjbGUgY3g9Ijk4NSIgY3k9IjEyNSIgcj0iMTAxIiBmaWxsPSIjZmZmNmJkIiBvcGFjaXR5PSIuMjgiLz4KICA8ZyBmaWxsPSIjZmZmZmZmIiBvcGFjaXR5PSIuNzIiPgogICAgPGVsbGlwc2UgY3g9IjE4OCIgY3k9IjE0MiIgcng9Ijg2IiByeT0iMjUiLz4KICAgIDxlbGxpcHNlIGN4PSIyNTIiIGN5PSIxMzYiIHJ4PSI1NCIgcnk9IjE5Ii8+CiAgICA8ZWxsaXBzZSBjeD0iNTMwIiBjeT0iMTkwIiByeD0iNzQiIHJ5PSIyMiIvPgogICAgPGVsbGlwc2UgY3g9IjU4NSIgY3k9IjE4NCIgcng9IjQ0IiByeT0iMTYiLz4KICAgIDxlbGxpcHNlIGN4PSI4NTAiIGN5PSIyNTUiIHJ4PSI1OCIgcnk9IjE3Ii8+CiAgPC9nPgogIDxnIGZpbGw9IiNmZmY5YzkiIG9wYWNpdHk9Ii44Ij4KICAgIDxjaXJjbGUgY3g9IjExMCIgY3k9IjI0NSIgcj0iNCIvPjxjaXJjbGUgY3g9IjMzNSIgY3k9IjkyIiByPSIzIi8+PGNpcmNsZSBjeD0iNzA1IiBjeT0iMTI2IiByPSI0Ii8+CiAgICA8Y2lyY2xlIGN4PSIxMTEwIiBjeT0iMjc1IiByPSIzIi8+PGNpcmNsZSBjeD0iNzkwIiBjeT0iMzMwIiByPSIzIi8+PGNpcmNsZSBjeD0iNDU1IiBjeT0iMjUwIiByPSIzIi8+CiAgPC9nPgogIDxwYXRoIGQ9Ik0wIDQzMFExMjAgMzQwIDI2NSA0MThUNTQwIDQwMFQ4MDUgMzg1VDEwNDAgNDA1VDEyMDAgMzcwVjgwMEgwWiIgZmlsbD0idXJsKCNoaWxsQmFjaykiIG9wYWNpdHk9Ii44Ii8+CiAgPHBhdGggZD0iTTAgNTIwUTE1MCA0MzAgMzIwIDUwN1Q2MjUgNDgwVDkwMCA1MDBUMTIwMCA0NTVWODAwSDBaIiBmaWxsPSJ1cmwoI2hpbGxGcm9udCkiLz4KICA8ZyBzdHJva2U9IiM2Y2IyN2QiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBvcGFjaXR5PSIuNTUiPgogICAgPHBhdGggZD0iTTkyIDcwNmwtNyAzN203LTI0bDE4LTIwIi8+CiAgICA8cGF0aCBkPSJNMjQ2IDY1MGw0IDQxbS00LTI1bC0xOC0xOCIvPgogICAgPHBhdGggZD0iTTEwMTAgNjcybDUgMzhtLTUtMjFsMjAtMTciLz4KICAgIDxwYXRoIGQ9Ik0xMTM1IDYwNmwtNCAzOW00LTIybC0xNy0xNiIvPgogIDwvZz4KICA8Zz4KICAgIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE5MCA1OTUpIj48Y2lyY2xlIHI9IjE2IiBmaWxsPSIjZmZlMjhlIi8+PGNpcmNsZSByPSI2IiBmaWxsPSIjZmY5ZjY4Ii8+PGNpcmNsZSBjeD0iLTIzIiBjeT0iOCIgcj0iMTAiIGZpbGw9IiNmZmIzYzUiLz48Y2lyY2xlIGN4PSIyMyIgY3k9IjgiIHI9IjEwIiBmaWxsPSIjZmZiM2M1Ii8+PC9nPgogICAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNDcwIDY2NSkiPjxjaXJjbGUgcj0iMTMiIGZpbGw9IiNmZmYwYTAiLz48Y2lyY2xlIHI9IjUiIGZpbGw9IiNmNDliNjAiLz48Y2lyY2xlIGN4PSItMTkiIGN5PSI2IiByPSI4IiBmaWxsPSIjY2JiN2ZmIi8+PGNpcmNsZSBjeD0iMTkiIGN5PSI2IiByPSI4IiBmaWxsPSIjY2JiN2ZmIi8+PC9nPgogICAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoODgwIDYyMCkiPjxjaXJjbGUgcj0iMTQiIGZpbGw9IiNmZmUyOGUiLz48Y2lyY2xlIHI9IjYiIGZpbGw9IiNmZjlmNjgiLz48Y2lyY2xlIGN4PSItMjAiIGN5PSI3IiByPSI5IiBmaWxsPSIjZmZiM2M1Ii8+PGNpcmNsZSBjeD0iMjAiIGN5PSI3IiByPSI5IiBmaWxsPSIjZmZiM2M1Ii8+PC9nPgogIDwvZz4KPC9zdmc+Cg==","gem":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgdmlld0JveD0iMCAwIDQ4IDQ4Ij48cGF0aCBkPSJtMjQgMyAxNyAxMy0xNyAyOUw3IDE2WiIgZmlsbD0iIzYxZDljZiIgc3Ryb2tlPSIjMjg3ZDg4IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJtNyAxNiAxNyAyOSAxNy0yOS0xNyA4WiIgZmlsbD0iIzNlYWViNyIgb3BhY2l0eT0iLjY1Ii8+PHBhdGggZD0ibTI0IDN2MjFsLTE3LThtMTcgOCAxNy04IiBmaWxsPSJub25lIiBzdHJva2U9IiNkOWZmZjkiIHN0cm9rZS13aWR0aD0iMiIgb3BhY2l0eT0iLjg1Ii8+PC9zdmc+DQo=","hazard":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MiIgaGVpZ2h0PSI3MiIgdmlld0JveD0iMCAwIDcyIDcyIj48cGF0aCBkPSJNMTAgNTBxLTctMTggOC0yOC0xLTE3IDE3LTE0IDEzLTEyIDI1IDIgMTMgMiA3IDE4IDkgMTQtNCAyNC04IDE0LTIzIDgtMTcgOC0zMC0xMFoiIGZpbGw9IiNlOThkNWQiIHN0cm9rZT0iIzkyNGE0MyIgc3Ryb2tlLXdpZHRoPSIzIi8+PHBhdGggZD0ibTE5IDM5IDgtNCA3IDUgOC03IDEwIDUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZDU5ZSIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48Y2lyY2xlIGN4PSIyNyIgY3k9IjI4IiByPSIzIiBmaWxsPSIjNTEzMDNiIi8+PGNpcmNsZSBjeD0iNDgiIGN5PSIyOCIgcj0iMyIgZmlsbD0iIzUxMzAzYiIvPjxwYXRoIGQ9Ik0zMSA0OHE1LTQgMTAgMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTEzMDNiIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg0K","player_idle":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2Ij48ZWxsaXBzZSBjeD0iNDgiIGN5PSI4MiIgcng9IjI1IiByeT0iNyIgZmlsbD0iIzRjODY1ZCIgb3BhY2l0eT0iLjI1Ii8+PHBhdGggZD0iTTM0IDYxYy0xMy0xMS0xNS0zMC01LTQwIDgtOCAxOC01IDE5IDMgNC0xMSAxOC0xMiAyNC0yIDggMTMtMiAzMy0xMSA0MFoiIGZpbGw9IiM3MzUzZDYiIHN0cm9rZT0iIzRlM2FhNiIgc3Ryb2tlLXdpZHRoPSIzIi8+PHBhdGggZD0iTTM1IDQ1Yy04LTktNi0yMiAxLTI3IDgtNiAxNiAyIDEyIDEzIiBmaWxsPSIjZjc4ZGE3IiBzdHJva2U9IiM0ZTNhYTYiIHN0cm9rZS13aWR0aD0iMyIvPjxwYXRoIGQ9Ik02MSAzMmM1LTExIDE3LTEwIDIwLTMgNCA5LTUgMTgtMTMgMTgiIGZpbGw9IiNmNzhkYTciIHN0cm9rZT0iIzRlM2FhNiIgc3Ryb2tlLXdpZHRoPSIzIi8+PGVsbGlwc2UgY3g9IjQ4IiBjeT0iNTQiIHJ4PSIyMiIgcnk9IjE5IiBmaWxsPSIjZmZmM2RmIiBzdHJva2U9IiM0ZTNhYTYiIHN0cm9rZS13aWR0aD0iMyIvPjxjaXJjbGUgY3g9IjQwIiBjeT0iNTIiIHI9IjMiIGZpbGw9IiMzNDI0NWUiLz48Y2lyY2xlIGN4PSI1NyIgY3k9IjUyIiByPSIzIiBmaWxsPSIjMzQyNDVlIi8+PHBhdGggZD0iTTQ1IDYxcTQgNCA4IDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzM0MjQ1ZSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjMzIiBjeT0iNTkiIHI9IjMiIGZpbGw9IiNmNjlhYWUiLz48Y2lyY2xlIGN4PSI2MyIgY3k9IjU5IiByPSIzIiBmaWxsPSIjZjY5YWFlIi8+PHBhdGggZD0iTTM4IDc0djltMjAtOXY5IiBzdHJva2U9IiM0ZTNhYTYiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+DQo=","player_move_1":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2Ij48ZWxsaXBzZSBjeD0iNDgiIGN5PSI4MyIgcng9IjI4IiByeT0iNiIgZmlsbD0iIzRjODY1ZCIgb3BhY2l0eT0iLjI1Ii8+PHBhdGggZD0iTTM0IDU5Yy0xMy0xMS0xNS0zMC01LTQwIDgtOCAxOC01IDE5IDMgNC0xMSAxOC0xMiAyNC0yIDggMTMtMiAzMy0xMSA0MFoiIGZpbGw9IiM4MDYzZGYiIHN0cm9rZT0iIzRlM2FhNiIgc3Ryb2tlLXdpZHRoPSIzIi8+PHBhdGggZD0iTTM1IDQzYy04LTktNi0yMiAxLTI3IDgtNiAxNiAyIDEyIDEzIiBmaWxsPSIjZjc4ZGE3IiBzdHJva2U9IiM0ZTNhYTYiIHN0cm9rZS13aWR0aD0iMyIvPjxwYXRoIGQ9Ik02MSAzMGM1LTExIDE3LTEwIDIwLTMgNCA5LTUgMTgtMTMgMTgiIGZpbGw9IiNmNzhkYTciIHN0cm9rZT0iIzRlM2FhNiIgc3Ryb2tlLXdpZHRoPSIzIi8+PGVsbGlwc2UgY3g9IjQ4IiBjeT0iNTIiIHJ4PSIyMiIgcnk9IjE5IiBmaWxsPSIjZmZmM2RmIiBzdHJva2U9IiM0ZTNhYTYiIHN0cm9rZS13aWR0aD0iMyIvPjxjaXJjbGUgY3g9IjQwIiBjeT0iNTAiIHI9IjMiIGZpbGw9IiMzNDI0NWUiLz48Y2lyY2xlIGN4PSI1NyIgY3k9IjUwIiByPSIzIiBmaWxsPSIjMzQyNDVlIi8+PHBhdGggZD0iTTQ1IDU5cTQgNCA4IDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzM0MjQ1ZSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0zNCA3NWwtOCA4bTI5LThsNyAyIiBzdHJva2U9IiM0ZTNhYTYiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+DQo=","player_move_2":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2Ij48ZWxsaXBzZSBjeD0iNDgiIGN5PSI4MyIgcng9IjI4IiByeT0iNiIgZmlsbD0iIzRjODY1ZCIgb3BhY2l0eT0iLjI1Ii8+PHBhdGggZD0iTTM0IDYzYy0xMy0xMS0xNS0zMC01LTQwIDgtOCAxOC01IDE5IDMgNC0xMSAxOC0xMiAyNC0yIDggMTMtMiAzMy0xMSA0MFoiIGZpbGw9IiM4MDYzZGYiIHN0cm9rZT0iIzRlM2FhNiIgc3Ryb2tlLXdpZHRoPSIzIi8+PHBhdGggZD0iTTM1IDQ3Yy04LTktNi0yMiAxLTI3IDgtNiAxNiAyIDEyIDEzIiBmaWxsPSIjZjc4ZGE3IiBzdHJva2U9IiM0ZTNhYTYiIHN0cm9rZS13aWR0aD0iMyIvPjxwYXRoIGQ9Ik02MSAzNGM1LTExIDE3LTEwIDIwLTMgNCA5LTUgMTgtMTMgMTgiIGZpbGw9IiNmNzhkYTciIHN0cm9rZT0iIzRlM2FhNiIgc3Ryb2tlLXdpZHRoPSIzIi8+PGVsbGlwc2UgY3g9IjQ4IiBjeT0iNTYiIHJ4PSIyMiIgcnk9IjE5IiBmaWxsPSIjZmZmM2RmIiBzdHJva2U9IiM0ZTNhYTYiIHN0cm9rZS13aWR0aD0iMyIvPjxjaXJjbGUgY3g9IjQwIiBjeT0iNTQiIHI9IjMiIGZpbGw9IiMzNDI0NWUiLz48Y2lyY2xlIGN4PSI1NyIgY3k9IjU0IiByPSIzIiBmaWxsPSIjMzQyNDVlIi8+PHBhdGggZD0iTTQ1IDYzcTQgNCA4IDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzM0MjQ1ZSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0zNSA3N2w3IDRtMTgtNGw4LTgiIHN0cm9rZT0iIzRlM2FhNiIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4NCg==","star":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgdmlld0JveD0iMCAwIDQ4IDQ4Ij48cGF0aCBkPSJtMjQgMyA1LjYgMTIuOCAxMy45IDEuMi0xMC41IDkuMiAzLjEgMTMuN0wyNCAzMi40IDExLjkgNDBsMy4xLTEzLjhMNC41IDE3bDEzLjktMS4yWiIgZmlsbD0iI2ZmZTI2ZiIgc3Ryb2tlPSIjYmY4ZDJkIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48Y2lyY2xlIGN4PSIxOSIgY3k9IjIyIiByPSIyIiBmaWxsPSIjOWE2ODIxIi8+PGNpcmNsZSBjeD0iMjkiIGN5PSIyMiIgcj0iMiIgZmlsbD0iIzlhNjgyMSIvPjxwYXRoIGQ9Ik0yMCAyN3E0IDMgOCAwIiBmaWxsPSJub25lIiBzdHJva2U9IiM5YTY4MjEiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+DQo="}</script>
 <script>
 (() => {
   'use strict';
 
-  const defaultConfig = { schema:'opengame.arcade.v1', title:'Малыш: Весёлые буквы', goal:5, roundSeconds:180, playerSpeed:220, hazardSpeed:85, hazardCount:0, maxLives:3, collectible:'star', seed:1729, palette:{sky:'#fff7d6',field:'#cdefff',accent:'#ff8a65'} };
+  const defaultConfig = { schema:'opengame.arcade.v1', title:'Малыш: Учимся играя', goal:5, roundSeconds:180, playerSpeed:220, hazardSpeed:85, hazardCount:0, maxLives:3, collectible:'star', seed:1729, palette:{sky:'#fff7d6',field:'#cdefff',accent:'#ff8a65'} };
   function readJson(id, fallback) { try { const value = JSON.parse(document.getElementById(id).textContent); return value && typeof value === 'object' ? value : fallback; } catch (_) { return fallback; } }
   const supplied = readJson('opengame-config', {});
   const config = { ...defaultConfig, ...supplied, palette:{...defaultConfig.palette, ...(supplied.palette || {})} };
@@ -278,6 +500,57 @@
   const goal = configNumber(config.goal, defaultConfig.goal, 1, 12);
   const title = String(config.title || defaultConfig.title);
   const assets = readJson('opengame-assets', {});
+
+  const LEVELS = [
+    { id:'letters', num:1, title:'Нажми букву', short:'10 заданий на узнавание', icon:'🔤', color:'orange', medalIcon:'🔤', medal:'Знаток букв', hint:'Нажми на букву, с которой начинается слово · Можно печатать на клавиатуре' },
+    { id:'words', num:2, title:'Собери слово', short:'7 слов из букв', icon:'🖐️', color:'blue', medalIcon:'📖', medal:'Мастер слов', hint:'Перетащи буквы в пустые окошки — пальчиком или мышкой' },
+    { id:'memory', num:3, title:'Найди пару', short:'6 пар карточек', icon:'🧩', color:'purple', medalIcon:'🧠', medal:'Супер-память', hint:'Открывай по две карточки и находи одинаковые картинки' },
+    { id:'count', num:4, title:'Посчитай', short:'10 заданий на счёт', icon:'🔢', color:'green', medalIcon:'🔢', medal:'Юный счётчик', hint:'Посчитай предметы и нажми на нужную цифру · Можно на клавиатуре' },
+    { id:'color', num:5, title:'Разложи по цвету', short:'12 шариков по корзинам', icon:'🎨', color:'pink', medalIcon:'🎨', medal:'Знаток цветов', hint:'Перетащи каждый шарик в корзину такого же цвета' },
+    { id:'odd', num:6, title:'Что лишнее?', short:'10 заданий на логику', icon:'🤔', color:'teal', medalIcon:'🦉', medal:'Мастер логики', hint:'Найди картинку, которая не похожа на остальные' },
+    { id:'puzzle', num:7, title:'Собери картинку', short:'пазлы из 4, 6, 8 и 12 деталей', icon:'🖼️', color:'gold', medalIcon:'🧩', medal:'Мастер пазлов', hint:'Включи картинку-подсказку или собери по цветам и контуру · можно нажимать' },
+    { id:'animals', num:8, title:'Угадай животное', short:'10 животных', icon:'🦁', color:'lime', medalIcon:'🦁', medal:'Зоопарк-знаток', hint:'Собери слово-ответ по буквам' },
+    { id:'numberlines', num:9, title:'Цифры и знаки', short:'10 заданий на счёт', icon:'➕', color:'cyan', medalIcon:'➗', medal:'Математик', hint:'Реши задачку и нажми на ответ · Можно на клавиатуре' },
+    { id:'measures', num:10, title:'Больше или меньше', short:'10 заданий', icon:'⚖️', color:'plum', medalIcon:'⚖️', medal:'Точный глаз', hint:'Выбери меньшее или большее число' }
+  ];
+  const ANIMALS_POOL = [
+    { name:'КОРОВА', emoji:'🐄', short:'Мууу — мычит' },
+    { name:'СОБАКА', emoji:'🐶', short:'Гав-гав — лает' },
+    { name:'КОШКА', emoji:'🐱', short:'Мяу — мяукает' },
+    { name:'ЛОШАДЬ', emoji:'🐴', short:'И-го-го — ржёт' },
+    { name:'ОБЕЗЬЯНА', emoji:'🐵', short:'О-хо-хо — прыгает' },
+    { name:'КРОКОДИЛ', emoji:'🐊', short:'Хлюп — плавает' },
+    { name:'ПИНГВИН', emoji:'🐧', short:'Хрип — ходит вразвалочку' },
+    { name:'СЛОН', emoji:'🐘', short:'Тууу — трубит' },
+    { name:'ЖИРАФ', emoji:'🦒', short:'Шшш — тянет шею' },
+    { name:'ЧЕРЕПАХА', emoji:'🐢', short:'Ш-шш — ползёт' }
+  ];
+  const ANIMAL_LETTER_POOL = ['К','О','Р','В','А','С','Б','А','К','А','Л','О','Ш','А','Д','Ь','О','Б','Е','З','Ь','Я','Н','А','К','Р','О','К','О','Д','И','Л','П','И','Н','Г','В','И','Н','С','Л','О','Н','Ж','И','Р','А','Ф','Ч','Е','Р','Е','П','А','Х','А'];
+  const NUMBER_TASKS = [
+    { a:2, b:1, op:'+', text:'2 + 1 = ?' },
+    { a:3, b:2, op:'+', text:'3 + 2 = ?' },
+    { a:5, b:1, op:'-', text:'5 − 1 = ?' },
+    { a:4, b:2, op:'+', text:'4 + 2 = ?' },
+    { a:6, b:3, op:'-', text:'6 − 3 = ?' },
+    { a:2, b:3, op:'+', text:'2 + 3 = ?' },
+    { a:5, b:2, op:'+', text:'5 + 2 = ?' },
+    { a:7, b:4, op:'-', text:'7 − 4 = ?' },
+    { a:3, b:3, op:'+', text:'3 + 3 = ?' },
+    { a:8, b:5, op:'-', text:'8 − 5 = ?' }
+  ];
+  const MEASURE_TASKS = [
+    { a:3, b:7, op:'<', text:'Выбери меньшее число' },
+    { a:9, b:4, op:'>', text:'Выбери большее число' },
+    { a:5, b:2, op:'<', text:'Выбери меньшее число' },
+    { a:6, b:8, op:'>', text:'Выбери большее число' },
+    { a:2, b:10, op:'<', text:'Выбери меньшее число' },
+    { a:7, b:3, op:'>', text:'Выбери большее число' },
+    { a:4, b:4, op:'=', text:'Выбери одинаковые числа' },
+    { a:1, b:9, op:'<', text:'Выбери меньшее число' },
+    { a:10, b:6, op:'>', text:'Выбери большее число' },
+    { a:5, b:5, op:'=', text:'Выбери одинаковые числа' }
+  ];
+  const RATING_RULES = { letters:[0,2], words:[0,3], memory:[0,3], count:[0,2], color:[0,3], odd:[0,2], puzzle:[0,3], animals:[0,2], numberlines:[0,2], measures:[0,2] };
 
   const ALPHABET = [
     ['А','Арбуз','🍉'],['Б','Банан','🍌'],['В','Волк','🐺'],['Г','Гусь','🪿'],['Д','Дом','🏠'],
@@ -289,22 +562,159 @@
     ['Э','Экскаватор','🚜'],['Ю','Юла','🪀'],['Я','Яблоко','🍎']
   ].map(([letter, word, emoji]) => ({ letter, word, emoji }));
   const TASKS_POOL = ALPHABET.filter(item => !['Ъ','Ы','Ь'].includes(item.letter));
-  const LEVEL_TWO_WORDS = [
+  const WORDS_POOL = [
     { word:'КОТ', emoji:'🐱' },
     { word:'ДОМ', emoji:'🏠' },
-    { word:'ЛИСА', emoji:'🦊' }
+    { word:'ЛИСА', emoji:'🦊' },
+    { word:'ПЁС', emoji:'🐶' },
+    { word:'РЫБА', emoji:'🐟' },
+    { word:'ЛУНА', emoji:'🌙' },
+    { word:'ЗВЕЗДА', emoji:'🌟' }
   ];
-  const LEVEL_THREE_PAIRS = [
+  const MEMORY_POOL = [
     { emoji:'🐱', word:'Кошка' },
     { emoji:'🐶', word:'Собака' },
     { emoji:'🍎', word:'Яблоко' },
-    { emoji:'🦊', word:'Лиса' }
+    { emoji:'🦊', word:'Лиса' },
+    { emoji:'🦁', word:'Лев' },
+    { emoji:'🐘', word:'Слон' }
+  ];
+  const COUNT_ROUNDS = [
+    { emoji:'🍎', count:3, question:'Сколько яблок?', label:'яблока' },
+    { emoji:'🐟', count:5, question:'Сколько рыбок?', label:'рыбок' },
+    { emoji:'⭐', count:2, question:'Сколько звёзд?', label:'звезды' },
+    { emoji:'🎈', count:6, question:'Сколько шариков?', label:'шариков' },
+    { emoji:'🐤', count:4, question:'Сколько цыплят?', label:'цыплёнка' },
+    { emoji:'🌸', count:7, question:'Сколько цветов?', label:'цветов' },
+    { emoji:'🍓', count:8, question:'Сколько клубничек?', label:'клубничек' },
+    { emoji:'🦋', count:1, question:'Сколько бабочек?', label:'бабочек' },
+    { emoji:'☀', count:9, question:'Сколько солнышек?', label:'солнышек' },
+    { emoji:'🍇', count:10, question:'Сколько виноградинок?', label:'виноградинок' }
+  ];
+  const COLORS = [
+    { id:'red', fem:'Красная', masc:'Красный', hex:'#ff6b6b', light:'#ffb3b3', dark:'#d64545', ballName:'Красный шарик', basketName:'красная корзина' },
+    { id:'yellow', fem:'Жёлтая', masc:'Жёлтый', hex:'#ffd43b', light:'#ffec99', dark:'#d4a400', ballName:'Жёлтый шарик', basketName:'жёлтая корзина' },
+    { id:'blue', fem:'Синяя', masc:'Синий', hex:'#4dabf7', light:'#a5d8ff', dark:'#2280c9', ballName:'Синий шарик', basketName:'синяя корзина' },
+    { id:'green', fem:'Зелёная', masc:'Зелёный', hex:'#51cf66', light:'#b2f2bb', dark:'#2f9e44', ballName:'Зелёный шарик', basketName:'зелёная корзина' }
+  ];
+  const ODD_ROUNDS = [
+    { options:['🐱','🐶','🐰','🚗'], odd:'🚗', reason:'Машина — это транспорт, а остальные — животные.' },
+    { options:['🍎','🍌','🍐','🐶'], odd:'🐶', reason:'Собака — животное, а остальные — фрукты.' },
+    { options:['🧸','🎈','🚂','🍌'], odd:'🍌', reason:'Банан — еда, а остальные — игрушки.' },
+    { options:['🐦','🦆','🦉','🐟'], odd:'🐟', reason:'Рыбка живёт в воде, а остальные — птицы.' },
+    { options:['👕','👖','🧦','🍕'], odd:'🍕', reason:'Пицца — еда, а остальные — одежда.' },
+    { options:['🦁','🦓','🐘','🌳'], odd:'🌳', reason:'Дерево — растение, а остальные — животные.' },
+    { options:['🍰','🍭','🍬','🚲'], odd:'🚲', reason:'Велосипед — транспорт, а остальные — сладости.' },
+    { options:['⚽','🏀','🏓','📚'], odd:'📚', reason:'Книга — не спортивная игра, а остальные — спортивные игры.' },
+    { options:['☀','🌙','⭐','🌊'], odd:'🌊', reason:'Волна — вода, а остальные — небесные светила.' },
+    { options:['🐢','🦉','🐝','🐟'], odd:'🐝', reason:'Пчела — насекомое, а остальные — позвоночные животные.' }
+  ];
+  const PUZZLES_POOL = [
+    {
+      id:'sun', title:'Солнышко', ar:1, cols:2, rows:2,
+      svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+        <defs><linearGradient id="pzSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3ff"/><stop offset="1" stop-color="#d9f2ff"/></linearGradient></defs>
+        <rect width="400" height="400" fill="url(#pzSky)"/>
+        <g stroke="#ffc93c" stroke-width="10" stroke-linecap="round">
+          <path d="M120 26v32M120 182v32M26 120h32M182 120h32M53 53l23 23M164 164l23 23M187 53l-23 23M53 187l23-23"/>
+        </g>
+        <circle cx="120" cy="120" r="70" fill="#ffe98a" opacity=".55"/>
+        <circle cx="120" cy="120" r="56" fill="#ffd43b"/>
+        <circle cx="101" cy="106" r="6" fill="#e8a200"/><circle cx="139" cy="106" r="6" fill="#e8a200"/>
+        <path d="M99 132q21 17 42 0" fill="none" stroke="#e8a200" stroke-width="6" stroke-linecap="round"/>
+        <ellipse cx="300" cy="92" rx="54" ry="26" fill="#fff" opacity=".92"/>
+        <ellipse cx="342" cy="86" rx="30" ry="19" fill="#fff" opacity=".92"/>
+        <ellipse cx="262" cy="86" rx="24" ry="16" fill="#fff" opacity=".92"/>
+        <path d="M0 322q100-70 200 0t200 0v78H0Z" fill="#8ee08e"/>
+        <path d="M0 360q120-58 240 0t160 0v40H0Z" fill="#63c463"/>
+        <g><circle cx="72" cy="368" r="15" fill="#ff8fab"/><circle cx="72" cy="368" r="6" fill="#ffd43b"/></g>
+        <g><circle cx="328" cy="366" r="15" fill="#b197fc"/><circle cx="328" cy="366" r="6" fill="#ffd43b"/></g>
+      </svg>`
+    },
+    {
+      id:'boat', title:'Кораблик', ar:1, cols:3, rows:2,
+      svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+        <defs><linearGradient id="pzBoatSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9e2ff"/><stop offset="1" stop-color="#dff5ff"/></linearGradient></defs>
+        <rect width="400" height="400" fill="url(#pzBoatSky)"/>
+        <circle cx="330" cy="76" r="38" fill="#ffe98a"/><circle cx="330" cy="76" r="52" fill="#fff3b0" opacity=".5"/>
+        <ellipse cx="112" cy="104" rx="52" ry="22" fill="#fff" opacity=".9"/>
+        <ellipse cx="162" cy="98" rx="30" ry="16" fill="#fff" opacity=".9"/>
+        <rect y="252" width="400" height="148" fill="#4dabf7"/>
+        <rect y="252" width="400" height="14" fill="#74c0fc"/>
+        <path d="M104 252h192l-26 62H130Z" fill="#e8590c"/>
+        <rect x="196" y="112" width="9" height="140" rx="4" fill="#7a4a1d"/>
+        <path d="M205 122l74 116h-74Z" fill="#ffd43b"/>
+        <path d="M196 136l-66 102h66Z" fill="#ff8fab"/>
+        <path d="M54 300q34-18 68 0t68 0t68 0t68 0" fill="none" stroke="#e7f5ff" stroke-width="8" stroke-linecap="round" opacity=".75"/>
+        <path d="M20 344q34-18 68 0t68 0t68 0t68 0" fill="none" stroke="#e7f5ff" stroke-width="8" stroke-linecap="round" opacity=".55"/>
+        <g fill="#fff" opacity=".9"><circle cx="70" cy="230" r="7"/><circle cx="92" cy="218" r="5"/><circle cx="330" cy="238" r="6"/></g>
+      </svg>`
+    },
+    {
+      id:'animal', title:'Слончик', ar:1, cols:3, rows:2,
+      svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+        <rect width="400" height="400" fill="#cfe9ff"/>
+        <ellipse cx="90" cy="90" rx="46" ry="20" fill="#fff" opacity=".9"/>
+        <ellipse cx="330" cy="76" rx="40" ry="17" fill="#fff" opacity=".9"/>
+        <path d="M0 316h400v84H0Z" fill="#8ee08e"/>
+        <path d="M0 356q40-20 80 0t80 0t80 0t80 0t80 0" fill="none" stroke="#63c463" stroke-width="7" stroke-linecap="round"/>
+        <g><path d="M80 318v-80" stroke="#8b5a2b" stroke-width="10" stroke-linecap="round"/><path d="M80 278q-46-22-78 18" fill="none" stroke="#8ee08e" stroke-width="26" stroke-linecap="round"/><path d="M80 262q-34-18-60 2" fill="none" stroke="#51cf66" stroke-width="16" stroke-linecap="round"/></g>
+        <path d="M102 252q-8-70 44-86q20-8 48 0q30 10 26 52q-2 24-24 36q-10 6-30 6q-16 0-30-6q-18-8-34-2Z" fill="#b9c9d6"/>
+        <ellipse cx="196" cy="146" rx="44" ry="36" fill="#cfe0ee"/>
+        <path d="M166 122q-48-18-60 26q-6 28 12 44q20 24 152 10q30-4 40-26q12-28-44-46q-52-20-100-8Z" fill="#d9eaf6"/>
+        <path d="M196 150q14-30 38-12q10 8 4 24q-8 20-30 18q-18-2-12-30Z" fill="#ffd8a8"/>
+        <circle cx="214" cy="176" r="10" fill="#ffe8c2"/><circle cx="214" cy="176" r="5" fill="#8b5a2b"/>
+        <path d="M196 238q-14 34-4 58q6 18 20 16q10-2 8-14q-6-22 0-60Z" fill="#ffd8a8"/>
+        <circle cx="196" cy="196" r="5" fill="#31463a"/><circle cx="228" cy="196" r="5" fill="#31463a"/>
+        <path d="M188 216q14 12 28 0" fill="none" stroke="#31463a" stroke-width="4" stroke-linecap="round"/>
+        <path d="M286 246q44 0 50 34" fill="none" stroke="#b9c9d6" stroke-width="12" stroke-linecap="round"/>
+        <path d="M336 278q10 16-10 24" fill="none" stroke="#b9c9d6" stroke-width="10" stroke-linecap="round"/>
+        <path d="M118 276q-18 30-8 44q10 12 22 0q14-16 10-52Z" fill="#b9c9d6"/>
+        <g><circle cx="330" cy="344" r="12" fill="#ff8fab"/><circle cx="330" cy="344" r="5" fill="#ffd43b"/></g>
+      </svg>`
+    },
+    {
+      id:'house', title:'Домик', ar:1.3333, cols:4, rows:2,
+      svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+        <rect width="400" height="300" fill="#dff5ff"/>
+        <circle cx="58" cy="52" r="26" fill="#ffe98a"/>
+        <ellipse cx="300" cy="58" rx="42" ry="16" fill="#fff"/>
+        <path d="M0 248h400v52H0Z" fill="#8ee08e"/>
+        <rect x="308" y="112" width="16" height="136" rx="7" fill="#8b5a2b"/>
+        <circle cx="316" cy="94" r="40" fill="#63c463"/>
+        <rect x="58" y="142" width="184" height="106" rx="5" fill="#ffd8a8"/>
+        <path d="M36 148l114-74 114 74Z" fill="#e8590c"/>
+        <rect x="128" y="186" width="48" height="62" rx="5" fill="#8b5a2b"/>
+        <rect x="80" y="166" width="34" height="34" rx="5" fill="#a5d8ff" stroke="#fff" stroke-width="4"/>
+        <rect x="186" y="166" width="34" height="34" rx="5" fill="#a5d8ff" stroke="#fff" stroke-width="4"/>
+        <path d="M14 248h372" stroke="#63c463" stroke-width="6" stroke-linecap="round"/>
+        <g><circle cx="84" cy="272" r="9" fill="#ff8fab"/><circle cx="84" cy="272" r="4" fill="#ffd43b"/></g>
+        <g><circle cx="258" cy="274" r="9" fill="#b197fc"/><circle cx="258" cy="274" r="4" fill="#ffd43b"/></g>
+      </svg>`
+    },
+    {
+      id:'rocket', title:'Ракета', ar:1.3333, cols:4, rows:3,
+      svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+        <rect width="400" height="300" fill="#17264d"/>
+        <g fill="#fff"><circle cx="38" cy="40" r="3"/><circle cx="96" cy="28" r="2"/><circle cx="152" cy="48" r="3"/><circle cx="214" cy="26" r="2"/><circle cx="272" cy="44" r="3"/><circle cx="344" cy="34" r="2"/><circle cx="372" cy="80" r="3"/><circle cx="60" cy="118" r="2"/><circle cx="342" cy="132" r="2"/><circle cx="28" cy="180" r="3"/><circle cx="368" cy="200" r="3"/><circle cx="64" cy="254" r="2"/><circle cx="134" cy="278" r="3"/><circle cx="302" cy="282" r="2"/></g>
+        <circle cx="64" cy="68" r="22" fill="#ffd43b"/>
+        <circle cx="330" cy="242" r="32" fill="#9b7ad8"/>
+        <path d="M200 40q30 36 30 94v74h-60v-74q0-58 30-94Z" fill="#edf2f7" stroke="#c9d6e3" stroke-width="4"/>
+        <path d="M200 40q18 22 24 50h-48q6-28 24-50Z" fill="#ff6b6b"/>
+        <circle cx="200" cy="112" r="20" fill="#a5d8ff" stroke="#74c0fc" stroke-width="6"/>
+        <path d="M170 166l-26 52 28-12Z" fill="#ff6b6b"/>
+        <path d="M230 166l26 52-28-12Z" fill="#ff6b6b"/>
+        <path d="M188 208h24l-12 52Z" fill="#ffa94d"/>
+        <path d="M194 208h12l-6 34Z" fill="#ffe066"/>
+      </svg>`
+    }
   ];
   const LETTER_NAMES = {
     'А':'а','Б':'бэ','В':'вэ','Г':'гэ','Д':'дэ','Е':'е','Ё':'ё','Ж':'жэ','З':'зэ','И':'и','Й':'и краткое',
     'К':'ка','Л':'эль','М':'эм','Н':'эн','О':'о','П':'пэ','Р':'эр','С':'эс','Т':'тэ','У':'у','Ф':'эф','Х':'ха',
     'Ц':'цэ','Ч':'че','Ш':'ша','Щ':'ща','Ъ':'твёрдый знак','Ы':'ы','Ь':'мягкий знак','Э':'э','Ю':'ю','Я':'я'
   };
+  const NUMBER_WORDS = { 1:'один', 2:'два', 3:'три', 4:'четыре', 5:'пять', 6:'шесть', 7:'семь', 8:'восемь', 9:'девять', 10:'десять' };
   const latinToRus = { A:'А',B:'Б',C:'С',D:'Д',E:'Е',F:'Ф',G:'Г',H:'Х',I:'И',J:'Ж',K:'К',L:'Л',M:'М',N:'Н',O:'О',P:'П',Q:'Й',R:'Р',S:'С',T:'Т',U:'У',V:'В',W:'Ш',X:'Х',Y:'У',Z:'З' };
 
   function makeRandom(seed) {
@@ -317,7 +727,35 @@
     for (let i = result.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [result[i], result[j]] = [result[j], result[i]]; }
     return result;
   }
-  const LEVEL_ONE_TASKS = shuffle(TASKS_POOL, makeRandom((Number(config.seed) || 1) + 17)).slice(0, goal);
+  const SEED = Number(config.seed) || 1;
+  const DIFFICULTIES = {
+    easy:   { label:'Лёгкий',  letters:4, words:3, memory:4, count:5, colorRounds:1, odd:5, puzzles:3, animals:5, numbers:5, measures:5 },
+    normal: { label:'Средний', letters:5, words:5, memory:5, count:7, colorRounds:2, odd:7, puzzles:4, animals:7, numbers:7, measures:7 },
+    hard:   { label:'Сложный', letters:7, words:7, memory:6, count:10, colorRounds:3, odd:10, puzzles:5, animals:10, numbers:10, measures:10 }
+  };
+  function diffKey() { return DIFFICULTIES[progress.difficulty] ? progress.difficulty : 'normal'; }
+  let planCache = { key: null, data: null };
+  function plan() {
+    const key = diffKey();
+    if (planCache.key === key) return planCache.data;
+    const cfg = DIFFICULTIES[key];
+    const data = {
+      letters: shuffle(TASKS_POOL, makeRandom(SEED + 17)).slice(0, cfg.letters),
+      words: WORDS_POOL.slice(0, cfg.words),
+      memory: MEMORY_POOL.slice(0, cfg.memory),
+      count: shuffle(COUNT_ROUNDS, makeRandom(SEED + 41)).slice(0, cfg.count),
+      colorRounds: cfg.colorRounds,
+      odd: shuffle(ODD_ROUNDS, makeRandom(SEED + 113)).slice(0, cfg.odd),
+      puzzles: PUZZLES_POOL.slice(0, cfg.puzzles),
+      animals: ANIMALS_POOL.slice(0, cfg.animals),
+      numbers: shuffle(NUMBER_TASKS, makeRandom(SEED + 271)).slice(0, cfg.numbers),
+      measures: shuffle(MEASURE_TASKS, makeRandom(SEED + 337)).slice(0, cfg.measures)
+    };
+    planCache = { key, data };
+    return data;
+  }
+  function numberTasks() { return plan().numbers; }
+  function measureTasks() { return plan().measures; }
 
   const el = {
     title: document.getElementById('game-title'),
@@ -330,8 +768,16 @@
     overlay: document.getElementById('overlay'),
     overlayTitle: document.getElementById('overlay-title'),
     overlayCopy: document.getElementById('overlay-copy'),
+    introView: document.getElementById('intro-view'),
+    resultView: document.getElementById('result-view'),
+    resultStars: document.getElementById('result-stars'),
     panelActions: document.getElementById('panel-actions'),
     levelPicker: document.getElementById('level-picker'),
+    parentOpen: document.getElementById('parent-open'),
+    parentsView: document.getElementById('parents-view'),
+    medalCount: document.getElementById('medal-count'),
+    medals: document.getElementById('medals'),
+    difficultyPicker: document.getElementById('difficulty-picker'),
     mascot: document.getElementById('mascot'),
     primary: document.getElementById('primary'),
     secondary: document.getElementById('secondary'),
@@ -343,25 +789,80 @@
     confetti: document.getElementById('confetti')
   };
 
+  const STORAGE_KEY = 'malysh-progress-v1';
+  function defaultProgress() {
+    const records = {};
+    LEVELS.forEach(l => { records[l.id] = { best: 0, plays: 0 }; });
+    return { records, seconds: 0, soundOn: true, voiceOn: true, difficulty: 'normal' };
+  }
+  function loadProgress() {
+    const base = defaultProgress();
+    let raw = null;
+    try { raw = localStorage.getItem(STORAGE_KEY); } catch (_) {}
+    if (!raw) {
+      try { base.soundOn = localStorage.getItem('malysh-sound') !== 'off'; } catch (_) {}
+      return base;
+    }
+    try {
+      const saved = JSON.parse(raw);
+      if (saved && typeof saved === 'object') {
+        if (saved.records && typeof saved.records === 'object') {
+          LEVELS.forEach(l => {
+            const r = saved.records[l.id];
+            if (r && typeof r === 'object') {
+              base.records[l.id] = {
+                best: Math.max(0, Math.min(3, Math.floor(Number(r.best) || 0))),
+                plays: Math.max(0, Math.floor(Number(r.plays) || 0))
+              };
+            }
+          });
+        }
+        base.seconds = Math.max(0, Math.floor(Number(saved.seconds) || 0));
+        base.soundOn = saved.soundOn !== false;
+        base.voiceOn = saved.voiceOn !== false;
+        base.difficulty = DIFFICULTIES[saved.difficulty] ? saved.difficulty : 'normal';
+      }
+    } catch (_) {}
+    return base;
+  }
+  const progress = loadProgress();
+  let soundOn = progress.soundOn;
+  function saveProgress() {
+    progress.soundOn = soundOn;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (_) {}
+  }
+
   const state = {
     phase: 'intro',
-    level: 1,
+    level: 0,
+    levelId: null,
     stars: 0,
-    roundIndex: 0,
-    wordIndex: 0,
-    filled: 0,
-    selectedTile: null,
-    lock: false,
-    currentWord: null,
-    wordLetters: [],
-    matchedPairs: 0,
-    flippedCards: [],
-    memoryLock: false
+    mistakes: 0,
+    // буквы
+    roundIndex: 0, lock: false,
+    // слова
+    wordIndex: 0, filled: 0, selectedTile: null, currentWord: null, wordLetters: [],
+    // память
+    matchedPairs: 0, flippedCards: [], memoryLock: false,
+    // счёт
+    countIndex: 0, countRound: null, countOptions: [], countLock: false,
+    // цвета
+    placedBalls: 0, totalBalls: 0, ballsOrder: [], selectedBall: null, colorLock: false,
+    // лишнее
+    oddIndex: 0, oddOptions: [], oddData: null, oddLock: false,
+    // пазлы
+    puzzleIndex: 0, puzzlePlaced: 0, puzzleTotal: 0, puzzleSelected: null, puzzleLock: false, puzzleData: null,
+    // животные
+    animalIndex: 0, animalFilled: 0, animalSelected: null, animalWord: null, animalLetters: [],
+    // числа
+    numberIndex: 0, numberRound: null, numberOptions: [], numberLock: false,
+    // сравнение
+    measureIndex: 0, measureRound: null, measureOptions: [], measureLock: false,
+    // родители
+    parentUnlocked: false, parentGate: null, resetArmed: false
   };
 
   let audioCtx = null;
-  let soundOn = true;
-  try { soundOn = localStorage.getItem('malysh-sound') !== 'off'; } catch (_) {}
   function ensureAudio() {
     if (!soundOn) return;
     try {
@@ -392,7 +893,7 @@
   function playWrong() { tone(190, .16, 0, 'sawtooth', .07); }
   function playPop() { tone(620, .07, 0, 'sine', .08); }
   function speak(text) {
-    if (!soundOn || !('speechSynthesis' in window)) return;
+    if (!soundOn || !progress.voiceOn || !('speechSynthesis' in window)) return;
     try {
       speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
@@ -404,88 +905,394 @@
       speechSynthesis.speak(utterance);
     } catch (_) {}
   }
+  function stopSpeech() { try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (_) {} }
   function announce(message) { el.status.textContent = message; }
-  function starWord(count) {
-    const last = count % 10, tens = count % 100;
-    if (last === 1 && tens !== 11) return 'звезда';
-    if (last >= 2 && last <= 4 && !(tens >= 12 && tens <= 14)) return 'звезды';
-    return 'звёзд';
+  function plural(n, one, few, many) {
+    const last = n % 10, tens = n % 100;
+    if (last === 1 && tens !== 11) return one;
+    if (last >= 2 && last <= 4 && !(tens >= 12 && tens <= 14)) return few;
+    return many;
   }
+  function starWord(count) { return plural(count, 'звезда', 'звезды', 'звёзд'); }
   function clearConfetti() { el.confetti.innerHTML = ''; }
   function updateSoundButton() {
     el.sound.textContent = soundOn ? '🔊 Звук' : '🔇 Без звука';
     el.sound.setAttribute('aria-pressed', String(soundOn));
   }
-  function updateHud() {
-    el.level.textContent = state.phase === 'intro' ? '—' : `${state.level} / 3`;
-    el.score.textContent = String(state.stars);
-    if (state.phase === 'playing1') el.progress.textContent = `${state.roundIndex} / ${LEVEL_ONE_TASKS.length}`;
-    else if (state.phase === 'playing2') el.progress.textContent = `${state.wordIndex} / ${LEVEL_TWO_WORDS.length}`;
-    else if (state.phase === 'playing3') el.progress.textContent = `${state.matchedPairs} / ${LEVEL_THREE_PAIRS.length}`;
-    else if (state.phase === 'levelComplete') el.progress.textContent = state.level === 1 ? `${LEVEL_ONE_TASKS.length} / ${LEVEL_ONE_TASKS.length}` : `${LEVEL_TWO_WORDS.length} / ${LEVEL_TWO_WORDS.length}`;
-    else if (state.phase === 'gameComplete') el.progress.textContent = `${LEVEL_THREE_PAIRS.length} / ${LEVEL_THREE_PAIRS.length}`;
-    else el.progress.textContent = '—';
+  function setSound(value) {
+    soundOn = value;
+    saveProgress();
+    try { localStorage.setItem('malysh-sound', soundOn ? 'on' : 'off'); } catch (_) {}
+    updateSoundButton();
+    if (!soundOn) stopSpeech();
   }
   function setSubtitle(text) { el.subtitle.textContent = text; }
+  function updateScore() { el.score.textContent = String(state.stars); }
+  function ratingFor(id, mistakes) {
+    const rule = RATING_RULES[id] || [0, 2];
+    if (mistakes <= rule[0]) return 3;
+    if (mistakes <= rule[1]) return 2;
+    return 1;
+  }
+  function hasProgress() {
+    return LEVELS.some(l => progress.records[l.id].plays > 0);
+  }
+  function allMedalsEarned() {
+    return LEVELS.every(l => progress.records[l.id].best > 0);
+  }
+
+  function progressText() {
+    const p = state.phase;
+    if (p !== 'playing' && p !== 'levelComplete' && p !== 'gameComplete') return '—';
+    switch (state.levelId) {
+      case 'letters': { const total = plan().letters.length; return `${Math.min(state.roundIndex, total)} / ${total}`; }
+      case 'words': { const total = plan().words.length; return `${Math.min(state.wordIndex, total)} / ${total}`; }
+      case 'memory': { const total = plan().memory.length; return `${Math.min(state.matchedPairs, total)} / ${total}`; }
+      case 'count': { const total = plan().count.length; return `${Math.min(state.countIndex, total)} / ${total}`; }
+      case 'color': { const total = state.totalBalls || 8; return `${Math.min(state.placedBalls, total)} / ${total}`; }
+      case 'odd': { const total = plan().odd.length; return `${Math.min(state.oddIndex, total)} / ${total}`; }
+      case 'puzzle': { const total = state.puzzleTotal || 4; return `${Math.min(state.puzzlePlaced, total)} / ${total}`; }
+      case 'animals': { const total = plan().animals.length; return `${Math.min(state.animalIndex, total)} / ${total}`; }
+      case 'numberlines': { const total = numberTasks().length; return `${Math.min(state.numberIndex, total)} / ${total}`; }
+      case 'measures': { const total = measureTasks().length; return `${Math.min(state.measureIndex, total)} / ${total}`; }
+      default: return '—';
+    }
+  }
+  function updateHud() {
+    const lc = state.levelId ? LEVELS.find(l => l.id === state.levelId) : null;
+    const active = lc && (state.phase === 'playing' || state.phase === 'levelComplete' || state.phase === 'gameComplete');
+    el.level.textContent = active ? `${lc.num} / ${LEVELS.length}` : '—';
+    el.score.textContent = String(state.stars);
+    el.progress.textContent = active ? progressText() : '—';
+  }
+
+  function levelShort(l) {
+    const p = plan();
+    switch (l.id) {
+      case 'letters': return `${p.letters.length} заданий на узнавание`;
+      case 'words': return `${p.words.length} слов из букв`;
+      case 'memory': return `${p.memory.length} пар карточек`;
+      case 'count': return `${p.count.length} заданий на счёт`;
+      case 'color': return `${p.colorRounds * 4} шариков по корзинам`;
+      case 'odd': return `${p.odd.length} заданий на логику`;
+      case 'puzzle': return `пазлы: ${p.puzzles.map(x=>x.cols*x.rows).join(', ')} деталей`;
+      case 'animals': return `${p.animals.length} животных`;
+      case 'numberlines': return `${p.numbers.length} заданий на счёт`;
+      case 'measures': return `${p.measures.length} заданий`;
+      default: return l.short;
+    }
+  }
+  function renderLevelCards() {
+    el.levelPicker.innerHTML = LEVELS.map(l => `<button class="level-card" type="button" data-level-id="${l.id}" data-level="${l.num}" data-color="${l.color}">
+      <span class="lc-num">${l.num}</span>
+      <span class="lc-icon" aria-hidden="true">${l.icon}</span>
+      <span class="lc-text"><strong>${l.title}</strong><small>${levelShort(l)}</small></span>
+      <span class="lc-rating" aria-label="Ещё не пройден">☆☆☆</span>
+    </button>`).join('');
+  }
+
+  function syncDifficultyUI() {
+    if (!el.difficultyPicker) return;
+    el.difficultyPicker.querySelectorAll('.diff-btn').forEach(btn => {
+      const on = btn.dataset.diff === diffKey();
+      btn.setAttribute('aria-pressed', String(on));
+    });
+  }
+  function setDifficulty(next) {
+    if (!DIFFICULTIES[next]) return;
+    progress.difficulty = next;
+    planCache = { key: null, data: null };
+    saveProgress();
+    syncDifficultyUI();
+    renderLevelCards();
+    refreshIntro();
+    announce(`Сложность: ${DIFFICULTIES[next].label}.`);
+  }
+  function refreshIntro() {
+    syncDifficultyUI();
+    LEVELS.forEach(l => {
+      const card = el.levelPicker.querySelector(`.level-card[data-level-id="${l.id}"]`);
+      if (!card) return;
+      const rec = progress.records[l.id];
+      const rating = card.querySelector('.lc-rating');
+      if (rating) {
+        rating.textContent = '★'.repeat(rec.best) + '☆'.repeat(3 - rec.best);
+        rating.setAttribute('aria-label', rec.best ? `Лучший результат: ${rec.best} из 3 звёзд` : 'Ещё не пройден');
+      }
+      card.classList.toggle('done', rec.best > 0);
+    });
+    const earned = LEVELS.filter(l => progress.records[l.id].best > 0).length;
+    el.medalCount.textContent = `${earned} / ${LEVELS.length}`;
+    el.medals.innerHTML = LEVELS.map(l => {
+      const has = progress.records[l.id].best > 0;
+      return `<span class="medal${has ? ' earned' : ''}" role="img" title="${has ? 'Награда: ' + l.medal : 'Награда пока не открыта'}" aria-label="${has ? 'Награда: ' + l.medal : 'Награда не открыта'}">${has ? l.medalIcon : '🔒'}</span>`;
+    }).join('');
+  }
+
+  function cleanupAllDrags() {
+    if (typeof cleanupDrag === 'function') cleanupDrag();
+    if (typeof cleanupBallDrag === 'function') cleanupBallDrag();
+    if (typeof cleanupPieceDrag === 'function') cleanupPieceDrag();
+    if (typeof cleanupAnimalDrag === 'function') cleanupAnimalDrag();
+  }
 
   function buildStartScreen() {
-    state.phase = 'intro'; state.level = 1; state.stars = 0; state.roundIndex = 0; state.wordIndex = 0; state.filled = 0; state.lock = false; state.currentWord = null;
-    state.matchedPairs = 0; state.flippedCards = []; state.memoryLock = false;
+    cleanupAllDrags();
+    stopSpeech();
+    state.phase = 'intro'; state.level = 0; state.levelId = null; state.stars = 0; state.mistakes = 0;
+    state.roundIndex = 0; state.wordIndex = 0; state.filled = 0; state.selectedTile = null; state.currentWord = null;
+    state.lock = false; state.matchedPairs = 0; state.flippedCards = []; state.memoryLock = false;
+    state.countIndex = 0; state.countRound = null; state.countOptions = []; state.countLock = false;
+    state.placedBalls = 0; state.totalBalls = 0; state.selectedBall = null; state.colorLock = false;
+    state.oddIndex = 0; state.oddOptions = []; state.oddData = null; state.oddLock = false;
+    state.puzzleIndex = 0; state.puzzlePlaced = 0; state.puzzleTotal = 0; state.puzzleSelected = null; state.puzzleLock = false; state.puzzleData = null;
+    state.animalIndex = 0; state.animalFilled = 0; state.animalSelected = null; state.animalWord = null; state.animalLetters = [];
+    state.numberIndex = 0; state.numberRound = null; state.numberOptions = []; state.numberLock = false;
+    state.measureIndex = 0; state.measureRound = null; state.measureOptions = []; state.measureLock = false;
     clearConfetti(); el.area.innerHTML = '';
-    updateHud(); setSubtitle('Учим буквы — играем вместе'); el.hint.textContent = 'Выбери уровень — и вперёд!';
-    el.levelPicker.hidden = false;
-    el.panelActions.hidden = true;
+    updateHud(); setSubtitle(`Учимся играя — 10 уровней · ${DIFFICULTIES[diffKey()].label}`); el.hint.textContent = 'Выбери уровень и сложность — и вперёд!';
+    refreshIntro();
     el.mascot.hidden = false;
+    el.mascot.classList.remove('celebrate');
+    el.introView.hidden = false; el.resultView.hidden = true; el.parentsView.hidden = true;
     el.overlayTitle.textContent = title;
-    el.overlayCopy.textContent = 'Игра из трёх уровней: нажимай на буквы, перетаскивай их в окошки и находи одинаковые карточки.';
+    el.overlayCopy.textContent = '10 уровней для малыша: буквы, слова, память, счёт, цвета, логика, пазлы, животные и числа. Выбирай любой!';
     el.overlay.hidden = false;
-    announce('Выбери уровень: нажми букву, перетащи буквы или найди пару.');
+    announce('Выбери уровень: буквы, слова, память, счёт, цвета, логика, пазлы, животные или числа.');
   }
 
   function hideOverlay() { el.overlay.hidden = true; }
-  function showOverlay(titleText, copy, primaryLabel, primaryAction, secondaryLabel, secondaryAction) {
+
+  function showResult(options) {
+    const { titleText, copy, stars = 3, primaryLabel, primaryAction, secondaryLabel, secondaryAction } = options;
+    stopSpeech();
+    el.introView.hidden = true; el.parentsView.hidden = true; el.resultView.hidden = false;
+    el.mascot.hidden = false;
+    el.mascot.classList.remove('celebrate'); void el.mascot.offsetWidth; el.mascot.classList.add('celebrate');
     el.overlayTitle.textContent = titleText;
     el.overlayCopy.textContent = copy;
-    el.levelPicker.hidden = true;
-    el.mascot.hidden = true;
+    el.resultStars.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+    el.resultStars.setAttribute('aria-label', `Оценка: ${stars} из 3 звёзд`);
     el.panelActions.hidden = false;
     el.primary.hidden = false;
     el.primary.textContent = primaryLabel;
+    el.parentsView.hidden = true;
+    el.levelPicker.hidden = true;
     el.primary.setAttribute('aria-label', primaryLabel);
     el.primary.onclick = primaryAction;
     el.secondary.hidden = !secondaryLabel;
-    if (secondaryLabel) { el.secondary.textContent = secondaryLabel; el.secondary.setAttribute('aria-label', secondaryLabel); el.secondary.onclick = secondaryAction; }
+    if (secondaryLabel) {
+      el.secondary.textContent = secondaryLabel;
+      el.secondary.setAttribute('aria-label', secondaryLabel);
+      el.secondary.onclick = secondaryAction;
+    }
     el.overlay.hidden = false;
-    setTimeout(() => el.primary.focus(), 30);
+    setTimeout(() => { try { el.primary.focus({ preventScroll: true }); } catch (_) {} }, 30);
   }
 
-  function updateScore() { el.score.textContent = String(state.stars); }
-
-  function startLevelOne() {
-    state.phase = 'playing1'; state.level = 1; state.stars = 0; state.roundIndex = 0; state.filled = 0; state.lock = false;
-    state.matchedPairs = 0; state.flippedCards = []; state.memoryLock = false;
-    setSubtitle('Уровень 1 · Нажми букву'); el.hint.textContent = 'Нажми на букву, с которой начинается слово · Можно печатать на клавиатуре';
-    clearConfetti(); hideOverlay(); updateHud(); renderLevelOneRound();
+  function showParents() {
+    cleanupAllDrags();
+    stopSpeech();
+    state.phase = 'parents'; state.resetArmed = false;
+    clearConfetti(); el.area.innerHTML = '';
+    updateHud();
+    setSubtitle('Раздел для родителей');
+    el.hint.textContent = 'Прогресс сохраняется в этом браузере';
+    el.introView.hidden = true; el.resultView.hidden = true; el.parentsView.hidden = false;
+    el.panelActions.hidden = true;
+    el.mascot.hidden = true;
+    el.overlayTitle.textContent = 'Для родителей';
+    el.overlayCopy.textContent = 'Прогресс и настройки малыша хранятся только на этом устройстве.';
+    if (!state.parentUnlocked) renderParentGate(); else renderParentDashboard();
+    el.overlay.hidden = false;
   }
 
-  function startLevelTwo(keepStars = false) {
-    if (!keepStars) state.stars = 0;
-    state.phase = 'playing2'; state.level = 2; state.wordIndex = 0; state.filled = 0; state.lock = false;
-    state.matchedPairs = 0; state.flippedCards = []; state.memoryLock = false;
-    setSubtitle('Уровень 2 · Перетащи буквы'); el.hint.textContent = 'Перетащи буквы в пустые окошки — пальчиком или мышкой';
-    clearConfetti(); hideOverlay(); updateHud(); renderLevelTwoWord();
+  function renderParentGate() {
+    const a = 5 + Math.floor(Math.random() * 4);
+    const b = 4 + Math.floor(Math.random() * 4);
+    state.parentGate = { answer: a + b };
+    el.parentsView.innerHTML = `<div class="parents-view">
+      <p class="parent-lead">Чтобы открыть раздел для взрослых, решите пример:</p>
+      <form class="parent-form" id="parent-form" novalidate>
+        <div class="parent-question">${a} + ${b} = ?</div>
+        <input id="parent-answer" type="number" inputmode="numeric" autocomplete="off" aria-label="Ответ" placeholder="?">
+        <p class="parent-error" id="parent-error" role="alert"></p>
+        <div class="panel-actions">
+          <button class="primary" type="submit">Войти</button>
+          <button class="secondary" type="button" id="parent-back">Назад</button>
+        </div>
+      </form>
+    </div>`;
+    document.getElementById('parent-back').onclick = buildStartScreen;
+    document.getElementById('parent-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const input = document.getElementById('parent-answer');
+      const value = Number(input.value);
+      if (String(input.value).trim() !== '' && value === state.parentGate.answer) {
+        state.parentUnlocked = true;
+        renderParentDashboard();
+      } else {
+        const error = document.getElementById('parent-error');
+        if (error) error.textContent = 'Неверный ответ. Попробуйте ещё раз.';
+        input.value = ''; input.focus();
+      }
+    });
   }
 
-  function startLevelThree(keepStars = false) {
-    if (!keepStars) state.stars = 0;
-    state.phase = 'playing3'; state.level = 3; state.matchedPairs = 0; state.flippedCards = []; state.memoryLock = false; state.lock = false;
-    setSubtitle('Уровень 3 · Найди пару'); el.hint.textContent = 'Открывай по две карточки и находи одинаковые картинки';
-    clearConfetti(); hideOverlay(); updateHud(); renderLevelThree();
+  function renderParentDashboard() {
+    const minutes = Math.floor(progress.seconds / 60);
+    const rows = LEVELS.map(l => {
+      const rec = progress.records[l.id];
+      const rating = rec.best > 0 ? '★'.repeat(rec.best) + '☆'.repeat(3 - rec.best) : '—';
+      const status = rec.plays > 0 ? `${rec.plays} ${plural(rec.plays, 'раз', 'раза', 'раз')}` : 'ещё не играли';
+      return `<li><span>${l.num}. ${l.title} <small>· ${status}</small></span><span class="pr-rating" aria-label="${rec.best ? rec.best + ' из 3 звёзд' : 'нет результата'}">${rating}</span></li>`;
+    }).join('');
+    el.parentsView.innerHTML = `<div class="parents-view">
+      <ul class="parent-stats">${rows}</ul>
+      <p class="parent-total">Время в игре: <b>${minutes} ${plural(minutes, 'минута', 'минуты', 'минут')}</b></p>
+      <div class="parent-settings">
+        <div class="setting-row"><span>🎚️ Сложность</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${['easy','normal','hard'].map(k=>`<button class="toggle diff-parent${diffKey()===k?'':' off'}" type="button" data-diff="${k}" aria-pressed="${diffKey()===k}">${DIFFICULTIES[k].label}</button>`).join('')}</span></div>
+        <div class="setting-row"><span>🔊 Звуки и музыка</span><button class="toggle" type="button" id="toggle-sound" aria-pressed="${soundOn}">${soundOn ? 'Вкл' : 'Выкл'}</button></div>
+        <div class="setting-row"><span>🗣️ Озвучка заданий</span><button class="toggle" type="button" id="toggle-voice" aria-pressed="${progress.voiceOn}">${progress.voiceOn ? 'Вкл' : 'Выкл'}</button></div>
+      </div>
+      <div class="panel-actions">
+        <button class="secondary" type="button" id="parent-back">Назад</button>
+        <button class="secondary danger" type="button" id="parent-reset">${state.resetArmed ? 'Точно сбросить? Нажмите ещё раз' : 'Сбросить прогресс'}</button>
+      </div>
+    </div>`;
+    document.getElementById('parent-back').onclick = buildStartScreen;
+    el.parentsView.querySelectorAll('[data-diff]').forEach(btn => btn.addEventListener('click', () => { setDifficulty(btn.dataset.diff); renderParentDashboard(); }));
+    document.getElementById('toggle-sound').onclick = () => {
+      setSound(!soundOn);
+      if (soundOn) { ensureAudio(); playPop(); }
+      renderParentDashboard();
+    };
+    document.getElementById('toggle-voice').onclick = () => {
+      progress.voiceOn = !progress.voiceOn;
+      if (!progress.voiceOn) stopSpeech();
+      saveProgress();
+      renderParentDashboard();
+    };
+    document.getElementById('parent-reset').onclick = () => {
+      if (!state.resetArmed) {
+        state.resetArmed = true;
+        renderParentDashboard();
+        setTimeout(() => {
+          if (state.phase === 'parents' && state.parentUnlocked && state.resetArmed) {
+            state.resetArmed = false;
+            renderParentDashboard();
+          }
+        }, 3500);
+        return;
+      }
+      state.resetArmed = false;
+      const keepSound = soundOn, keepVoice = progress.voiceOn;
+      const fresh = defaultProgress();
+      fresh.soundOn = keepSound; fresh.voiceOn = keepVoice; fresh.seconds = 0;
+      Object.assign(progress, fresh);
+      saveProgress();
+      renderParentDashboard();
+    };
   }
 
+  function startLevel(id, keepPoints = false) {
+    const lc = LEVELS.find(l => l.id === id);
+    if (!lc) return;
+    cleanupAllDrags();
+    stopSpeech();
+    if (!keepPoints) state.stars = 0;
+    state.phase = 'playing'; state.level = lc.num; state.levelId = id;
+    state.mistakes = 0; state.lock = false;
+    clearConfetti(); hideOverlay();
+    el.introView.hidden = true; el.resultView.hidden = true; el.parentsView.hidden = true;
+    setSubtitle(`Уровень ${lc.num} · ${lc.title}`);
+    el.hint.textContent = lc.hint;
+    switch (id) {
+      case 'letters':
+        state.roundIndex = 0; updateHud(); renderLevelOneRound(); break;
+      case 'words':
+        state.wordIndex = 0; state.filled = 0; state.selectedTile = null; state.currentWord = null;
+        updateHud(); renderLevelTwoWord(); break;
+      case 'memory':
+        state.matchedPairs = 0; state.flippedCards = []; state.memoryLock = false;
+        updateHud(); renderMemory(); break;
+      case 'count':
+        state.countIndex = 0; state.countRound = null; state.countOptions = []; state.countLock = false;
+        updateHud(); renderCountRound(); break;
+      case 'color':
+        state.placedBalls = 0; state.totalBalls = 0; state.ballsOrder = []; state.selectedBall = null; state.colorLock = false;
+        updateHud(); renderColorGame(); break;
+      case 'odd':
+        state.oddIndex = 0; state.oddOptions = []; state.oddData = null; state.oddLock = false;
+        updateHud(); renderOddRound(); break;
+      case 'puzzle':
+        state.puzzleIndex = 0; state.puzzlePlaced = 0; state.puzzleTotal = 0; state.puzzleSelected = null; state.puzzleLock = false; state.puzzleData = null;
+        updateHud(); renderPuzzle(); break;
+      case 'animals':
+        state.animalIndex = 0; state.animalFilled = 0; state.animalSelected = null; state.animalWord = null; state.animalLetters = [];
+        updateHud(); renderAnimals(); break;
+      case 'numberlines':
+        state.numberIndex = 0; state.numberRound = null; state.numberOptions = []; state.numberLock = false;
+        updateHud(); renderNumberlines(); break;
+      case 'measures':
+        state.measureIndex = 0; state.measureRound = null; state.measureOptions = []; state.measureLock = false;
+        updateHud(); renderMeasures(); break;
+    }
+  }
+
+  function speakBtnHtml(label = 'Повторить задание') {
+    return `<button class="speak-btn" type="button" id="repeat-task" aria-label="${label}" title="${label}">🔊</button>`;
+  }
+  function bindRepeat(speakFn) {
+    const btn = document.getElementById('repeat-task');
+    if (btn) btn.addEventListener('click', () => { ensureAudio(); speakFn(); });
+  }
+
+  function finishLevel(id) {
+    const lc = LEVELS.find(l => l.id === id);
+    if (!lc) return;
+    const rating = ratingFor(id, state.mistakes);
+    const rec = progress.records[id];
+    const firstTime = rec.best === 0;
+    const newBest = rating > rec.best;
+    rec.plays += 1;
+    if (newBest) rec.best = rating;
+    saveProgress();
+    const allDone = allMedalsEarned();
+    const idx = LEVELS.findIndex(l => l.id === id);
+    const isLast = idx === LEVELS.length - 1;
+    const next = isLast ? null : LEVELS[idx + 1];
+    state.phase = isLast ? 'gameComplete' : 'levelComplete';
+    updateHud();
+    burstConfetti(isLast && allDone ? 36 : 20);
+    const praise = rating === 3 ? 'Отлично!' : rating === 2 ? 'Хорошо!' : 'Пройдено!';
+    const notes = [];
+    if (firstTime) notes.push(`Новая награда: ${lc.medalIcon} «${lc.medal}»!`);
+    else if (newBest) notes.push('Новый рекорд!');
+    let copy = `${praise} У тебя ${state.stars} ${starWord(state.stars)}. ` + notes.join(' ');
+    if (next) copy += ` Дальше — уровень ${next.num}: «${next.title}».`;
+    else if (allDone) copy += ` Все ${LEVELS.length} уровней пройдены — ты настоящая суперзвезда!`;
+    else copy += ' Попробуй и остальные уровни!';
+    copy = copy.replace(/\s+/g, ' ').trim();
+    let titleText = `Уровень ${lc.num} пройден!`;
+    if (isLast && allDone) titleText = 'Ура! Все уровни пройдены!';
+    el.hint.textContent = isLast && allDone ? 'Ура! Все уровни пройдены!' : `Уровень ${lc.num} пройден — вперёд!`;
+    showResult({
+      titleText, copy, stars: rating,
+      primaryLabel: next ? `Дальше: ${next.title} →` : 'Выбрать уровень',
+      primaryAction: next ? () => startLevel(next.id, true) : buildStartScreen,
+      secondaryLabel: next ? 'Повторить' : 'Играть снова',
+      secondaryAction: next ? () => startLevel(id, true) : () => startLevel('letters', false)
+    });
+    announce(`${titleText} Оценка ${rating} из 3 звёзд.`);
+    if (isLast && allDone) setTimeout(() => speak('Ура! Все уровни пройдены! Ты молодец!'), 300);
+    else setTimeout(() => speak(`Уровень ${lc.num} пройден! Молодец!`), 300);
+  }
+
+  /* ===== Уровень 1: Нажми букву ===== */
   function renderLevelOneRound() {
-    if (state.roundIndex >= LEVEL_ONE_TASKS.length) { finishLevelOne(); return; }
-    const task = LEVEL_ONE_TASKS[state.roundIndex];
+    if (state.roundIndex >= plan().letters.length) { finishLevel('letters'); return; }
+    const task = plan().letters[state.roundIndex];
     const firstLetter = task.word.charAt(0).toUpperCase();
     el.area.innerHTML = `<div class="level-one">
       <div class="prompt-card">
@@ -495,6 +1302,7 @@
           <div class="prompt-word"><span class="first-letter">${firstLetter}</span>${task.word.slice(1)}</div>
           <div class="prompt-help">Найди на клавиатуре букву <b>${task.letter}</b></div>
         </div>
+        ${speakBtnHtml()}
       </div>
       <div class="keyboard" id="keyboard" role="group" aria-label="Клавиатура с буквами"></div>
     </div>`;
@@ -506,14 +1314,15 @@
       button.addEventListener('click', () => handleLetterPress(item.letter, button));
       keyboard.appendChild(button);
     });
+    bindRepeat(() => speak(`Найди букву ${LETTER_NAMES[task.letter] || task.letter}`));
     updateHud();
-    announce(`Задание ${state.roundIndex + 1} из ${LEVEL_ONE_TASKS.length}: найди букву ${task.letter}.`);
+    announce(`Задание ${state.roundIndex + 1} из ${plan().letters.length}: найди букву ${task.letter}.`);
     setTimeout(() => speak(`Найди букву ${LETTER_NAMES[task.letter] || task.letter}`), 250);
   }
 
   function handleLetterPress(letter, button) {
-    if (state.phase !== 'playing1' || state.lock) return;
-    const task = LEVEL_ONE_TASKS[state.roundIndex];
+    if (state.phase !== 'playing' || state.levelId !== 'letters' || state.lock) return;
+    const task = plan().letters[state.roundIndex];
     if (!task) return;
     ensureAudio();
     if (letter === task.letter) {
@@ -524,34 +1333,29 @@
       announce(`Правильно! ${task.word}.`);
       speak(`${task.word}. Молодец!`);
       setTimeout(() => {
+        if (state.phase !== 'playing' || state.levelId !== 'letters' || !state.lock) return;
         state.roundIndex += 1; state.lock = false;
-        if (state.roundIndex >= LEVEL_ONE_TASKS.length) finishLevelOne(); else renderLevelOneRound();
+        if (state.roundIndex >= plan().letters.length) finishLevel('letters'); else renderLevelOneRound();
       }, 950);
     } else {
+      state.mistakes += 1;
       button.classList.remove('wrong'); void button.offsetWidth; button.classList.add('wrong');
       playWrong();
       announce(`Это буква ${letter}. Попробуй ещё.`);
     }
   }
 
-  function finishLevelOne() {
-    state.phase = 'levelComplete'; updateHud();
-    el.hint.textContent = 'Уровень 1 пройден — впереди перетаскивание букв!';
-    burstConfetti(20);
-    showOverlay('Уровень 1 пройден!', `Все буквы найдены! У тебя ${state.stars} ${starWord(state.stars)}. Теперь — уровень 2: перетащи буквы в окошки.`, 'Дальше: уровень 2 →', () => startLevelTwo(true), 'Повторить уровень 1', startLevelOne);
-    setTimeout(() => speak('Уровень один пройден! Молодец!'), 250);
-  }
-
+/* ===== Уровень 2: Собери слово (перетаскивание) ===== */
   function shuffleWordLetters(word) {
     const letters = [...word];
-    const result = shuffle(letters, makeRandom((Number(config.seed) || 1) + state.wordIndex * 53 + 7));
+    const result = shuffle(letters, makeRandom(SEED + state.wordIndex * 53 + 7));
     if (result.join('') === word && result.length > 1) return result.reverse();
     return result;
   }
 
   function renderLevelTwoWord() {
-    if (state.wordIndex >= LEVEL_TWO_WORDS.length) { finishLevelTwo(); return; }
-    const item = LEVEL_TWO_WORDS[state.wordIndex];
+    if (state.wordIndex >= plan().words.length) { finishLevel('words'); return; }
+    const item = plan().words[state.wordIndex];
     state.currentWord = item; state.filled = 0; state.selectedTile = null; state.lock = false;
     state.wordLetters = shuffleWordLetters(item.word);
     el.area.innerHTML = `<div class="level-two">
@@ -562,6 +1366,7 @@
           <div class="word-title">${item.word}</div>
           <div class="prompt-help">Перетащи буквы в такие же окошки</div>
         </div>
+        ${speakBtnHtml()}
       </div>
       <div class="slots" id="slots" aria-label="Окошки для букв"></div>
       <div class="tray-block"><div class="tray-label">Буквы</div><div class="tray" id="tray" aria-label="Буквы для перетаскивания"></div></div>
@@ -578,6 +1383,7 @@
     });
     const tray = document.getElementById('tray');
     state.wordLetters.forEach(letter => tray.appendChild(makeTile(letter)));
+    bindRepeat(() => speak(`Собери слово ${item.word.toLowerCase()}`));
     updateHud();
     announce(`Собери слово ${item.word}. Перетащи буквы в окошки.`);
     setTimeout(() => speak(`Собери слово ${item.word.toLowerCase()}`), 250);
@@ -595,18 +1401,19 @@
   }
 
   function selectTile(tile) {
-    if (state.phase !== 'playing2' || state.lock || tile.classList.contains('hidden')) return;
+    if (state.phase !== 'playing' || state.levelId !== 'words' || state.lock || tile.classList.contains('hidden')) return;
     if (state.selectedTile === tile) {
       tile.classList.remove('selected'); state.selectedTile = null; announce('Буква отпущена.'); return;
     }
     if (state.selectedTile) state.selectedTile.classList.remove('selected');
     state.selectedTile = tile; tile.classList.add('selected');
+    ensureAudio(); playPop();
     announce(`Выбрана буква ${tile.dataset.letter}. Теперь нажми на окошко.`);
   }
 
   let dragState = null;
   function startDrag(event) {
-    if (state.phase !== 'playing2' || state.lock || dragState) return;
+    if (state.phase !== 'playing' || state.levelId !== 'words' || state.lock || dragState) return;
     if (event.button !== undefined && event.button !== 0) return;
     const tile = event.currentTarget;
     if (!tile || tile.classList.contains('hidden')) return;
@@ -664,6 +1471,7 @@
   function cancelDrag() { cleanupDrag(); }
 
   function wrongSlot(slot, tile) {
+    state.mistakes += 1;
     playWrong();
     slot.classList.remove('wrong'); void slot.offsetWidth; slot.classList.add('wrong');
     if (tile) { tile.classList.remove('wrong'); void tile.offsetWidth; tile.classList.add('wrong'); }
@@ -672,7 +1480,7 @@
   }
 
   function tryPlaceTile(tile, slot) {
-    if (!tile || !slot || state.phase !== 'playing2' || state.lock) return;
+    if (!tile || !slot || state.phase !== 'playing' || state.levelId !== 'words' || state.lock) return;
     if (slot.classList.contains('filled')) return;
     if (tile.dataset.letter !== slot.dataset.letter) { wrongSlot(slot, tile); return; }
     if (state.selectedTile) state.selectedTile.classList.remove('selected');
@@ -694,31 +1502,28 @@
     announce(`Слово ${word} собрано! Молодец!`);
     speak(`${word.toLowerCase()}. Молодец!`);
     setTimeout(() => {
+      if (state.phase !== 'playing' || state.levelId !== 'words') return;
       state.wordIndex += 1;
-      if (state.wordIndex >= LEVEL_TWO_WORDS.length) finishLevelTwo(); else { state.lock = false; renderLevelTwoWord(); }
+      if (state.wordIndex >= plan().words.length) finishLevel('words'); else { state.lock = false; renderLevelTwoWord(); }
     }, 1250);
   }
 
-  function finishLevelTwo() {
-    state.phase = 'levelComplete'; state.level = 2; updateHud();
-    el.hint.textContent = 'Уровень 2 пройден — теперь найди пары карточек!';
-    burstConfetti(20);
-    showOverlay('Уровень 2 пройден!', `Все слова собраны! У тебя ${state.stars} ${starWord(state.stars)}. Теперь — уровень 3: найди одинаковые карточки.`, 'Дальше: уровень 3 →', () => startLevelThree(true), 'Повторить уровень 2', () => startLevelTwo(true));
-    setTimeout(() => speak('Уровень два пройден! Молодец!'), 250);
-  }
-
-  function renderLevelThree() {
+  /* ===== Уровень 3: Найди пару ===== */
+  function renderMemory() {
     el.area.innerHTML = `<div class="level-three">
       <div class="memory-head">
-        <div class="prompt-kicker">Найди пару</div>
-        <div class="memory-title">Открой две одинаковые карточки</div>
-        <div class="prompt-help">Найдено пар: <b id="pair-count">0</b> из ${LEVEL_THREE_PAIRS.length}</div>
+        <div class="memory-info">
+          <div class="prompt-kicker">Найди пару</div>
+          <div class="memory-title">Открой две одинаковые карточки</div>
+          <div class="prompt-help">Найдено пар: <b id="pair-count">0</b> из ${plan().memory.length}</div>
+        </div>
+        ${speakBtnHtml()}
       </div>
       <div class="memory-grid" id="memory-grid" aria-label="Карточки для поиска пар"></div>
     </div>`;
     const deck = [];
-    LEVEL_THREE_PAIRS.forEach((pair, index) => { deck.push({ pair, index }); deck.push({ pair, index }); });
-    const shuffled = shuffle(deck, makeRandom((Number(config.seed) || 1) + 911));
+    plan().memory.forEach((pair, index) => { deck.push({ pair, index }); deck.push({ pair, index }); });
+    const shuffled = shuffle(deck, makeRandom(SEED + 911));
     const grid = document.getElementById('memory-grid');
     shuffled.forEach(item => {
       const card = document.createElement('button');
@@ -728,13 +1533,15 @@
       card.addEventListener('click', () => handleMemoryCard(card));
       grid.appendChild(card);
     });
+    bindRepeat(() => speak('Найди одинаковые карточки'));
     updateHud();
-    announce(`Найди пару: открой две одинаковые карточки. Всего ${LEVEL_THREE_PAIRS.length} пары.`);
+    announce(`Найди пару: открой две одинаковые карточки. Всего ${plan().memory.length} пары.`);
     setTimeout(() => speak('Найди одинаковые карточки'), 250);
   }
 
   function handleMemoryCard(card) {
-    if (state.phase !== 'playing3' || state.memoryLock || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+    if (state.phase !== 'playing' || state.levelId !== 'memory' || state.memoryLock || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+    ensureAudio();
     card.classList.add('flipped');
     state.flippedCards.push(card);
     playPop();
@@ -742,8 +1549,9 @@
     state.memoryLock = true;
     const [first, second] = state.flippedCards;
     if (first.dataset.pair === second.dataset.pair) {
-      const pair = LEVEL_THREE_PAIRS[Number(first.dataset.pair)];
+      const pair = plan().memory[Number(first.dataset.pair)];
       setTimeout(() => {
+        if (state.phase !== 'playing' || state.levelId !== 'memory' || !state.memoryLock) return;
         first.classList.add('matched'); second.classList.add('matched');
         state.matchedPairs += 1; state.stars += 2; updateScore(); updateHud();
         const counter = document.getElementById('pair-count');
@@ -751,25 +1559,754 @@
         playSuccess();
         announce(`Пара «${pair.word}» найдена!`); speak(`${pair.word}. Молодец!`);
         state.flippedCards = []; state.memoryLock = false;
-        if (state.matchedPairs >= LEVEL_THREE_PAIRS.length) setTimeout(finishGame, 700);
+        if (state.matchedPairs >= plan().memory.length) setTimeout(() => { if (state.phase === 'playing' && state.levelId === 'memory') finishLevel('memory'); }, 700);
       }, 450);
     } else {
+      state.mistakes += 1;
       setTimeout(() => { first.classList.add('wrong'); second.classList.add('wrong'); playWrong(); }, 250);
       setTimeout(() => {
+        if (state.phase !== 'playing' || state.levelId !== 'memory' || !state.memoryLock || state.flippedCards.length !== 2) return;
         first.classList.remove('flipped', 'wrong'); second.classList.remove('flipped', 'wrong');
         state.flippedCards = []; state.memoryLock = false; announce('Попробуй ещё — открой две другие карточки.');
       }, 1000);
     }
   }
 
-  function finishGame() {
-    state.phase = 'gameComplete'; state.level = 3; updateHud();
-    el.hint.textContent = 'Ура! Все уровни пройдены!';
-    burstConfetti(40);
-    showOverlay('Ура! Все уровни пройдены!', `Все пары найдены! У тебя ${state.stars} ${starWord(state.stars)}. Сыграй ещё раз или выбери уровень.`, 'Играть снова', startLevelOne, 'Выбрать уровень', buildStartScreen);
-    setTimeout(() => speak('Ура! Все уровни пройдены! Ты молодец!'), 250);
+  /* ===== Уровень 4: Посчитай ===== */
+  function renderCountRound() {
+    if (state.countIndex >= plan().count.length) { finishLevel('count'); return; }
+    const round = plan().count[state.countIndex];
+    state.countRound = round; state.countLock = false; state.lock = false;
+    const offsets = shuffle([-1, 1, -2, 2, -3, 3, 0], makeRandom(SEED + state.countIndex * 101 + 3));
+    const candidates = [round.count];
+    for (const off of offsets) {
+      const value = round.count + off;
+      if (value >= 1 && value <= 10 && !candidates.includes(value)) candidates.push(value);
+      if (candidates.length >= 4) break;
+    }
+    state.countOptions = shuffle(candidates, makeRandom(SEED + state.countIndex * 71 + 13)).sort((a, b) => a - b);
+    let items = '';
+    for (let i = 0; i < round.count; i++) items += `<span class="count-item" style="animation-delay:${i * 60}ms" aria-hidden="true">${round.emoji}</span>`;
+    el.area.innerHTML = `<div class="level-count">
+      <div class="prompt-card">
+        <div class="prompt-body">
+          <div class="prompt-kicker">Посчитай</div>
+          <div class="prompt-word small-title" id="count-question">${round.question}</div>
+          <div class="prompt-help">Нажми на нужную цифру</div>
+        </div>
+        ${speakBtnHtml()}
+      </div>
+      <div class="count-field" id="count-field" role="img" aria-label="${round.count} ${round.label}">${items}</div>
+      <div class="number-options" id="number-options" role="group" aria-label="Варианты ответа"></div>
+    </div>`;
+    const options = document.getElementById('number-options');
+    state.countOptions.forEach(n => {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'num-btn'; button.textContent = String(n);
+      button.dataset.number = String(n); button.setAttribute('aria-label', `Цифра ${n}`);
+      button.addEventListener('click', () => handleCountAnswer(n, button));
+      options.appendChild(button);
+    });
+    bindRepeat(() => speak(round.question));
+    updateHud();
+    announce(`Задание ${state.countIndex + 1} из ${plan().count.length}. ${round.question}`);
+    setTimeout(() => speak(round.question), 250);
   }
 
+  function handleCountAnswer(n, button) {
+    if (state.phase !== 'playing' || state.levelId !== 'count' || state.countLock) return;
+    const round = state.countRound;
+    if (!round) return;
+    ensureAudio();
+    if (n === round.count) {
+      state.countLock = true; state.lock = true;
+      button.classList.add('correct');
+      state.stars += 1; updateScore(); updateHud();
+      playSuccess();
+      announce(`Правильно! ${round.count} ${round.label}.`);
+      speak(`${NUMBER_WORDS[n] || n}. Молодец!`);
+      setTimeout(() => {
+        if (state.phase !== 'playing' || state.levelId !== 'count' || !state.countLock) return;
+        state.countIndex += 1;
+        if (state.countIndex >= plan().count.length) finishLevel('count'); else renderCountRound();
+      }, 1100);
+    } else {
+      state.mistakes += 1;
+      button.classList.remove('wrong'); void button.offsetWidth; button.classList.add('wrong');
+      playWrong();
+      announce(`Это цифра ${n}. Посчитай ещё раз и попробуй снова.`);
+    }
+  }
+
+  /* ===== Уровень 5: Разложи по цвету ===== */
+  function basketShapeHtml(color) {
+    return `<svg viewBox="0 0 100 74" aria-hidden="true" focusable="false">
+      <rect x="18" y="20" width="64" height="46" rx="11" fill="${color.light}" stroke="${color.dark}" stroke-width="4"/>
+      <path d="M27 29h46M27 40h46M27 51h46" stroke="${color.hex}" stroke-width="4" stroke-linecap="round"/>
+      <rect x="12" y="13" width="76" height="13" rx="6.5" fill="${color.hex}" stroke="${color.dark}" stroke-width="4"/>
+    </svg>`;
+  }
+  function ballStyle(color) {
+    return `--c:${color.hex};--l:${color.light};--cd:${color.dark}`;
+  }
+
+  function renderColorGame() {
+    const order = [];
+    const rounds = Math.max(1, Number(plan().colorRounds) || 2);
+    for (let round = 0; round < rounds; round++) COLORS.forEach(c => order.push(c));
+    state.ballsOrder = shuffle(order, makeRandom(SEED + 307 + rounds));
+    state.totalBalls = state.ballsOrder.length;
+    state.placedBalls = 0; state.selectedBall = null; state.colorLock = false; state.lock = false;
+    el.area.innerHTML = `<div class="level-color">
+      <div class="prompt-card">
+        <div class="prompt-body">
+          <div class="prompt-kicker">Разложи по цвету</div>
+          <div class="prompt-word small-title">Перетащи шарики в корзины</div>
+          <div class="prompt-help">Найди корзину такого же цвета</div>
+        </div>
+        ${speakBtnHtml()}
+      </div>
+      <div class="baskets" id="baskets" role="group" aria-label="Корзины по цветам">
+        ${COLORS.map(c => `<button class="basket" type="button" data-color="${c.id}" style="${ballStyle(c)}" aria-label="${c.basketName}">
+          <span class="basket-balls" data-balls="${c.id}"></span>
+          <span class="basket-shape">${basketShapeHtml(c)}</span>
+          <span class="basket-label">${c.fem}</span>
+        </button>`).join('')}
+      </div>
+      <div class="tray-block"><div class="tray-label">Шарики</div><div class="ball-tray" id="ball-tray" aria-label="Шарики для перетаскивания"></div></div>
+    </div>`;
+    const tray = document.getElementById('ball-tray');
+    state.ballsOrder.forEach(color => tray.appendChild(makeBall(color)));
+    document.querySelectorAll('.basket').forEach(basket => {
+      basket.addEventListener('click', () => { if (state.selectedBall) tryPlaceBall(state.selectedBall, basket); });
+      basket.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (state.selectedBall) tryPlaceBall(state.selectedBall, basket); } });
+    });
+    bindRepeat(() => speak('Перетащи каждый шарик в корзину такого же цвета'));
+    updateHud();
+    announce(`Разложи шарики по цветам. В корзинах: красная, жёлтая, синяя и зелёная.`);
+    setTimeout(() => speak('Перетащи шарики в корзины такого же цвета'), 250);
+  }
+
+  function makeBall(color) {
+    const ball = document.createElement('button');
+    ball.type = 'button'; ball.className = 'ball'; ball.dataset.color = color.id; ball.style.cssText = ballStyle(color);
+    ball.setAttribute('aria-label', color.ballName + ', перетащи в корзину');
+    ball.addEventListener('pointerdown', startBallDrag);
+    ball.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectBall(ball); }
+    });
+    return ball;
+  }
+
+  function selectBall(ball) {
+    if (state.phase !== 'playing' || state.levelId !== 'color' || state.colorLock || ball.classList.contains('hidden')) return;
+    if (state.selectedBall === ball) {
+      ball.classList.remove('selected'); state.selectedBall = null; announce('Шарик отпущен.'); return;
+    }
+    if (state.selectedBall) state.selectedBall.classList.remove('selected');
+    state.selectedBall = ball; ball.classList.add('selected');
+    ensureAudio(); playPop();
+    const color = COLORS.find(c => c.id === ball.dataset.color);
+    announce(`Выбран ${color ? color.masc.toLowerCase() + ' шарик' : 'шарик'}. Теперь нажми на корзину такого же цвета.`);
+  }
+
+  let ballDrag = null;
+  function startBallDrag(event) {
+    if (state.phase !== 'playing' || state.levelId !== 'color' || state.colorLock || ballDrag) return;
+    if (event.button !== undefined && event.button !== 0) return;
+    const ball = event.currentTarget;
+    if (!ball || ball.classList.contains('hidden')) return;
+    event.preventDefault();
+    ensureAudio();
+    const rect = ball.getBoundingClientRect();
+    const ghost = ball.cloneNode(true);
+    ghost.classList.remove('selected'); ghost.classList.add('drag-ghost'); ghost.setAttribute('aria-hidden', 'true'); ghost.tabIndex = -1;
+    ghost.style.width = `${rect.width}px`; ghost.style.height = `${rect.height}px`;
+    ghost.style.left = `${rect.left}px`; ghost.style.top = `${rect.top}px`;
+    document.body.appendChild(ghost);
+    ball.classList.add('hidden');
+    ballDrag = { ball, ghost, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top, startX: event.clientX, startY: event.clientY, moved: false };
+    window.addEventListener('pointermove', onBallDragMove, { passive: false });
+    window.addEventListener('pointerup', onBallDragEnd);
+    window.addEventListener('pointercancel', cancelBallDrag);
+  }
+  function onBallDragMove(event) {
+    if (!ballDrag) return;
+    event.preventDefault();
+    if (Math.hypot(event.clientX - ballDrag.startX, event.clientY - ballDrag.startY) > 5) ballDrag.moved = true;
+    ballDrag.ghost.style.left = `${event.clientX - ballDrag.offsetX}px`;
+    ballDrag.ghost.style.top = `${event.clientY - ballDrag.offsetY}px`;
+    const basket = basketAt(event.clientX, event.clientY);
+    document.querySelectorAll('.basket.over').forEach(b => b.classList.remove('over'));
+    if (basket && !basket.classList.contains('ok')) basket.classList.add('over');
+  }
+  function basketAt(x, y) {
+    const element = document.elementFromPoint(x, y);
+    return element ? element.closest('.basket') : null;
+  }
+  function cleanupBallDrag() {
+    if (!ballDrag) return;
+    ballDrag.ghost.remove();
+    ballDrag.ball.classList.remove('hidden');
+    window.removeEventListener('pointermove', onBallDragMove);
+    window.removeEventListener('pointerup', onBallDragEnd);
+    window.removeEventListener('pointercancel', cancelBallDrag);
+    document.querySelectorAll('.basket.over').forEach(b => b.classList.remove('over'));
+    ballDrag = null;
+  }
+  function onBallDragEnd(event) {
+    if (!ballDrag) return;
+    const { ball, moved } = ballDrag;
+    const basket = basketAt(event.clientX, event.clientY);
+    cleanupBallDrag();
+    if (basket) {
+      if (basket.dataset.color === ball.dataset.color) tryPlaceBall(ball, basket);
+      else wrongBasket(basket, ball);
+    } else if (!moved) {
+      selectBall(ball);
+    }
+  }
+  function cancelBallDrag() { cleanupBallDrag(); }
+
+  function wrongBasket(basket, ball) {
+    state.mistakes += 1;
+    playWrong();
+    basket.classList.remove('wrong'); void basket.offsetWidth; basket.classList.add('wrong');
+    if (ball) { ball.classList.remove('wrong'); void ball.offsetWidth; ball.classList.add('wrong'); }
+    setTimeout(() => { basket.classList.remove('wrong'); if (ball) ball.classList.remove('wrong'); }, 420);
+    announce('Не эта корзина. Найди корзину такого же цвета.');
+  }
+
+  function tryPlaceBall(ball, basket) {
+    if (!ball || !basket || state.phase !== 'playing' || state.levelId !== 'color' || state.colorLock) return;
+    if (basket.dataset.color !== ball.dataset.color) { wrongBasket(basket, ball); return; }
+    if (state.selectedBall) state.selectedBall.classList.remove('selected');
+    state.selectedBall = null;
+    const color = COLORS.find(c => c.id === ball.dataset.color);
+    const holder = basket.querySelector('.basket-balls');
+    if (holder) {
+      const dot = document.createElement('span');
+      dot.className = 'basket-ball'; dot.style.cssText = ballStyle(color); dot.setAttribute('aria-hidden', 'true');
+      holder.appendChild(dot);
+    }
+    basket.classList.remove('ok'); void basket.offsetWidth; basket.classList.add('ok');
+    const rect = ball.getBoundingClientRect();
+    ball.remove();
+    state.placedBalls += 1; state.stars += 1; updateScore(); updateHud();
+    playPop(); tone(740, .1, .04, 'triangle', .09);
+    announce(`Шарик в корзине! Разложено ${state.placedBalls} из ${state.totalBalls}.`);
+    if (state.placedBalls >= state.totalBalls) {
+      state.colorLock = true; state.lock = true;
+      state.stars += 2; updateScore();
+      playSuccess(); burstConfetti(16);
+      speak('Все шарики на месте! Молодец!');
+      setTimeout(() => {
+        if (state.phase !== 'playing' || state.levelId !== 'color' || !state.colorLock) return;
+        finishLevel('color');
+      }, 1000);
+    }
+  }
+
+  /* ===== Уровень 6: Что лишнее? ===== */
+  function renderOddRound() {
+    if (state.oddIndex >= plan().odd.length) { finishLevel('odd'); return; }
+    const round = plan().odd[state.oddIndex];
+    const options = shuffle(round.options, makeRandom(SEED + state.oddIndex * 131 + 5));
+    state.oddData = round; state.oddOptions = options; state.oddLock = false; state.lock = false;
+    el.area.innerHTML = `<div class="level-odd">
+      <div class="prompt-card">
+        <div class="prompt-body">
+          <div class="prompt-kicker">Что лишнее?</div>
+          <div class="prompt-word small-title">Найди картинку, которая не подходит</div>
+          <div class="prompt-help">Посмотри внимательно и нажми на неё</div>
+        </div>
+        ${speakBtnHtml()}
+      </div>
+      <div class="odd-grid" id="odd-grid" role="group" aria-label="Картинки"></div>
+    </div>`;
+    const grid = document.getElementById('odd-grid');
+    options.forEach(emoji => {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'odd-card'; button.dataset.emoji = emoji;
+      button.textContent = emoji; button.setAttribute('aria-label', `Картинка: ${emoji}`);
+      button.addEventListener('click', () => handleOddAnswer(emoji, button));
+      grid.appendChild(button);
+    });
+    bindRepeat(() => speak('Найди картинку, которая не подходит к остальным'));
+    updateHud();
+    announce(`Задание ${state.oddIndex + 1} из ${plan().odd.length}. Найди лишнюю картинку.`);
+    setTimeout(() => speak('Что здесь лишнее? Нажми на лишнюю картинку'), 250);
+  }
+
+  function handleOddAnswer(emoji, button) {
+    if (state.phase !== 'playing' || state.levelId !== 'odd' || state.oddLock) return;
+    const round = state.oddData;
+    if (!round) return;
+    ensureAudio();
+    if (emoji === round.odd) {
+      state.oddLock = true; state.lock = true;
+      document.querySelectorAll('.odd-card').forEach(card => {
+        if (card === button) card.classList.add('correct'); else card.classList.add('dim');
+      });
+      state.stars += 1; updateScore(); updateHud();
+      playSuccess();
+      announce(`Верно! ${round.reason}`);
+      speak(`Правильно! ${round.reason}`);
+      setTimeout(() => {
+        if (state.phase !== 'playing' || state.levelId !== 'odd' || !state.oddLock) return;
+        state.oddIndex += 1;
+        if (state.oddIndex >= plan().odd.length) finishLevel('odd'); else renderOddRound();
+      }, 1900);
+    } else {
+      state.mistakes += 1;
+      button.classList.remove('wrong'); void button.offsetWidth; button.classList.add('wrong');
+      setTimeout(() => button.classList.remove('wrong'), 420);
+      playWrong();
+      announce('Подумай ещё. Какая картинка отличается от остальных?');
+    }
+  }
+
+  /* ===== Уровень 7: Собери картинку (пазлы) ===== */
+  function puzzleUri(svg) { return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg); }
+
+  function puzzlePieceStyle(pic, pos) {
+    const cols = pic.cols, rows = pic.rows;
+    const col = pos % cols, row = Math.floor(pos / cols);
+    const x = cols > 1 ? Math.round((col / (cols - 1)) * 100) : 50;
+    const y = rows > 1 ? Math.round((row / (rows - 1)) * 100) : 50;
+    return `background-image:url("${puzzleUri(pic.svg)}");background-size:${cols * 100}% ${rows * 100}%;background-position:${x}% ${y}%`;
+  }
+
+  function renderPuzzle() {
+    if (state.puzzleIndex >= plan().puzzles.length) { finishLevel('puzzle'); return; }
+    const pic = plan().puzzles[state.puzzleIndex];
+    const cols = pic.cols, rows = pic.rows, total = cols * rows;
+    state.puzzleData = pic; state.puzzlePlaced = 0; state.puzzleSelected = null; state.puzzleLock = false; state.lock = false;
+    state.puzzleTotal = total;
+    el.area.innerHTML = `<div class="level-puzzle">
+      <div class="prompt-card">
+        <div class="prompt-body">
+          <div class="prompt-kicker">Собери картинку</div>
+          <div class="prompt-word small-title">${pic.title}: ${total} ${plural(total, 'деталь', 'детали', 'деталей')}</div>
+          <div class="prompt-help">Перетащи кусочек на своё место · можно нажимать · на квадратиках — номера мест</div>
+        </div>
+        ${speakBtnHtml()}
+      </div>
+      <div class="puzzle-controls">
+        <button class="puzzle-toggle" type="button" id="puzzle-hint-toggle" aria-pressed="false">👁️ Подсказка: выкл</button>
+        <span class="puzzle-hint-note">Сначала попробуй без подсказки</span>
+      </div>
+      <div class="puzzle-board-wrap">
+        <div class="puzzle-board" id="puzzle-board" style="--cols:${cols};--rows:${rows};--ar:${pic.ar || 1};--puzzle-hint:url(&quot;${puzzleUri(pic.svg)}&quot;)" aria-label="Поле для пазла «${pic.title}», ${total} мест"></div>
+      </div>
+      <div class="puzzle-tray-wrap">
+        <div class="puzzle-tray-label">Кусочки · снизу — картинка целиком</div>
+        <div class="puzzle-tray" id="puzzle-tray" aria-label="Кусочки пазла"></div>
+        <div class="puzzle-preview" aria-hidden="true"><img alt="" src="${puzzleUri(pic.svg)}"></div>
+      </div>
+    </div>`;
+    const board = document.getElementById('puzzle-board');
+    const hintToggle = document.getElementById('puzzle-hint-toggle');
+    if (hintToggle) hintToggle.addEventListener('click', () => {
+      const on = board.classList.toggle('show-hint');
+      hintToggle.setAttribute('aria-pressed', String(on));
+      hintToggle.textContent = on ? '👁️ Подсказка: вкл' : '👁️ Подсказка: выкл';
+      ensureAudio(); playPop();
+    });
+    for (let pos = 0; pos < total; pos++) {
+      const slot = document.createElement('button');
+      slot.type = 'button'; slot.className = 'puzzle-slot'; slot.dataset.pos = String(pos); slot.dataset.num = String(pos + 1);
+      slot.setAttribute('aria-label', `Место ${pos + 1} на картинке`);
+      slot.addEventListener('click', () => { if (state.puzzleSelected) tryPlacePiece(state.puzzleSelected, slot); });
+      slot.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (state.puzzleSelected) tryPlacePiece(state.puzzleSelected, slot); } });
+      board.appendChild(slot);
+    }
+    const tray = document.getElementById('puzzle-tray');
+    const order = shuffle([...Array(total).keys()], makeRandom(SEED + 503 + state.puzzleIndex * 97));
+    if (order.length > 1 && order.every((value, index) => value === index)) order.reverse();
+    order.forEach(pos => tray.appendChild(makePiece(pic, pos)));
+    bindRepeat(() => speak(`Собери картинку ${pic.title} из ${total} деталей`));
+    updateHud();
+    announce(`Собери картинку «${pic.title}». Деталей: ${total}.`);
+    setTimeout(() => speak(`Собери картинку ${pic.title} из ${total} деталей`), 250);
+  }
+
+  function makePiece(pic, pos) {
+    const piece = document.createElement('button');
+    piece.type = 'button'; piece.className = 'puzzle-piece'; piece.dataset.pos = String(pos);
+    piece.style.cssText = puzzlePieceStyle(pic, pos) + `;--cols:${pic.cols};--rows:${pic.rows}`;
+    piece.style.aspectRatio = String(Math.round(((pic.ar || 1) * pic.rows / pic.cols) * 1000) / 1000);
+    piece.setAttribute('aria-label', `Кусочек ${pos + 1}, перетащи на поле`);
+    piece.addEventListener('pointerdown', startPieceDrag);
+    piece.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectPiece(piece); }
+    });
+    return piece;
+  }
+
+  function selectPiece(piece) {
+    if (state.phase !== 'playing' || state.levelId !== 'puzzle' || state.puzzleLock || piece.classList.contains('hidden')) return;
+    if (state.puzzleSelected === piece) {
+      piece.classList.remove('selected'); state.puzzleSelected = null; announce('Кусочек отпущен.'); return;
+    }
+    if (state.puzzleSelected) state.puzzleSelected.classList.remove('selected');
+    state.puzzleSelected = piece; piece.classList.add('selected');
+    ensureAudio(); playPop();
+    announce('Кусочек выбран. Теперь нажми на место на картинке.');
+  }
+
+  let pieceDrag = null;
+  function startPieceDrag(event) {
+    if (state.phase !== 'playing' || state.levelId !== 'puzzle' || state.puzzleLock || pieceDrag) return;
+    if (event.button !== undefined && event.button !== 0) return;
+    const piece = event.currentTarget;
+    if (!piece || piece.classList.contains('hidden')) return;
+    event.preventDefault();
+    ensureAudio();
+    const rect = piece.getBoundingClientRect();
+    const ghost = piece.cloneNode(true);
+    ghost.classList.remove('selected'); ghost.classList.add('drag-ghost'); ghost.setAttribute('aria-hidden', 'true'); ghost.tabIndex = -1;
+    ghost.style.width = `${rect.width}px`; ghost.style.height = `${rect.height}px`;
+    ghost.style.left = `${rect.left}px`; ghost.style.top = `${rect.top}px`;
+    document.body.appendChild(ghost);
+    piece.classList.add('hidden');
+    pieceDrag = { piece, ghost, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top, startX: event.clientX, startY: event.clientY, moved: false };
+    window.addEventListener('pointermove', onPieceDragMove, { passive: false });
+    window.addEventListener('pointerup', onPieceDragEnd);
+    window.addEventListener('pointercancel', cancelPieceDrag);
+  }
+  function onPieceDragMove(event) {
+    if (!pieceDrag) return;
+    event.preventDefault();
+    if (Math.hypot(event.clientX - pieceDrag.startX, event.clientY - pieceDrag.startY) > 5) pieceDrag.moved = true;
+    pieceDrag.ghost.style.left = `${event.clientX - pieceDrag.offsetX}px`;
+    pieceDrag.ghost.style.top = `${event.clientY - pieceDrag.offsetY}px`;
+    const slot = pieceSlotAt(event.clientX, event.clientY);
+    document.querySelectorAll('.puzzle-slot.over').forEach(s => s.classList.remove('over'));
+    if (slot && !slot.classList.contains('filled')) slot.classList.add('over');
+  }
+  function pieceSlotAt(x, y) {
+    const element = document.elementFromPoint(x, y);
+    return element ? element.closest('.puzzle-slot') : null;
+  }
+  function cleanupPieceDrag() {
+    if (!pieceDrag) return;
+    pieceDrag.ghost.remove();
+    pieceDrag.piece.classList.remove('hidden');
+    window.removeEventListener('pointermove', onPieceDragMove);
+    window.removeEventListener('pointerup', onPieceDragEnd);
+    window.removeEventListener('pointercancel', cancelPieceDrag);
+    document.querySelectorAll('.puzzle-slot.over').forEach(s => s.classList.remove('over'));
+    pieceDrag = null;
+  }
+  function onPieceDragEnd(event) {
+    if (!pieceDrag) return;
+    const { piece, moved } = pieceDrag;
+    const slot = pieceSlotAt(event.clientX, event.clientY);
+    cleanupPieceDrag();
+    if (slot) {
+      if (slot.classList.contains('filled')) { playWrong(); return; }
+      tryPlacePiece(piece, slot);
+    } else if (!moved) {
+      selectPiece(piece);
+    }
+  }
+  function cancelPieceDrag() { cleanupPieceDrag(); }
+
+  function wrongPiece(slot, piece) {
+    state.mistakes += 1;
+    playWrong();
+    if (state.puzzleSelected) state.puzzleSelected.classList.remove('selected');
+    state.puzzleSelected = null;
+    slot.classList.remove('wrong'); void slot.offsetWidth; slot.classList.add('wrong');
+    if (piece) { piece.classList.remove('wrong'); void piece.offsetWidth; piece.classList.add('wrong'); }
+    setTimeout(() => { slot.classList.remove('wrong'); if (piece) piece.classList.remove('wrong'); }, 420);
+    announce('Не сюда. Найди место, куда подходит этот кусочек.');
+  }
+
+  function tryPlacePiece(piece, slot) {
+    if (!piece || !slot || state.phase !== 'playing' || state.levelId !== 'puzzle' || state.puzzleLock) return;
+    if (slot.classList.contains('filled')) return;
+    if (piece.dataset.pos !== slot.dataset.pos) { wrongPiece(slot, piece); return; }
+    if (state.puzzleSelected) state.puzzleSelected.classList.remove('selected');
+    state.puzzleSelected = null;
+    const pic = state.puzzleData;
+    slot.classList.add('filled');
+    slot.style.cssText = puzzlePieceStyle(pic, Number(slot.dataset.pos));
+    piece.remove();
+    state.puzzlePlaced += 1; state.stars += 1; updateScore(); updateHud();
+    playPop(); tone(720, .1, .04, 'triangle', .09);
+    announce(`Кусочек на месте! Собрано ${state.puzzlePlaced} из ${state.puzzleTotal}.`);
+    if (state.puzzlePlaced >= state.puzzleTotal) completePuzzle();
+  }
+
+  function completePuzzle() {
+    state.puzzleLock = true; state.lock = true;
+    const pic = state.puzzleData;
+    state.stars += 2; updateScore(); updateHud();
+    playSuccess(); burstConfetti(18);
+    announce(`Картинка «${pic.title}» собрана! Молодец!`);
+    speak(`${pic.title}. Молодец!`);
+    setTimeout(() => {
+      if (state.phase !== 'playing' || state.levelId !== 'puzzle' || !state.puzzleLock) return;
+      state.puzzleIndex += 1;
+      if (state.puzzleIndex >= plan().puzzles.length) finishLevel('puzzle'); else { state.puzzleLock = false; renderPuzzle(); }
+    }, 1400);
+  }
+
+  /* ===== Уровень 8: Угадай животное ===== */
+  function shuffleAnimalLetters(word, index) {
+    const letters = [...word];
+    const pool = shuffle([...letters], makeRandom(SEED + 401 + index * 61));
+    const extra = shuffle(ANIMAL_LETTER_POOL.filter(ch => !letters.includes(ch)), makeRandom(SEED + 403 + index * 61)).slice(0, Math.min(4, Math.max(2, letters.length - 1)));
+    const result = shuffle([...pool, ...extra], makeRandom(SEED + 405 + index * 61));
+    if (result.join('') === word && result.length > 1) return result.reverse();
+    return result;
+  }
+  function renderAnimals() {
+    if (state.animalIndex >= plan().animals.length) { finishLevel('animals'); return; }
+    const item = plan().animals[state.animalIndex];
+    state.animalWord = item; state.animalFilled = 0; state.animalSelected = null; state.lock = false;
+    state.animalLetters = shuffleAnimalLetters(item.name, state.animalIndex);
+    el.area.innerHTML = `<div class="level-two">
+      <div class="word-card">
+        <div class="word-emoji" aria-hidden="true">${item.emoji}</div>
+        <div class="word-info">
+          <div class="prompt-kicker">Угадай животное</div>
+          <div class="word-title" style="letter-spacing:.02em;font-size:clamp(1.2rem,3.8vmin,2rem)">${item.short}</div>
+          <div class="prompt-help">Собери название из букв</div>
+        </div>
+        ${speakBtnHtml()}
+      </div>
+      <div class="slots" id="animal-slots" aria-label="Окошки для букв"></div>
+      <div class="tray-block"><div class="tray-label">Буквы</div><div class="tray" id="animal-tray" aria-label="Буквы для перетаскивания"></div></div>
+    </div>`;
+    const slots = document.getElementById('animal-slots');
+    [...item.name].forEach((letter, index) => {
+      const slot = document.createElement('button');
+      slot.type = 'button'; slot.className = 'slot'; slot.dataset.letter = letter; slot.dataset.index = String(index);
+      slot.setAttribute('aria-label', `Окошко ${index + 1}, буква ${letter}`);
+      slot.innerHTML = `<span class="slot-ghost">${letter}</span>`;
+      slot.addEventListener('click', () => { if (state.animalSelected) tryPlaceAnimalTile(state.animalSelected, slot); });
+      slots.appendChild(slot);
+    });
+    const tray = document.getElementById('animal-tray');
+    state.animalLetters.forEach(letter => tray.appendChild(makeAnimalTile(letter)));
+    bindRepeat(() => speak(item.short));
+    updateHud();
+    announce(`Угадай животное. Собери слово из ${item.name.length} букв.`);
+    setTimeout(() => speak(item.short), 250);
+  }
+  function makeAnimalTile(letter) {
+    const tile = document.createElement('button');
+    tile.type = 'button'; tile.className = 'tile'; tile.textContent = letter; tile.dataset.letter = letter;
+    tile.setAttribute('aria-label', `Буква ${letter}, перетащи в окошко`);
+    tile.addEventListener('pointerdown', startAnimalDrag);
+    tile.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectAnimalTile(tile); } });
+    return tile;
+  }
+  function selectAnimalTile(tile) {
+    if (state.phase !== 'playing' || state.levelId !== 'animals' || state.lock || tile.classList.contains('hidden')) return;
+    if (state.animalSelected === tile) { tile.classList.remove('selected'); state.animalSelected = null; return; }
+    if (state.animalSelected) state.animalSelected.classList.remove('selected');
+    state.animalSelected = tile; tile.classList.add('selected'); ensureAudio(); playPop();
+    announce(`Выбрана буква ${tile.dataset.letter}. Теперь нажми на окошко.`);
+  }
+  let animalDrag = null;
+  function startAnimalDrag(event) {
+    if (state.phase !== 'playing' || state.levelId !== 'animals' || state.lock || animalDrag) return;
+    if (event.button !== undefined && event.button !== 0) return;
+    const tile = event.currentTarget;
+    if (!tile || tile.classList.contains('hidden')) return;
+    event.preventDefault(); ensureAudio();
+    const rect = tile.getBoundingClientRect();
+    const ghost = tile.cloneNode(true);
+    ghost.classList.remove('selected'); ghost.classList.add('drag-ghost'); ghost.setAttribute('aria-hidden', 'true');
+    ghost.style.width = `${rect.width}px`; ghost.style.height = `${rect.height}px`;
+    ghost.style.left = `${rect.left}px`; ghost.style.top = `${rect.top}px`;
+    document.body.appendChild(ghost); tile.classList.add('hidden');
+    animalDrag = { tile, ghost, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top, startX: event.clientX, startY: event.clientY, moved: false };
+    window.addEventListener('pointermove', onAnimalDragMove, { passive: false });
+    window.addEventListener('pointerup', onAnimalDragEnd);
+    window.addEventListener('pointercancel', cancelAnimalDrag);
+  }
+  function onAnimalDragMove(event) {
+    if (!animalDrag) return;
+    event.preventDefault();
+    if (Math.hypot(event.clientX - animalDrag.startX, event.clientY - animalDrag.startY) > 5) animalDrag.moved = true;
+    animalDrag.ghost.style.left = `${event.clientX - animalDrag.offsetX}px`;
+    animalDrag.ghost.style.top = `${event.clientY - animalDrag.offsetY}px`;
+    const slot = animalSlotAt(event.clientX, event.clientY);
+    document.querySelectorAll('#animal-slots .slot.over').forEach(s => s.classList.remove('over'));
+    if (slot && !slot.classList.contains('filled')) slot.classList.add('over');
+  }
+  function animalSlotAt(x, y) { const elAt = document.elementFromPoint(x, y); return elAt ? elAt.closest('#animal-slots .slot') : null; }
+  function cleanupAnimalDrag() {
+    if (!animalDrag) return;
+    animalDrag.ghost.remove(); animalDrag.tile.classList.remove('hidden');
+    window.removeEventListener('pointermove', onAnimalDragMove);
+    window.removeEventListener('pointerup', onAnimalDragEnd);
+    window.removeEventListener('pointercancel', cancelAnimalDrag);
+    document.querySelectorAll('#animal-slots .slot.over').forEach(s => s.classList.remove('over'));
+    animalDrag = null;
+  }
+  function onAnimalDragEnd(event) {
+    if (!animalDrag) return;
+    const { tile, moved } = animalDrag;
+    const slot = animalSlotAt(event.clientX, event.clientY);
+    cleanupAnimalDrag();
+    if (slot) {
+      if (slot.classList.contains('filled')) { playWrong(); return; }
+      if (slot.dataset.letter === tile.dataset.letter) tryPlaceAnimalTile(tile, slot); else wrongAnimalSlot(slot, tile);
+    } else if (!moved) selectAnimalTile(tile);
+  }
+  function cancelAnimalDrag() { cleanupAnimalDrag(); }
+  function wrongAnimalSlot(slot, tile) {
+    state.mistakes += 1; playWrong();
+    slot.classList.remove('wrong'); void slot.offsetWidth; slot.classList.add('wrong');
+    if (tile) { tile.classList.remove('wrong'); void tile.offsetWidth; tile.classList.add('wrong'); }
+    setTimeout(() => slot.classList.remove('wrong'), 400);
+    announce('Не сюда. Попробуй другое окошко.');
+  }
+  function tryPlaceAnimalTile(tile, slot) {
+    if (!tile || !slot || state.phase !== 'playing' || state.levelId !== 'animals' || state.lock) return;
+    if (slot.classList.contains('filled')) return;
+    if (tile.dataset.letter !== slot.dataset.letter) { wrongAnimalSlot(slot, tile); return; }
+    if (state.animalSelected) state.animalSelected.classList.remove('selected');
+    state.animalSelected = null;
+    slot.classList.add('filled'); slot.innerHTML = `<span class="slot-tile">${tile.dataset.letter}</span>`;
+    tile.remove();
+    state.animalFilled += 1; state.stars += 1; updateScore(); updateHud();
+    playPop(); tone(720, .1, .04, 'triangle', .09);
+    announce(`Буква ${slot.dataset.letter} на месте. ${state.animalFilled} из ${state.animalWord.name.length}.`);
+    if (state.animalFilled >= state.animalWord.name.length) completeAnimal();
+  }
+  function completeAnimal() {
+    state.lock = true;
+    const word = state.animalWord.name;
+    state.stars += 2; updateScore(); updateHud();
+    playSuccess(); burstConfetti(14);
+    announce(`Слово ${word} собрано! Молодец!`); speak(`${word.toLowerCase()}. Молодец!`);
+    setTimeout(() => {
+      if (state.phase !== 'playing' || state.levelId !== 'animals') return;
+      state.animalIndex += 1;
+      if (state.animalIndex >= plan().animals.length) finishLevel('animals'); else { state.lock = false; renderAnimals(); }
+    }, 1250);
+  }
+
+  /* ===== Уровень 9: Цифры и знаки ===== */
+  function renderNumberlines() {
+    const tasks = numberTasks();
+    if (state.numberIndex >= tasks.length) { finishLevel('numberlines'); return; }
+    const round = tasks[state.numberIndex];
+    const answer = round.op === '+' ? round.a + round.b : round.a - round.b;
+    state.numberRound = round; state.numberLock = false; state.lock = false;
+    const candidates = new Set([answer]);
+    const offsets = shuffle([-1,1,-2,2,-3,3,4,-4], makeRandom(SEED + state.numberIndex * 137 + 9));
+    for (const off of offsets) { if (candidates.size >= 4) break; const v = answer + off; if (v >= 0 && v <= 20) candidates.add(v); }
+    state.numberOptions = shuffle([...candidates], makeRandom(SEED + state.numberIndex * 139 + 11)).sort((a,b)=>a-b);
+    el.area.innerHTML = `<div class="level-count">
+      <div class="prompt-card">
+        <div class="prompt-body">
+          <div class="prompt-kicker">Реши задачку</div>
+          <div class="prompt-word small-title">${round.text}</div>
+          <div class="prompt-help">Посчитай и нажми на ответ</div>
+        </div>
+        ${speakBtnHtml()}
+      </div>
+      <div class="number-options" id="numberline-options" role="group" aria-label="Варианты ответа"></div>
+    </div>`;
+    const box = document.getElementById('numberline-options');
+    state.numberOptions.forEach(n => {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'num-btn'; button.textContent = String(n);
+      button.dataset.number = String(n); button.setAttribute('aria-label', `Ответ ${n}`);
+      button.addEventListener('click', () => handleNumberlineAnswer(n, button));
+      box.appendChild(button);
+    });
+    bindRepeat(() => speak(round.text));
+    updateHud();
+    announce(`Задание ${state.numberIndex + 1} из ${tasks.length}. ${round.text}`);
+    setTimeout(() => speak(round.text), 250);
+  }
+  function handleNumberlineAnswer(n, button) {
+    if (state.phase !== 'playing' || state.levelId !== 'numberlines' || state.numberLock) return;
+    const round = state.numberRound; if (!round) return;
+    const answer = round.op === '+' ? round.a + round.b : round.a - round.b;
+    ensureAudio();
+    if (n === answer) {
+      state.numberLock = true; state.lock = true;
+      button.classList.add('correct'); state.stars += 1; updateScore(); updateHud();
+      playSuccess(); announce(`Правильно! ${round.a} ${round.op} ${round.b} = ${answer}.`);
+      speak(`${answer}. Молодец!`);
+      setTimeout(() => {
+        if (state.phase !== 'playing' || state.levelId !== 'numberlines' || !state.numberLock) return;
+        state.numberIndex += 1;
+        const tasks = numberTasks();
+        if (state.numberIndex >= tasks.length) finishLevel('numberlines'); else renderNumberlines();
+      }, 1100);
+    } else {
+      state.mistakes += 1;
+      button.classList.remove('wrong'); void button.offsetWidth; button.classList.add('wrong');
+      playWrong(); announce(`Это ${n}. Посчитай ещё раз.`);
+    }
+  }
+
+  /* ===== Уровень 10: Больше или меньше ===== */
+  function renderMeasures() {
+    const tasks = measureTasks();
+    if (state.measureIndex >= tasks.length) { finishLevel('measures'); return; }
+    const round = tasks[state.measureIndex];
+    state.measureRound = round; state.measureLock = false; state.lock = false;
+    const options = shuffle([round.a, round.b], makeRandom(SEED + state.measureIndex * 149 + 3));
+    state.measureOptions = options;
+    el.area.innerHTML = `<div class="level-count">
+      <div class="prompt-card">
+        <div class="prompt-body">
+          <div class="prompt-kicker">Сравни числа</div>
+          <div class="prompt-word small-title">${round.text}</div>
+          <div class="prompt-help">Нажми на нужное число: ${round.a} или ${round.b}</div>
+        </div>
+        ${speakBtnHtml()}
+      </div>
+      <div class="number-options" id="measure-options" role="group" aria-label="Числа для сравнения"></div>
+    </div>`;
+    const box = document.getElementById('measure-options');
+    options.forEach(n => {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'num-btn'; button.textContent = String(n);
+      button.dataset.number = String(n); button.setAttribute('aria-label', `Число ${n}`);
+      button.addEventListener('click', () => handleMeasureAnswer(n, button));
+      box.appendChild(button);
+    });
+    bindRepeat(() => speak(round.text));
+    updateHud();
+    announce(`Задание ${state.measureIndex + 1} из ${tasks.length}. ${round.text}`);
+    setTimeout(() => speak(round.text), 250);
+  }
+  function handleMeasureAnswer(n, button) {
+    if (state.phase !== 'playing' || state.levelId !== 'measures' || state.measureLock) return;
+    const round = state.measureRound; if (!round) return;
+    ensureAudio();
+    const ok = (round.op === '<' && n === round.a) || (round.op === '>' && n === round.b) || (round.op === '=' && round.a === round.b && n === round.a);
+    if (ok) {
+      state.measureLock = true; state.lock = true;
+      button.classList.add('correct'); state.stars += 1; updateScore(); updateHud();
+      playSuccess(); announce(`Верно! Число ${n}.`); speak(`${n}. Молодец!`);
+      setTimeout(() => {
+        if (state.phase !== 'playing' || state.levelId !== 'measures' || !state.measureLock) return;
+        state.measureIndex += 1;
+        const tasks = measureTasks();
+        if (state.measureIndex >= tasks.length) finishLevel('measures'); else renderMeasures();
+      }, 1100);
+    } else {
+      state.mistakes += 1;
+      button.classList.remove('wrong'); void button.offsetWidth; button.classList.add('wrong');
+      playWrong(); announce(`Подумай ещё. Какое число подходит?`);
+    }
+  }
+
+  /* ===== Конфетти и клавиатура ===== */
   function burstConfetti(count = 24) {
     const starUrl = assets.star || '';
     for (let i = 0; i < count; i++) {
@@ -787,7 +2324,9 @@
 
   function onPhysicalKey(event) {
     if (event.repeat) return;
-    if (state.phase === 'playing1' && !state.lock) {
+    const tag = event.target && event.target.tagName ? event.target.tagName.toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (state.phase === 'playing' && state.levelId === 'letters' && !state.lock) {
       let key = event.key.toUpperCase();
       if (latinToRus[key]) key = latinToRus[key];
       if (ALPHABET.some(item => item.letter === key)) {
@@ -795,53 +2334,147 @@
         const button = document.querySelector(`.key[data-letter="${key}"]`);
         if (button) button.click();
       }
+    } else if (state.phase === 'playing' && state.levelId === 'count' && !state.countLock && /^[0-9]$/.test(event.key)) {
+      event.preventDefault();
+      const key = event.key === '0' ? '10' : event.key;
+      const button = document.querySelector(`.num-btn[data-number="${key}"]`);
+      if (button) button.click();
+    } else if (state.phase === 'playing' && state.levelId === 'numberlines' && !state.numberLock && /^[0-9]$/.test(event.key)) {
+      event.preventDefault();
+      const button = document.querySelector(`#numberline-options .num-btn[data-number="${event.key}"]`);
+      if (button) button.click();
+    } else if (state.phase === 'playing' && state.levelId === 'measures' && !state.measureLock && /^[0-9]$/.test(event.key)) {
+      event.preventDefault();
+      const button = document.querySelector(`#measure-options .num-btn[data-number="${event.key}"]`);
+      if (button) button.click();
     }
   }
 
+  /* ===== События ===== */
   el.sound.addEventListener('click', () => {
-    soundOn = !soundOn;
-    try { localStorage.setItem('malysh-sound', soundOn ? 'on' : 'off'); } catch (_) {}
-    updateSoundButton();
+    setSound(!soundOn);
     if (soundOn) { ensureAudio(); playPop(); }
     announce(soundOn ? 'Звук включён.' : 'Звук выключен.');
   });
-  el.restart.addEventListener('click', () => { soundOn = soundOn; buildStartScreen(); });
-  document.querySelectorAll('.level-card').forEach(card => {
-    card.addEventListener('click', () => {
-      const level = Number(card.dataset.level);
-      if (level === 1) startLevelOne(); else if (level === 2) startLevelTwo(false); else startLevelThree(false);
-    });
+  el.restart.addEventListener('click', () => buildStartScreen());
+  el.parentOpen.addEventListener('click', showParents);
+  el.levelPicker.addEventListener('click', event => {
+    const card = event.target.closest('.level-card');
+    if (!card) return;
+    const id = card.dataset.levelId;
+    if (id) startLevel(id, false);
+  });
+  if (el.difficultyPicker) el.difficultyPicker.addEventListener('click', event => {
+    const btn = event.target.closest('.diff-btn');
+    if (!btn) return;
+    setDifficulty(btn.dataset.diff);
   });
   window.addEventListener('keydown', onPhysicalKey);
   window.addEventListener('pointerdown', ensureAudio, { once: true });
   window.addEventListener('keydown', ensureAudio, { once: true });
 
-  document.title = title;
+  // Учёт времени в игре (для раздела родителей)
+  setInterval(() => {
+    if (document.visibilityState === 'visible' && state.phase === 'playing') {
+      progress.seconds += 1;
+      if (progress.seconds % 5 === 0) saveProgress();
+    }
+  }, 1000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { saveProgress(); stopSpeech(); } });
+  window.addEventListener('pagehide', saveProgress);
+
+  renderLevelCards();
+  updateSoundButton();
   document.documentElement.style.setProperty('--sky', config.palette.sky);
   document.documentElement.style.setProperty('--field', config.palette.field);
   document.documentElement.style.setProperty('--accent', config.palette.accent);
   document.documentElement.style.setProperty('--accent-dark', config.palette.accent === '#ff8a65' ? '#d95f3b' : config.palette.accent);
   if (assets.background) el.scene.style.backgroundImage = `url("${assets.background}")`;
   if (assets.player_idle) el.mascot.src = assets.player_idle;
-  updateSoundButton();
   buildStartScreen();
 
   window.render_game_to_text = () => JSON.stringify({
     phase: state.phase,
     level: state.level,
+    levelId: state.levelId,
+    levelCount: LEVELS.length,
     stars: state.stars,
+    mistakes: state.mistakes,
+    // буквы
     taskIndex: state.roundIndex,
-    taskGoal: LEVEL_ONE_TASKS.length,
-    targetLetter: state.phase === 'playing1' && LEVEL_ONE_TASKS[state.roundIndex] ? LEVEL_ONE_TASKS[state.roundIndex].letter : null,
+    taskGoal: plan().letters.length,
+    targetLetter: state.phase === 'playing' && state.levelId === 'letters' && plan().letters[state.roundIndex] ? plan().letters[state.roundIndex].letter : null,
+    // слова
     wordIndex: state.wordIndex,
-    wordGoal: LEVEL_TWO_WORDS.length,
+    wordGoal: plan().words.length,
     word: state.currentWord ? state.currentWord.word : null,
     filled: state.filled,
+    selectedTile: state.selectedTile ? state.selectedTile.dataset.letter : null,
     slots: [...document.querySelectorAll('.slot')].map(slot => ({ letter: slot.dataset.letter, filled: slot.classList.contains('filled') })),
+    // память
     matchedPairs: state.matchedPairs,
-    pairGoal: LEVEL_THREE_PAIRS.length,
+    pairGoal: plan().memory.length,
     memoryCards: [...document.querySelectorAll('.memory-card')].map(card => ({ pair: Number(card.dataset.pair), flipped: card.classList.contains('flipped'), matched: card.classList.contains('matched') })),
-    stage: { width: el.stage.clientWidth, height: el.stage.clientHeight }
+    // счёт
+    countIndex: state.countIndex,
+    countGoal: plan().count.length,
+    countAnswer: state.phase === 'playing' && state.levelId === 'count' && state.countRound ? state.countRound.count : null,
+    countOptions: state.countOptions,
+    // цвета
+    placedBalls: state.placedBalls,
+    ballGoal: state.totalBalls,
+    selectedBall: state.selectedBall ? state.selectedBall.dataset.color : null,
+    balls: [...document.querySelectorAll('.ball')].map(ball => ball.dataset.color),
+    basketDots: Object.fromEntries([...document.querySelectorAll('.basket')].map(b => [b.dataset.color, b.querySelectorAll('.basket-ball').length])),
+    // лишнее
+    oddIndex: state.oddIndex,
+    oddGoal: plan().odd.length,
+    oddOptions: [...document.querySelectorAll('.odd-card')].map(card => card.dataset.emoji),
+    oddAnswer: state.phase === 'playing' && state.levelId === 'odd' && state.oddData ? state.oddData.odd : null,
+    // пазлы
+    puzzleIndex: state.puzzleIndex,
+    puzzleGoal: plan().puzzles.length,
+    puzzleTitle: state.puzzleData ? state.puzzleData.title : null,
+    puzzlePlaced: state.puzzlePlaced,
+    puzzleTotal: state.puzzleTotal,
+    puzzleCols: state.puzzleData ? state.puzzleData.cols : null,
+    puzzleRows: state.puzzleData ? state.puzzleData.rows : null,
+    puzzleSelected: state.puzzleSelected ? Number(state.puzzleSelected.dataset.pos) : null,
+    puzzlePieces: [...document.querySelectorAll('.puzzle-piece')].map(piece => Number(piece.dataset.pos)),
+    puzzleSlots: [...document.querySelectorAll('.puzzle-slot')].map(slot => ({ pos: Number(slot.dataset.pos), filled: slot.classList.contains('filled') })),
+    // животные
+    animalIndex: state.animalIndex,
+    animalGoal: plan().animals.length,
+    animalWord: state.animalWord ? state.animalWord.name : null,
+    animalFilled: state.animalFilled,
+    // числа
+    numberIndex: state.numberIndex,
+    numberGoal: numberTasks().length,
+    numberOptions: state.numberOptions,
+    // сравнение
+    measureIndex: state.measureIndex,
+    measureGoal: measureTasks().length,
+    measureOptions: state.measureOptions,
+    // прогресс и экраны
+    progress: JSON.parse(JSON.stringify(progress)),
+    medalCount: LEVELS.filter(l => progress.records[l.id].best > 0).length,
+    parentUnlocked: state.parentUnlocked,
+    overlay: {
+      hidden: el.overlay.hidden,
+      title: el.overlayTitle.textContent,
+      copy: el.overlayCopy.textContent,
+      resultView: !el.resultView.hidden,
+      parentsView: !el.parentsView.hidden,
+      stars: [...el.resultStars.textContent].filter(ch => ch === '★').length,
+      primary: el.primary.hidden ? null : el.primary.textContent,
+      secondary: el.secondary.hidden ? null : el.secondary.textContent
+    },
+    levelCards: [...document.querySelectorAll('.level-card')].map(card => {
+      const rec = progress.records[card.dataset.levelId];
+      return { id: card.dataset.levelId, rating: rec.best, ratingText: card.querySelector('.lc-rating') ? card.querySelector('.lc-rating').textContent : '' };
+    }),
+    stage: { width: el.stage.clientWidth, height: el.stage.clientHeight },
+    viewport: { width: window.innerWidth, height: window.innerHeight, scrollWidth: document.documentElement.scrollWidth, scrollHeight: document.documentElement.scrollHeight }
   });
 })();
 </script>
