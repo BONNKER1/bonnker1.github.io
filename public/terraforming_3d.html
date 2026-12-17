@@ -2724,9 +2724,24 @@ function updateDrones(dt){
     d.beamTimer=Math.max(0,d.beamTimer-dt);
     const ox=Math.cos(d.idx*2.1)*1.7, oz=Math.sin(d.idx*2.1)*1.7;
     if(droneMode==='guard'){
-      const target=meteors.find(m=>m.userData.hazard&&Math.hypot(m.position.x,m.position.z)<55);
+      const mob=mobs.length?mobs.reduce((a,b)=>
+        Math.hypot(a.mesh.position.x,a.mesh.position.z)<Math.hypot(b.mesh.position.x,b.mesh.position.z)?a:b):null;
+      const target=mob?mob.mesh:meteors.find(m=>m.userData.hazard&&Math.hypot(m.position.x,m.position.z)<55);
       const x=target?target.position.x:ox*4, z=target?target.position.z:oz*4;
       droneHover(d,x,z,groundH(x,z)+8,dt);
+      if(mob&&d.beamTimer<=0&&Math.hypot(mob.mesh.position.x-d.mesh.position.x,mob.mesh.position.z-d.mesh.position.z)<6){
+        d.beamTimer=1.1;
+        mob.hp-=12;
+        spawnLaser(d.mesh.position.x,d.mesh.position.y,d.mesh.position.z,mob.mesh.position.x,mob.mesh.position.y+0.7,mob.mesh.position.z,0x4ade80,0.2);
+        if(mob.hp<=0){
+          spawnParticles(mob.mesh.position.x,mob.mesh.position.y+0.5,mob.mesh.position.z,0x9b3b2e);
+          const gain=Math.round(10+Math.random()*15);
+          G.res.minerals=clamp(G.res.minerals+gain,0,resCap());
+          log('🤖 Дрон-охранник уничтожил моба: +'+gain+'⛏️');
+          addScore(15,'за моба');
+          removeWorldObject(mob.mesh); mobs.splice(mobs.indexOf(mob),1);
+        }
+      }
       continue;
     }
     if(droneMode==='follow'){
