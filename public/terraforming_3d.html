@@ -383,8 +383,8 @@ function makeState(diff){
   return {
     diff: diff||'normal',
     res:{energy:120, minerals:80, science:0, population:12, pollution:10, food:30, water:20},
-    buildings:{mine:0, plant:0, lab:0, cleaner:0, habitat:0, workshop:0, storage:0, dome:0, turret:0, greenhouse:0, well:0, fence:0},
-    blevel:{mine:1, plant:1, lab:1, cleaner:1, habitat:1, workshop:1, storage:1, dome:1, turret:1, greenhouse:1, well:1, fence:1},
+    buildings:{mine:0, plant:0, lab:0, cleaner:0, habitat:0, workshop:0, storage:0, dome:0, turret:0, greenhouse:0, well:0, fence:0, gate:0, fenceCorner:0},
+    blevel:{mine:1, plant:1, lab:1, cleaner:1, habitat:1, workshop:1, storage:1, dome:1, turret:1, greenhouse:1, well:1, fence:1, gate:1, fenceCorner:1},
     weather:{type:'clear', timer:0},
     workers:0, happiness:60, market:null, wave:{killed:0,total:0},
     worldData:{},
@@ -417,6 +417,8 @@ const BUILD = {
   greenhouse:{icon:'🌱', label:'Теплица',            cost:{minerals:80, energy:15},   desc:'еда +рост населения'},
   well:      {icon:'💧', label:'Водозабор',          cost:{minerals:60, energy:20}, desc:'+2💧/тик (зависит от воды планеты)'},
   fence:     {icon:'🧱', label:'Забор',             cost:{minerals:15},           desc:'стена против мобов'},
+  fenceCorner:{icon:'📐', label:'Угол забора',       cost:{minerals:15},           desc:'поворот стены'},
+  gate:      {icon:'🚪', label:'Ворота',             cost:{minerals:20},           desc:'проход для ровера'},
 };
 const TECHS = [
   {id:'mining',   icon:'⚙️', label:'Улучшенная добыча', cost:120, req:null,          desc:'+60% добычи'},
@@ -1655,7 +1657,7 @@ function updateMobs(dt){
   for(let i=mobs.length-1;i>=0;i--){
     const m=mobs[i];
     let target=null, best=1e9;
-    for(const b of buildings){ const d=Math.hypot(b.x-m.mesh.position.x,b.z-m.mesh.position.z); if(d<best){best=d;target=b;} }
+    for(const b of buildings){ if(b.type==='gate') continue; const d=Math.hypot(b.x-m.mesh.position.x,b.z-m.mesh.position.z); if(d<best){best=d;target=b;} }
     if(!target){ removeWorldObject(m.mesh); mobs.splice(i,1); continue; }
     const dx=target.x-m.mesh.position.x, dz=target.z-m.mesh.position.z, dist=Math.hypot(dx,dz)||1;
     m.cool=Math.max(0,m.cool-dt);
@@ -1966,6 +1968,23 @@ function makeBuildingModel(type){
     const pipe=cyl(0.12,0.12,1.5,6,glowCyan); pipe.position.set(0.85,0.8,0); pipe.rotation.z=Math.PI/2; grp.add(pipe);
     const drop=new THREE.Mesh(new THREE.SphereGeometry(0.28,10,8),mat(0x38bdf8,{emissive:0x0b3550})); drop.position.y=2.7; grp.add(drop);
     update=(dt)=>{ drop.position.y=2.7+Math.sin(clock.elapsedTime*2)*0.2; };
+  } else if(type==='fence'){
+    grp.add(box(3.4,0.9,0.5,base));
+    for(let i=-1;i<=1;i++){ const post=box(0.35,1.4,0.55,light); post.position.x=i*1.5; post.position.y=0.4; grp.add(post); }
+    const bar=box(3.4,0.18,0.2,glowCyan); bar.position.y=1.0; grp.add(bar);
+  } else if(type==='fenceCorner'){
+    grp.add(box(0.5,0.9,3.4,base));
+    grp.add(box(3.4,0.9,0.5,base));
+    for(const pos of [[-1.5,0.4,0.25],[1.5,0.4,0.25],[0.25,0.4,1.5],[0.25,0.4,-1.5]]){
+      const post=box(0.55,1.4,0.35,light); post.position.set(pos[0],pos[1],pos[2]); grp.add(post);
+    }
+  } else if(type==='gate'){
+    for(const side of [-1,1]){
+      const post=box(0.55,1.8,0.6,base); post.position.x=side*1.5; post.position.y=0.5; grp.add(post);
+    }
+    const arch=box(3.6,0.3,0.5,light); arch.position.y=1.6; grp.add(arch);
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(0.16,8,8),glowCyan); lamp.position.y=1.95; grp.add(lamp);
+    update=(dt)=>{ lamp.material.emissiveIntensity=0.6+Math.sin(clock.elapsedTime*3)*0.5; };
   }
   // собираем светящиеся материалы — ночью они разгораются
   grp.traverse(o=>{ if(o.material && o.material.emissive && o.material.emissive.getHex()!==0) glowMats.add(o.material); });
@@ -2939,8 +2958,8 @@ function loadPlanet(id,isRestore=false,arriving=false){
   G.planetId=id;
   if(!isRestore||arriving){
     G.res.pollution=P().basePollution;
-    G.buildings={mine:0,plant:0,lab:0,cleaner:0,habitat:0,workshop:0,storage:0,dome:0,turret:0,greenhouse:0,well:0,fence:0};
-    G.blevel={mine:1,plant:1,lab:1,cleaner:1,habitat:1,workshop:1,storage:1,dome:1,turret:1,greenhouse:1,well:1,fence:1};
+    G.buildings={mine:0,plant:0,lab:0,cleaner:0,habitat:0,workshop:0,storage:0,dome:0,turret:0,greenhouse:0,well:0,fence:0,gate:0,fenceCorner:0};
+    G.blevel={mine:1,plant:1,lab:1,cleaner:1,habitat:1,workshop:1,storage:1,dome:1,turret:1,greenhouse:1,well:1,fence:1,gate:1,fenceCorner:1};
   }
   clearWorld();
   buildTerrain(); buildShipModel(); buildAstronaut(); buildCannon();
@@ -2958,7 +2977,7 @@ function loadPlanet(id,isRestore=false,arriving=false){
     if(!savedW.monoliths){
       for(let i=0;i<2;i++){ const a=i*Math.PI+0.7, r=42+Math.random()*25; spawnMonolith(Math.cos(a)*r,Math.sin(a)*r,false); }
     }
-    const counts={mine:0,plant:0,lab:0,cleaner:0,habitat:0,workshop:0,storage:0,dome:0,turret:0,greenhouse:0,well:0,fence:0};
+    const counts={mine:0,plant:0,lab:0,cleaner:0,habitat:0,workshop:0,storage:0,dome:0,turret:0,greenhouse:0,well:0,fence:0,gate:0,fenceCorner:0};
     for(const b of (savedW.buildings||[])){
       spawnBuildingMesh(b.type,b.x,b.z,G.blevel[b.type]||1,b.damaged,b.hp);
       if(counts[b.type]!==undefined) counts[b.type]++;
@@ -3199,7 +3218,7 @@ function canPlaceBuilding(type,x,z){
   if(Math.abs(x)>112||Math.abs(z)>112||Math.hypot(x,z)<6) return false;
   if(nodes.some(n=>Math.hypot(n.x-x,n.z-z)<2.8)||monoliths.some(m=>Math.hypot(m.x-x,m.z-z)<3)) return false;
   if(expeditionSites.some(site=>groundDistance(site,{x,z})<4)) return false;
-  const gap=type==='fence'?1.8:GRID*0.95;
+  const gap=['fence','fenceCorner','gate'].includes(type)?1.8:GRID*0.95;
   for(const b of buildings){ const dx=b.x-x,dz=b.z-z; if(Math.sqrt(dx*dx+dz*dz)<gap) return false; }
   return true;
 }
@@ -3791,9 +3810,9 @@ function applySave(s){
   droneMode=G.droneMode;
   if(!G.ship)G.ship={engine:0,cargo:0,science:0};
   if(!G.buildings)G.buildings={};
-  G.buildings=Object.assign({mine:0,plant:0,lab:0,cleaner:0,habitat:0,workshop:0,storage:0,dome:0,turret:0,greenhouse:0,well:0,fence:0},G.buildings);
+  G.buildings=Object.assign({mine:0,plant:0,lab:0,cleaner:0,habitat:0,workshop:0,storage:0,dome:0,turret:0,greenhouse:0,well:0,fence:0,gate:0,fenceCorner:0},G.buildings);
   if(!G.blevel)G.blevel={};
-  G.blevel=Object.assign({mine:1,plant:1,lab:1,cleaner:1,habitat:1,workshop:1,storage:1,dome:1,turret:1,greenhouse:1,well:1,fence:1},G.blevel);
+  G.blevel=Object.assign({mine:1,plant:1,lab:1,cleaner:1,habitat:1,workshop:1,storage:1,dome:1,turret:1,greenhouse:1,well:1,fence:1,gate:1,fenceCorner:1},G.blevel);
   if(!G.res)G.res={};
   G.res=Object.assign({energy:120,minerals:80,science:0,population:12,pollution:10,food:30,water:20},G.res);
   if(!G.weather)G.weather={type:'clear',timer:0};
