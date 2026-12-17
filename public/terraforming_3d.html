@@ -2270,11 +2270,20 @@ function updateBiomeLife(dt){
     }
     points.geometry.attributes.position.needsUpdate=true;
   }
+  const STAGES=[{s:0.35,y:0.5},{s:0.7,y:0.8},{s:1,y:1}];
   for(const f of floraItems){
     const target=hab>=f.req?1:0.001;
     f.cur+=(target-f.cur)*Math.min(1,dt*2.5);
     f.mesh.visible=f.cur>0.03;
-    if(f.mesh.visible) f.mesh.scale.setScalar(f.cur);
+    if(f.mesh.visible){
+      const stage=f.cur<0.33?0:f.cur<0.66?1:2;
+      const goal=STAGES[stage];
+      const k=Math.min(1,dt*3);
+      f.mesh.scale.x+=(goal.s-f.mesh.scale.x)*k;
+      f.mesh.scale.z=f.mesh.scale.x;
+      f.mesh.scale.y+=(goal.y-f.mesh.scale.y)*k;
+      f.mesh.rotation.y=Math.sin(clock.elapsedTime*0.5+f.req)*0.06*stage;
+    }
   }
   for(const w of wildlife){
     w.m.visible=hab>=w.req;
