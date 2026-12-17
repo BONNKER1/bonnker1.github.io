@@ -1262,6 +1262,7 @@ function refreshExpeditionTracker(){
 }
 function updateExpeditionSites(){
   for(const site of expeditionSites){
+    if(!site.beacon) continue;
     site.beacon.visible=!site.reward&&site.index===trackedSignal;
     if(site.beacon.visible) site.beacon.material.opacity=0.24+Math.sin(clock.elapsedTime*2.4)*0.1;
   }
@@ -2077,7 +2078,7 @@ function updateBiomeLife(dt){
     w.ang+=w.spd*dt;
     w.m.position.set(Math.cos(w.ang)*w.rad,w.y+Math.sin(clock.elapsedTime*3+w.ang)*0.8,Math.sin(w.ang)*w.rad);
     w.m.rotation.y=-w.ang;
-    w.light.visible=isNight;
+    if(w.light) w.light.visible=isNight;
     w.wings.forEach((wing,i)=>{ wing.visible=!isNight; wing.rotation.z=Math.sin(clock.elapsedTime*10+w.ang)*(i?0.65:-0.65); });
     w.m.scale.setScalar(isNight?0.7+0.3*Math.sin(clock.elapsedTime*6+w.ang):1);
   }
@@ -2747,8 +2748,8 @@ function updateCursorHint(e){
     else if(kind==='cannon') text='💥 Пушка · ЛКМ или T';
     else if(kind==='signal') text='🧭 Сигнал экспедиции';
     else if(kind==='buried') text='📡 Скрытый объект';
-    else text='🚶 ЛКМ — идти сюда';
   }
+  if(!text){ hint.style.display='none'; return; }
   if(hint.textContent!==text) hint.textContent=text;
   hint.style.display='block';
 }
