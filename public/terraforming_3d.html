@@ -136,12 +136,14 @@
     .only-mobile{display:inline-flex;}
     .hud{padding:8px; gap:6px;}
     .title{display:none;}
-    .res{min-width:50px; padding:2px 6px;}
-    .res .lbl{font-size:9px;}
+    .res{min-width:40px; padding:2px 5px;}
+    .res .lbl{display:none;}
     .res .val{font-size:12px;}
     .res .rate{font-size:9px;}
     .iconbtn{padding:4px 6px; font-size:12px;}
     .toolbar{padding:2px; gap:2px;}
+    .toolbar .secondary{display:none;}
+    .toolbar.expanded .secondary{display:inline-flex;}
     .statsbar{font-size:9px; gap:6px 8px; max-width:100%;}
     .pinfo{font-size:10px; max-width:100%; padding:4px 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
     #panel{width:min(74vw,260px); top:8px; bottom:8px; transform:translateX(112%); transition:transform .18s ease-out; z-index:7;}
@@ -3541,6 +3543,19 @@ function ensureThree(){
 (function init(){
   try{
     if(safeGet(THEME_KEY)==='light')document.body.classList.add('light');
+    const PRIMARY=['triggerPulseScan','openBook','toggleDrone','togglePanel'];
+    document.querySelectorAll('.toolbar .iconbtn').forEach(btn=>{
+      const oc=btn.getAttribute('onclick')||'';
+      if(!PRIMARY.some(f=>oc.includes(f))) btn.classList.add('secondary');
+    });
+    const tb=document.querySelector('.toolbar');
+    if(tb){
+      const more=document.createElement('button');
+      more.className='iconbtn only-mobile'; more.textContent='⋯'; more.setAttribute('aria-label','Ещё');
+      more.onclick=()=>tb.classList.toggle('expanded');
+      tb.appendChild(more);
+    }
+    if(window.innerWidth<1200) document.getElementById('logbox').classList.add('collapsed');
     updateThemeBtn();
     const s=loadGame();
     document.getElementById('start-btn-continue').style.display=s?'flex':'none';
