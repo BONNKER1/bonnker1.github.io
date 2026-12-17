@@ -35,7 +35,7 @@
 // ============================================================
 const W = 1280, H = 720, TAU = Math.PI * 2;
 const GOAL = 1000;
-const PRICE_PASTILA = 25, PRICE_BREAD = 18;
+const PRICE_PASTILA = 25, PRICE_BREAD = 18, PRICE_BERRY_PASTILA = 35;
 const COST_TREE = 15, COST_WHEAT = 5;
 const MAX_WATER = 5;
 
@@ -187,6 +187,7 @@ const sfx = {
   meow() { tone(640, 0.16, 'triangle', 0.06, 0, 500); tone(500, 0.2, 'triangle', 0.05, 0.13, 760); },
   purr() { tone(92, 0.5, 'sawtooth', 0.02); tone(115, 0.5, 'sine', 0.03, 0.05); },
   pop() { tone(520, 0.09, 'sine', 0.12, 0, 780); tone(1040, 0.12, 'triangle', 0.05, 0.04); },
+  berry() { tone(880, 0.07, 'triangle', 0.07); tone(1245, 0.1, 'sine', 0.05, 0.05); },
   coin() { tone(1046, 0.09, 'sine', 0.1); tone(1568, 0.16, 'sine', 0.07, 0.07); },
   bake() { tone(180, 0.24, 'sine', 0.05, 0, 120); noiseBurst(0.25, 0.035, 620, 0.7); },
   done() { tone(660, 0.1, 'sine', 0.08); tone(880, 0.12, 'sine', 0.07, 0.08); tone(1100, 0.2, 'sine', 0.05, 0.16); },
@@ -205,32 +206,37 @@ const state = {
   showWin: false,
   money: 50,
   apples: 0,
+  berries: 0,
   wheat: 0,
   flour: 0,
   pastila: 0,
+  berryPastila: 0,
   bread: 0,
   water: 0,
   totalEarned: 0,
   totalApples: 0,
+  totalBerries: 0,
   totalWheat: 0,
   totalPastila: 0,
+  totalBerryPastila: 0,
   totalBread: 0,
 };
 
-const PRODUCE_ICON = { pastila: '🍬', flour: '🥣', bread: '🍞' };
-const PRODUCE_NAME = { pastila: 'пастила', flour: 'мука', bread: 'хлеб' };
+const PRODUCE_ICON = { pastila: '🍬', berryPastila: '🍬', flour: '🥣', bread: '🍞' };
+const PRODUCE_NAME = { pastila: 'пастила', berryPastila: 'ягодная пастила', flour: 'мука', bread: 'хлеб' };
 
 // ============================================================
 // 5. HUD
 // ============================================================
 const HUD_SLOTS = [
-  { key: 'money', icon: '💰', x: 56, color: '#FFD54F' },
-  { key: 'apples', icon: '🍎', x: 180, color: '#EF5350' },
-  { key: 'wheat', icon: '🌾', x: 304, color: '#FBC02D' },
-  { key: 'flour', icon: '🥣', x: 428, color: '#E8E2D8' },
-  { key: 'pastila', icon: '🍬', x: 552, color: '#F48FB1' },
-  { key: 'bread', icon: '🍞', x: 676, color: '#FFB74D' },
-  { key: 'water', icon: '💧', x: 800, color: '#81D4FA' },
+  { key: 'money', icon: '💰', x: 50, color: '#FFD54F' },
+  { key: 'apples', icon: '🍎', x: 160, color: '#EF5350' },
+  { key: 'berries', icon: '🍓', x: 270, color: '#F06292' },
+  { key: 'wheat', icon: '🌾', x: 380, color: '#FBC02D' },
+  { key: 'flour', icon: '🥣', x: 490, color: '#E8E2D8' },
+  { key: 'pastila', icon: '🍬', x: 600, color: '#F48FB1' },
+  { key: 'bread', icon: '🍞', x: 710, color: '#FFB74D' },
+  { key: 'water', icon: '💧', x: 820, color: '#81D4FA' },
 ];
 for (const s of HUD_SLOTS) { s.pulse = 0; s.flash = ''; s.flashLife = 0; }
 const slotByKey = {};
@@ -357,6 +363,28 @@ const SHOP_PANEL = { x: W / 2 - 380, y: H / 2 - 215, w: 760, h: 430 };
 const SHOP_CLOSE = { x: SHOP_PANEL.x + SHOP_PANEL.w - 52, y: SHOP_PANEL.y + 14, w: 36, h: 36 };
 let shopOpen = false;
 
+// Рецепты пастильни
+const RECIPES = [
+  { id: 'classic', icon: '🍬', name: 'Классическая', needs: { apples: 3 }, out: 1, produce: 'pastila', price: PRICE_PASTILA, desc: 'Нежная яблочная — как у бабушки' },
+  { id: 'berry', icon: '🍓', name: 'Ягодная', needs: { apples: 2, berries: 2 }, out: 1, produce: 'berryPastila', price: PRICE_BERRY_PASTILA, desc: 'Румяная, с лесной земляникой' },
+];
+let recipeMode = 'classic';
+let recipeOpen = false;
+const RECIPE_PANEL = { x: W / 2 - 330, y: H / 2 - 195, w: 660, h: 390 };
+const RECIPE_CLOSE = { x: RECIPE_PANEL.x + RECIPE_PANEL.w - 52, y: RECIPE_PANEL.y + 14, w: 36, h: 36 };
+function recipeCardRect(i) {
+  return { x: RECIPE_PANEL.x + 30 + i * 310, y: RECIPE_PANEL.y + 96, w: 290, h: 220 };
+}
+
+// Дикая земляника на поляне
+const BERRY_SPOTS = [
+  { x: 58, y: 664 }, { x: 146, y: 678 }, { x: 236, y: 668 }, { x: 312, y: 648 },
+  { x: 60, y: 464 }, { x: 126, y: 458 }, { x: 318, y: 566 },
+  { x: 374, y: 438 }, { x: 372, y: 612 }, { x: 322, y: 236 }, { x: 322, y: 310 },
+];
+const wildBerries = [];
+let berrySpawnTimer = 7;
+
 function maxWater() {
   return upgrades.bucket ? 9 : MAX_WATER;
 }
@@ -451,12 +479,19 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (k === 'escape') {
+    if (recipeOpen) { recipeOpen = false; sfx.click(); return; }
     if (shopOpen) { shopOpen = false; sfx.click(); return; }
     state.paused = !state.paused;
     sfx.click();
     return;
   }
+  if (recipeOpen) {
+    if (k === '1') chooseRecipe(0);
+    else if (k === '2') chooseRecipe(1);
+    return;
+  }
   if (state.paused || shopOpen) return;
+  if (k === 'q') { toggleRecipeMode(); return; }
   if (k === 'e') tryInteract();
 });
 
@@ -507,7 +542,7 @@ canvas.addEventListener('pointerdown', e => {
     if (hitRect(p.x, p.y, BTN_RESUME)) { state.paused = false; sfx.click(); }
     return;
   }
-  if (shopOpen) { handleClick(p.x, p.y); e.preventDefault(); return; }
+  if (shopOpen || recipeOpen) { handleClick(p.x, p.y); e.preventDefault(); return; }
   if (Math.hypot(p.x - PAUSE_BTN.x, p.y - PAUSE_BTN.y) < 34) { state.paused = true; sfx.click(); return; }
   if (Math.hypot(p.x - MUTE_BTN.x, p.y - MUTE_BTN.y) < 34) { toggleMute(); return; }
   if (Math.hypot(p.x - ACTION_BTN.x, p.y - ACTION_BTN.y) < ACTION_BTN.r + 18) { tryInteract(); return; }
@@ -646,16 +681,21 @@ function closeWin() {
 function gain(key, amount, x, y, icon) {
   state[key] += amount;
   if (key === 'apples') state.totalApples += amount;
+  if (key === 'berries') state.totalBerries += amount;
   if (key === 'wheat') state.totalWheat += amount;
-  spawnFlyItem(icon, x, y, key);
-  pulseSlot(key, '+' + amount);
+  const slotKey = key === 'berryPastila' ? 'pastila' : key;
+  spawnFlyItem(icon, x, y, slotKey);
+  pulseSlot(slotKey, '+' + amount);
+  if (key === 'berries' && state.totalBerries === amount) {
+    addToast('🍓 Земляника! Ягодная пастила дороже — загляни в пастильню');
+  }
 }
 
-const RES_ICON = { apples: '🍎', wheat: '🌾', flour: '🥣' };
+const RES_ICON = { apples: '🍎', berries: '🍓', wheat: '🌾', flour: '🥣' };
 
-function needsLabel(st) {
+function needsLabel(needs) {
   const parts = [];
-  for (const res in st.needs) parts.push(st.needs[res] + (RES_ICON[res] || ''));
+  for (const res in needs) parts.push(needs[res] + (RES_ICON[res] || ''));
   return parts.join(' ');
 }
 
@@ -712,7 +752,7 @@ function newOrder() {
     needs[k] = (needs[k] || 0) + 1;
   }
   let base = 0;
-  for (const k in needs) base += needs[k] * (k === 'pastila' ? PRICE_PASTILA : PRICE_BREAD);
+  for (const k in needs) base += needs[k] * (k === 'pastila' ? 30 : PRICE_BREAD);
   order.needs = needs;
   order.reward = Math.round((base * 1.45 + 12) / 5) * 5;
   const person = pick(ORDER_PEOPLE);
@@ -726,16 +766,27 @@ function orderLabel() {
   return parts.join(' + ');
 }
 
+function orderHave(k) {
+  return k === 'pastila' ? state.pastila + state.berryPastila : state[k];
+}
+
+function orderTake(k, n) {
+  if (k !== 'pastila') { state[k] -= n; return; }
+  const fromClassic = Math.min(state.pastila, n);
+  state.pastila -= fromClassic;
+  state.berryPastila -= n - fromClassic;
+}
+
 function interactOrder() {
   for (const k in order.needs) {
-    if (state[k] < order.needs[k]) {
+    if (orderHave(k) < order.needs[k]) {
       sfx.error();
       addToast('Для заказа нужно: ' + orderLabel());
       return;
     }
   }
   for (const k in order.needs) {
-    state[k] -= order.needs[k];
+    orderTake(k, order.needs[k]);
     pulseSlot(k, '−' + order.needs[k]);
   }
   state.money += order.reward;
@@ -888,58 +939,129 @@ function interactWheat(w) {
   waterPlant(w, w.x, w.y - 24, 'Пшеница');
 }
 
+function recipeById(id) {
+  return RECIPES.find(r => r.id === id) || RECIPES[0];
+}
+
+function canMakeRecipe(r) {
+  for (const res in r.needs) if (state[res] < r.needs[res]) return false;
+  return true;
+}
+
+function missingText(r) {
+  const parts = [];
+  for (const res in r.needs) {
+    const lack = r.needs[res] - state[res];
+    if (lack > 0) parts.push(lack + ' ' + (RES_ICON[res] || ''));
+  }
+  return parts.join(' ');
+}
+
+function startStation(st, recipe) {
+  const needs = recipe ? recipe.needs : st.needs;
+  for (const res in needs) {
+    if (state[res] < needs[res]) {
+      sfx.error();
+      addToast('Мало ресурсов: нужно ' + needsLabel(needs));
+      return;
+    }
+  }
+  for (const res in needs) {
+    state[res] -= needs[res];
+    pulseSlot(res, '−' + needs[res]);
+  }
+  st.inProgress = true;
+  st.progress = 0;
+  st.emit = 0;
+  st.out = recipe ? recipe.out : 1;
+  st.outKey = recipe ? recipe.produce : st.produces;
+  squash(st, 0.12);
+  sfx.bake();
+  spawnText(st.x + st.w / 2, st.y + 46, '−' + needsLabel(needs), '#FFCCBC');
+  if (recipe && recipe.id === 'berry') addToast('🍓 Пастильня: ягодная пастила начата!');
+  else addToast(st.icon + ' ' + st.label + ': начали!');
+}
+
 function interactStation(st) {
   if (st.inProgress) {
     sfx.error();
     addToast('Ещё готовится…');
     return;
   }
-  for (const res in st.needs) {
-    if (state[res] < st.needs[res]) {
+  if (st.name === 'pastila') {
+    const r = recipeById(recipeMode);
+    if (!canMakeRecipe(r)) {
+      const other = RECIPES.find(x => x.id !== r.id);
+      if (other && canMakeRecipe(other)) {
+        sfx.error();
+        addToast('Не хватает: ' + missingText(r) + ' · клик по пастильне или Q — сменить рецепт');
+        return;
+      }
       sfx.error();
-      addToast('Мало ресурсов: нужно ' + needsLabel(st));
+      addToast('Мало ресурсов: нужно ' + needsLabel(r.needs));
       return;
     }
+    startStation(st, r);
+    return;
   }
-  for (const res in st.needs) {
-    state[res] -= st.needs[res];
-    pulseSlot(res, '−' + st.needs[res]);
+  startStation(st, null);
+}
+
+function chooseRecipe(i) {
+  const r = RECIPES[i];
+  if (!r) return;
+  if (!canMakeRecipe(r)) {
+    sfx.error();
+    addToast('Не хватает: ' + missingText(r));
+    return;
   }
-  st.inProgress = true;
-  st.progress = 0;
-  st.emit = 0;
-  squash(st, 0.12);
-  sfx.bake();
-  spawnText(st.x + st.w / 2, st.y + 46, '−' + needsLabel(st), '#FFCCBC');
-  addToast(st.icon + ' ' + st.label + ': начали!');
+  recipeMode = r.id;
+  recipeOpen = false;
+  startStation(stations.pastila, r);
+}
+
+function toggleRecipeMode() {
+  if (recipeMode === 'classic' && state.berries < 2) {
+    sfx.error();
+    addToast('Для ягодной пастилы нужны 2 🍓 — ищи землянику на поляне');
+    return;
+  }
+  recipeMode = recipeMode === 'classic' ? 'berry' : 'classic';
+  sfx.click();
+  addToast(recipeMode === 'berry' ? '🍓 Рецепт: ягодная пастила (2 🍎 + 2 🍓)' : '🍬 Рецепт: классическая пастила (3 🍎)');
 }
 
 function completeStation(st) {
   st.inProgress = false;
   st.progress = 0;
-  const icon = PRODUCE_ICON[st.produces];
-  gain(st.produces, 1, st.x + st.w / 2, st.y + st.h - 28, icon);
-  if (st.produces === 'pastila') state.totalPastila++;
-  if (st.produces === 'bread') state.totalBread++;
+  const key = st.outKey || st.produces;
+  const n = st.out || 1;
+  const icon = PRODUCE_ICON[key];
+  gain(key, n, st.x + st.w / 2, st.y + st.h - 28, icon);
+  if (key === 'pastila') state.totalPastila += n;
+  if (key === 'berryPastila') state.totalBerryPastila += n;
+  if (key === 'bread') state.totalBread += n;
   spawnSparkles(st.x + st.w / 2, st.y + st.h / 2, 14, '#FFD54F');
-  spawnText(st.x + st.w / 2, st.y + 40, '+1 ' + icon, '#FFF3D6');
+  spawnText(st.x + st.w / 2, st.y + 40, '+' + n + ' ' + icon, key === 'berryPastila' ? '#F8BBD0' : '#FFF3D6');
   squash(st, 0.16);
   shake = Math.max(shake, 1.5);
   sfx.done();
-  addToast(icon + ' Готово: ' + PRODUCE_NAME[st.produces]);
+  addToast(icon + ' Готово: ' + (n > 1 ? n + ' ' : '') + PRODUCE_NAME[key]);
 }
 
 function sellGoods() {
   const mult = upgrades.scales ? 1.2 : 1;
-  const earn = Math.round((state.pastila * PRICE_PASTILA + state.bread * PRICE_BREAD) * mult);
+  const earn = Math.round((state.pastila * PRICE_PASTILA + state.berryPastila * PRICE_BERRY_PASTILA + state.bread * PRICE_BREAD) * mult);
   if (earn <= 0) {
     sfx.error();
     addToast('Нечего продавать: сначала сделай пастилу или хлеб');
     return;
   }
   const soldPastila = state.pastila;
+  const soldBerry = state.berryPastila;
   const soldBread = state.bread;
   state.pastila = 0;
+  state.berryPastila = 0;
   state.bread = 0;
   const nightBonus = isNight() ? Math.round(earn * 0.25) : 0;
   const total = earn + nightBonus;
@@ -955,6 +1077,7 @@ function sellGoods() {
   shake = Math.max(shake, 2);
   const sold = [];
   if (soldPastila) sold.push('🍬×' + soldPastila);
+  if (soldBerry) sold.push('🍓🍬×' + soldBerry);
   if (soldBread) sold.push('🍞×' + soldBread);
   addToast('💰 ' + sold.join(' ') + ' → ' + total + ' ₽' + (nightBonus ? ' (🌙 +' + nightBonus + ')' : ''));
   checkWin();
@@ -1072,11 +1195,20 @@ function objectAt(x, y) {
   return best;
 }
 
-function interactObject(target) {
+function interactObject(target, viaClick) {
   if (!target) return;
   if (target.kind === 'tree') interactTree(target.obj);
   else if (target.kind === 'wheat') interactWheat(target.obj);
-  else if (target.kind === 'station') interactStation(target.obj);
+  else if (target.kind === 'station') {
+    const st = target.obj;
+    const cur = recipeById(recipeMode);
+    const wantPanel = viaClick && target.key === 'pastila' && !st.inProgress &&
+      (state.berries >= 2 || (!canMakeRecipe(cur) && RECIPES.some(canMakeRecipe)));
+    if (wantPanel) {
+      recipeOpen = true;
+      sfx.click();
+    } else interactStation(st);
+  }
   else if (target.kind === 'market') sellGoods();
   else if (target.kind === 'well') collectWater();
   else if (target.kind === 'order') interactOrder();
@@ -1095,6 +1227,13 @@ function isPointerTarget(x, y) {
   if (!state.started) return hitRect(x, y, BTN_PLAY);
   if (state.showWin) return hitRect(x, y, BTN_CONTINUE);
   if (state.paused) return hitRect(x, y, BTN_RESUME);
+  if (recipeOpen) {
+    if (hitRect(x, y, RECIPE_CLOSE)) return true;
+    for (let i = 0; i < RECIPES.length; i++) {
+      if (hitRect(x, y, recipeCardRect(i)) && canMakeRecipe(RECIPES[i])) return true;
+    }
+    return false;
+  }
   if (shopOpen) {
     if (hitRect(x, y, SHOP_CLOSE)) return true;
     for (let i = 0; i < UPGRADES.length; i++) {
@@ -1120,6 +1259,20 @@ function handleClick(x, y) {
     if (hitRect(x, y, BTN_RESUME)) { state.paused = false; sfx.click(); }
     return;
   }
+  if (recipeOpen) {
+    if (hitRect(x, y, RECIPE_CLOSE) || !hitRect(x, y, RECIPE_PANEL)) {
+      recipeOpen = false;
+      sfx.click();
+      return;
+    }
+    for (let i = 0; i < RECIPES.length; i++) {
+      if (hitRect(x, y, recipeCardRect(i))) {
+        chooseRecipe(i);
+        return;
+      }
+    }
+    return;
+  }
   if (shopOpen) {
     if (hitRect(x, y, SHOP_CLOSE) || !hitRect(x, y, SHOP_PANEL)) {
       shopOpen = false;
@@ -1137,7 +1290,7 @@ function handleClick(x, y) {
   if (Math.hypot(x - MUTE_BTN.x, y - MUTE_BTN.y) < MUTE_BTN.r + 4) { toggleMute(); return; }
   if (Math.hypot(x - PAUSE_BTN.x, y - PAUSE_BTN.y) < PAUSE_BTN.r + 4) { state.paused = true; sfx.click(); return; }
   const target = objectAt(x, y);
-  if (target) interactObject(target);
+  if (target) interactObject(target, true);
 }
 
 // ============================================================
@@ -1150,17 +1303,49 @@ function update(dt) {
     updateEffects(dt);
     return;
   }
-  if (shopOpen) {
+  if (shopOpen || recipeOpen) {
     updateEffects(dt);
     return;
   }
   updatePlayer(dt);
   updateTrees(dt);
   updateWheat(dt);
+  updateWildBerries(dt);
   updateStations(dt);
   updateRain(dt);
   updateCat(dt);
   updateEffects(dt);
+}
+
+function spawnWildBerry() {
+  const free = BERRY_SPOTS.filter(s =>
+    Math.hypot(player.x - s.x, player.y - s.y) > 90 &&
+    !wildBerries.some(b => Math.hypot(b.x - s.x, b.y - s.y) < 46));
+  if (!free.length) return;
+  const s = pick(free);
+  wildBerries.push({ x: s.x, y: s.y, life: rand(42, 58), age: 0, ph: rand(0, TAU) });
+  spawnSparkles(s.x, s.y - 8, 5, '#F8BBD0');
+}
+
+function updateWildBerries(dt) {
+  berrySpawnTimer -= dt;
+  if (berrySpawnTimer <= 0) {
+    berrySpawnTimer = rand(8, 13);
+    if (wildBerries.length < 3) spawnWildBerry();
+  }
+  for (let i = wildBerries.length - 1; i >= 0; i--) {
+    const b = wildBerries[i];
+    b.life -= dt;
+    b.age += dt;
+    if (b.life <= 0) { wildBerries.splice(i, 1); continue; }
+    if (Math.hypot(player.x - b.x, player.y - b.y) < 26) {
+      wildBerries.splice(i, 1);
+      gain('berries', 1, b.x, b.y - 14, '🍓');
+      spawnText(b.x, b.y - 26, '+1 🍓', '#F8BBD0');
+      spawnSparkles(b.x, b.y - 10, 8, '#F48FB1');
+      sfx.berry();
+    }
+  }
 }
 
 function updateCat(dt) {
@@ -1764,6 +1949,51 @@ function drawButterflies(time) {
   ctx.globalAlpha = 1;
 }
 
+function drawWildBerries(time) {
+  for (const b of wildBerries) {
+    const a = Math.min(clamp(b.age / 0.6, 0, 1), clamp(b.life / 1.5, 0, 1));
+    const bob = Math.sin(time * 0.003 + b.ph) * 1.6;
+    ctx.save();
+    ctx.translate(b.x, b.y + bob);
+    ctx.globalAlpha = a;
+
+    // тень
+    ctx.fillStyle = 'rgba(30,20,10,0.2)';
+    ctx.beginPath();
+    ctx.ellipse(0, 8 - bob, 15, 4.5, 0, 0, TAU);
+    ctx.fill();
+
+    // листики
+    ctx.fillStyle = '#3E7A3A';
+    ctx.beginPath(); ctx.ellipse(-9, 2, 7, 3.6, -0.55, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(9, 2, 7, 3.6, 0.55, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, -2, 6, 5, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#5CA84E';
+    ctx.beginPath(); ctx.ellipse(-4, 0, 5, 3.2, -0.5, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(4, -1, 4, 2.8, 0.5, 0, TAU); ctx.fill();
+
+    // ягодки
+    const pts = [[-7, -3], [7, -4], [0, -8]];
+    for (const pt of pts) {
+      ctx.fillStyle = '#B71C3A';
+      ctx.beginPath(); ctx.arc(pt[0], pt[1] + 0.8, 4.4, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#E53950';
+      ctx.beginPath(); ctx.arc(pt[0], pt[1], 4, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#FF9AAE';
+      ctx.beginPath(); ctx.arc(pt[0] - 1.3, pt[1] - 1.4, 1.3, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+
+    // блёстка
+    if (a > 0.5) {
+      const tw = 0.5 + 0.5 * Math.sin(time * 0.005 + b.ph * 2);
+      ctx.globalAlpha = 0.35 + tw * 0.55;
+      drawSparkle(b.x + 13, b.y - 14 + bob, 4 + tw * 1.5, '#FFF3D6', time * 0.002 + b.ph);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
 function drawHintGlow(hint, time) {
   if (!hint) return;
   const pulse = 0.5 + 0.5 * Math.sin(time * 0.005);
@@ -2243,7 +2473,7 @@ function drawStation(st, time) {
   ctx.fill();
 
   // вывеска
-  const sw = 124, sh = 24;
+  const sw = st.name === 'pastila' && recipeMode === 'berry' ? 150 : 124, sh = 24;
   rr(x + w / 2 - sw / 2, by + 8, sw, sh, 5);
   const sg = ctx.createLinearGradient(0, by + 8, 0, by + 8 + sh);
   sg.addColorStop(0, '#A9764A');
@@ -2253,7 +2483,7 @@ function drawStation(st, time) {
   ctx.strokeStyle = '#4E2E1A';
   ctx.lineWidth = 2;
   ctx.stroke();
-  textAt(st.icon + ' ' + st.label, x + w / 2, by + 25, 'bold 13px Georgia', '#FFF3DC');
+  textAt(st.icon + ' ' + st.label + (st.name === 'pastila' && recipeMode === 'berry' ? ' 🍓' : ''), x + w / 2, by + 25, 'bold 13px Georgia', '#FFF3DC');
 
   if (st.name === 'mill') drawMillWheel(st);
 
@@ -2666,6 +2896,113 @@ function drawShopOverlay(time) {
   ctx.fillStyle = hoverClose ? '#B65A3C' : '#8A5A34';
   ctx.fill();
   textAt('✕', SHOP_CLOSE.x + SHOP_CLOSE.w / 2, SHOP_CLOSE.y + 25, 'bold 18px Georgia', '#FFF1D0');
+}
+
+function drawRecipeOverlay(time) {
+  ctx.fillStyle = 'rgba(28,14,8,0.58)';
+  ctx.fillRect(0, 0, W, H);
+
+  const { x, y, w, h } = RECIPE_PANEL;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.5)';
+  ctx.shadowBlur = 34;
+  ctx.shadowOffsetY = 8;
+  rr(x, y, w, h, 20);
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, '#FCF2DC');
+  g.addColorStop(1, '#E6C99A');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.restore();
+  rr(x, y, w, h, 20);
+  ctx.strokeStyle = '#7A4E2C';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  textAt('🍬 Рецепт пастилы', W / 2, y + 46, 'bold 28px Georgia', '#4A2C14');
+  textAt('Выбери, что поставить в печь — рецепт запомнится', W / 2, y + 72, 'italic 14px Georgia', 'rgba(74,44,20,0.7)');
+
+  for (let i = 0; i < RECIPES.length; i++) {
+    const r = RECIPES[i];
+    const c = recipeCardRect(i);
+    const can = canMakeRecipe(r);
+    const active = recipeMode === r.id;
+    const hover = hitRect(mouse.x, mouse.y, c);
+
+    rr(c.x, c.y, c.w, c.h, 14);
+    const cg = ctx.createLinearGradient(0, c.y, 0, c.y + c.h);
+    if (!can) {
+      cg.addColorStop(0, '#E9DDC4');
+      cg.addColorStop(1, '#D6C29B');
+    } else if (r.id === 'berry') {
+      cg.addColorStop(0, '#FFF3F6');
+      cg.addColorStop(1, '#F6D9E2');
+    } else {
+      cg.addColorStop(0, '#FFF9EC');
+      cg.addColorStop(1, '#F0DFBD');
+    }
+    ctx.save();
+    if (hover && can) {
+      ctx.shadowColor = 'rgba(150,80,40,0.35)';
+      ctx.shadowBlur = 16;
+      ctx.shadowOffsetY = 5;
+    }
+    rr(c.x, c.y, c.w, c.h, 14);
+    ctx.fillStyle = cg;
+    ctx.fill();
+    ctx.restore();
+    rr(c.x, c.y, c.w, c.h, 14);
+    ctx.strokeStyle = active ? '#C2577A' : (hover && can ? '#B65A3C' : 'rgba(122,78,44,0.6)');
+    ctx.lineWidth = active ? 3.5 : (hover && can ? 2.5 : 1.5);
+    ctx.stroke();
+
+    // иконка
+    ctx.beginPath();
+    ctx.arc(c.x + 42, c.y + 44, 26, 0, TAU);
+    ctx.fillStyle = r.id === 'berry' ? 'rgba(214,84,124,0.16)' : 'rgba(180,140,80,0.22)';
+    ctx.fill();
+    ctx.font = '30px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(r.icon, c.x + 42, c.y + 45);
+
+    textAt(r.name, c.x + 78, c.y + 40, 'bold 21px Georgia', '#4A2C14', 'left');
+    textAt(r.desc, c.x + 78, c.y + 62, '12px "Segoe UI", sans-serif', 'rgba(74,44,20,0.72)', 'left');
+
+    // ингредиенты
+    rr(c.x + 18, c.y + 86, c.w - 36, 44, 9);
+    ctx.fillStyle = 'rgba(74,44,20,0.08)';
+    ctx.fill();
+    let ix = c.x + 30;
+    for (const res in r.needs) {
+      const ok = state[res] >= r.needs[res];
+      const txt = r.needs[res] + ' ' + (RES_ICON[res] || '');
+      textAt(txt, ix, c.y + 114, 'bold 18px Georgia', ok ? '#2E6B34' : '#B23A2E', 'left');
+      ctx.font = 'bold 18px Georgia';
+      ix += ctx.measureText(txt).width + 14;
+    }
+    textAt('→ ' + r.out + ' ' + PRODUCE_ICON[r.produce], c.x + c.w - 22, c.y + 114, 'bold 16px Georgia', '#4A2C14', 'right');
+
+    // цена
+    textAt('💰 ' + r.price + ' ₽ за штуку', c.x + c.w / 2, c.y + 158, '13px "Segoe UI", sans-serif', 'rgba(74,44,20,0.65)');
+
+    // статус
+    if (active) {
+      textAt('✓ выбран', c.x + c.w / 2, c.y + 194, 'bold 14px Georgia', '#B03A64');
+    } else if (can) {
+      textAt('нажми, чтобы выбрать', c.x + c.w / 2, c.y + 194, 'bold 13px Georgia', '#4E7A3E');
+    } else {
+      textAt('не хватает: ' + missingText(r), c.x + c.w / 2, c.y + 194, 'bold 12px Georgia', '#A04030');
+    }
+  }
+
+  const hoverClose = hitRect(mouse.x, mouse.y, RECIPE_CLOSE);
+  rr(RECIPE_CLOSE.x, RECIPE_CLOSE.y, RECIPE_CLOSE.w, RECIPE_CLOSE.h, 8);
+  ctx.fillStyle = hoverClose ? '#B65A3C' : '#8A5A34';
+  ctx.fill();
+  textAt('✕', RECIPE_CLOSE.x + RECIPE_CLOSE.w / 2, RECIPE_CLOSE.y + 25, 'bold 18px Georgia', '#FFF1D0');
+
+  textAt('1 / 2 — выбрать · Esc — закрыть', W / 2, y + h - 16, '13px "Segoe UI", sans-serif', 'rgba(74,44,20,0.6)');
 }
 
 function drawStall(s, time) {
@@ -3223,8 +3560,15 @@ function drawHUD(time) {
     ctx.fillText(s.icon, 0, 1);
     ctx.restore();
 
-    const value = s.key === 'money' ? Math.floor(state.money) + ' ₽' : state[s.key];
-    textAt(String(value), s.x + 27, 56, 'bold 19px Georgia', '#FFF1D6', 'left', 'rgba(40,20,8,0.8)', 4);
+    if (s.key === 'pastila' && state.berryPastila > 0) {
+      textAt(String(state.pastila), s.x + 27, 56, 'bold 19px Georgia', '#FFF1D6', 'left', 'rgba(40,20,8,0.8)', 4);
+      ctx.font = 'bold 19px Georgia';
+      const bw = ctx.measureText(String(state.pastila)).width;
+      textAt('+' + state.berryPastila, s.x + 31 + bw, 56, 'bold 14px Georgia', '#F8BBD0', 'left', 'rgba(40,20,8,0.8)', 3);
+    } else {
+      const value = s.key === 'money' ? Math.floor(state.money) + ' ₽' : state[s.key];
+      textAt(String(value), s.x + 27, 56, 'bold 19px Georgia', '#FFF1D6', 'left', 'rgba(40,20,8,0.8)', 4);
+    }
 
     if (s.flashLife > 0) {
       ctx.globalAlpha = clamp(s.flashLife, 0, 1);
@@ -3375,7 +3719,7 @@ function hintLabel(hint) {
   }
   if (hint.kind === 'order') {
     let can = true;
-    for (const k in order.needs) if (state[k] < order.needs[k]) can = false;
+    for (const k in order.needs) if (orderHave(k) < order.needs[k]) can = false;
     return can ? 'E · выполнить заказ (+' + order.reward + ' ₽)' : 'Заказ: ' + orderLabel();
   }
   if (hint.kind === 'cat') {
@@ -3387,17 +3731,29 @@ function hintLabel(hint) {
   if (hint.kind === 'station') {
     const st = hint.obj;
     if (st.inProgress) return 'Готовится… ' + Math.round(st.progress / st.duration * 100) + '%';
-    return 'E · ' + needsLabel(st) + ' → ' + PRODUCE_ICON[st.produces];
+    if (st.name === 'pastila') {
+      const r = recipeById(recipeMode);
+      if (!canMakeRecipe(r)) {
+        const other = RECIPES.find(x => x.id !== r.id);
+        if (other && canMakeRecipe(other)) return 'Нужно: ' + missingText(r) + ' · клик: рецепт';
+        return (r.id === 'berry' ? '🍓 ягодная' : '🍬 классическая') + ': нужно ' + needsLabel(r.needs);
+      }
+      const base = 'E · ' + (r.id === 'berry' ? '🍓 ягодная' : '🍬 классическая') + ': ' + needsLabel(r.needs) + ' → ' + PRODUCE_ICON[r.produce];
+      return r.id === 'classic' && state.berries >= 2 ? base + ' · 🍓 рецепт' : base;
+    }
+    return 'E · ' + needsLabel(st.needs) + ' → ' + PRODUCE_ICON[st.produces];
   }
   if (hint.kind === 'market') {
-    const earn = state.pastila * PRICE_PASTILA + state.bread * PRICE_BREAD;
+    const mult = upgrades.scales ? 1.2 : 1;
+    const base = Math.round((state.pastila * PRICE_PASTILA + state.berryPastila * PRICE_BERRY_PASTILA + state.bread * PRICE_BREAD) * mult);
+    const earn = base > 0 ? base + (isNight() ? Math.round(base * 0.25) : 0) : 0;
     return earn > 0 ? 'E · продать всё (+' + earn + ' ₽)' : 'Пока нечего продавать';
   }
   return '';
 }
 
 function drawTouchControls(time) {
-  if (!showTouchControls || !state.started || state.paused || state.showWin || shopOpen) return;
+  if (!showTouchControls || !state.started || state.paused || state.showWin || shopOpen || recipeOpen) return;
   ctx.save();
 
   // джойстик
@@ -3525,7 +3881,7 @@ function drawStartOverlay(time) {
 
   // подзаголовок
   textAt('уютная история о яблонях, хлебе и славе пастильного мастера', W / 2, 304, 'italic 20px Georgia', 'rgba(255,240,214,0.92)', 'center', 'rgba(50,25,10,0.6)', 5);
-  textAt('помоги Белёву расцвести: сажай, поливай, пеки, продавай', W / 2, 334, '15px "Segoe UI", sans-serif', 'rgba(255,235,205,0.75)');
+  textAt('помоги Белёву расцвести: сажай, поливай, собирай землянику, пеки, продавай', W / 2, 334, '15px "Segoe UI", sans-serif', 'rgba(255,235,205,0.75)');
 
   // кнопка «Играть»
   const b = BTN_PLAY;
@@ -3550,7 +3906,7 @@ function drawStartOverlay(time) {
   // управление
   const controlsText = IS_TOUCH
     ? 'джойстик слева — ходить · ✋ справа или тап по объекту — действие'
-    : 'WASD / стрелки — ходить · E или клик — действие · M — звук · Esc — пауза';
+    : 'WASD / стрелки — ходить · E или клик — действие · Q — рецепт · M — звук · Esc — пауза';
   textAt(controlsText, W / 2, 548, '14px "Segoe UI", sans-serif', 'rgba(255,240,215,0.65)');
   textAt('цель: заработать 1000 ₽ и стать пастильным магнатом', W / 2, 578, '13px "Segoe UI", sans-serif', 'rgba(255,240,215,0.45)');
   if (IS_TOUCH) textAt('лучше играть в горизонтальном положении', W / 2, 606, '13px "Segoe UI", sans-serif', 'rgba(255,240,215,0.4)');
@@ -3631,8 +3987,10 @@ function drawWinOverlay(time) {
   const stats = [
     ['🍎 Яблок собрано', state.totalApples],
     ['🌾 Пшеницы собрано', state.totalWheat],
-    ['🍬 Пастилы сделано', state.totalPastila],
+    ['🍬 Пастилы сделано', state.totalPastila + state.totalBerryPastila],
+    ['🍓 Ягодной пастилы', state.totalBerryPastila],
     ['🍞 Хлеба испечено', state.totalBread],
+    ['🍓 Ягод собрано', state.totalBerries],
     ['💰 Всего заработано', state.totalEarned + ' ₽'],
     ['🏆 Монет сейчас', Math.floor(state.money) + ' ₽'],
   ];
@@ -3641,7 +3999,7 @@ function drawWinOverlay(time) {
     const col = i % 2;
     const row = Math.floor(i / 2);
     const sx = colX[col];
-    const sy = cy + 152 + row * 38;
+    const sy = cy + 152 + row * 34;
     textAt(s[0], sx, sy, '14px "Segoe UI", sans-serif', 'rgba(74,44,20,0.75)', 'left');
     textAt(String(s[1]), sx + 240, sy, 'bold 16px Georgia', '#4A2C14', 'right');
   });
@@ -3686,6 +4044,7 @@ function render(time) {
   drawWell(time);
   drawTrees(time);
   drawWheat(time);
+  drawWildBerries(time);
   drawButterflies(time);
   drawPlayer(time);
 
@@ -3702,10 +4061,11 @@ function render(time) {
     drawHUD(time);
     drawToasts();
     drawFlyItems();
-    if (hint && !state.paused && !state.showWin && !shopOpen) drawHintBubble(hint, time);
+    if (hint && !state.paused && !state.showWin && !shopOpen && !recipeOpen) drawHintBubble(hint, time);
   }
   drawTouchControls(time);
 
+  if (recipeOpen) drawRecipeOverlay(time);
   if (shopOpen) drawShopOverlay(time);
   if (state.paused) drawPauseOverlay(time);
   if (state.showWin) drawWinOverlay(time);
