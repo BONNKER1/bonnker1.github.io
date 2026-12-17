@@ -1524,6 +1524,7 @@ function fireCannonAt(x,z){
   const proj=new THREE.Mesh(new THREE.IcosahedronGeometry(0.25,0),new THREE.MeshBasicMaterial({color:0x9beff0}));
   proj.position.copy(from); worldGroup.add(proj);
   shots.push({mesh:proj,from,to,t:0});
+  spawnSparks(cannon.mesh.position.x,cannon.mesh.position.y+1.4,cannon.mesh.position.z);
   tone(160,0.12,'sawtooth',0.05);
 }
 function makeMobModel(type){
@@ -1619,6 +1620,7 @@ function updateMobs(dt){
     if(turret&&m.hitCool<=0){
       m.hp-=14*turret.level; m.hitCool=0.6;
       spawnLaser(turret.x,groundH(turret.x,turret.z)+1.5,turret.z,m.mesh.position.x,m.mesh.position.y+0.7,m.mesh.position.z,0x4fd1c5,0.2);
+      spawnSparks(m.mesh.position.x,m.mesh.position.y+0.7,m.mesh.position.z);
     }
     m.hitCool=Math.max(0,m.hitCool-dt);
     if(m.hp<=0){
@@ -1670,6 +1672,8 @@ function cannonImpact(x,z){
     }
   }
   spawnParticles(x,groundH(x,z),z,0xffb463);
+  spawnSmoke(x,groundH(x,z)+1,z);
+  if(waterMesh&&waterMesh.material.opacity>0.05&&groundH(x,z)<waterMesh.position.y) spawnSplash(x,waterMesh.position.y,z);
   const drops=1+Math.floor(Math.random()*3);
   for(let i=0;i<drops;i++){
     const a=Math.random()*Math.PI*2, r=1.5+Math.random()*3;
@@ -1947,9 +1951,30 @@ function spawnParticles(x,y,z,color){
     particles.push({m:m,life:0.7,vx:(Math.random()-0.5)*2,vy:1+Math.random()*1.5,vz:(Math.random()-0.5)*2});
   }
 }
+function spawnBurst(x,y,z,color,count,opts){
+  if(!worldGroup) return;
+  opts=opts||{};
+  const tex=makeGlowTexture();
+  for(let i=0;i<count;i++){
+    const m=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,color:color,transparent:true,opacity:opts.opacity??1,depthWrite:false}));
+    m.scale.setScalar(opts.size??0.5);
+    const spread=opts.spread??0.6;
+    m.position.set(x+(Math.random()-0.5)*spread,y+(opts.up0??0.3),z+(Math.random()-0.5)*spread);
+    worldGroup.add(m);
+    particles.push({m:m,life:opts.life??0.7,
+      vx:(Math.random()-0.5)*(opts.hspeed??2),
+      vy:(opts.vspeed??1.5)+Math.random()*1.2,
+      vz:(Math.random()-0.5)*(opts.hspeed??2),
+      gy:opts.gravity||0});
+  }
+}
+function spawnSmoke(x,y,z){ spawnBurst(x,y,z,0x8d9aa8,5,{size:1.1,life:1.6,vspeed:0.8,hspeed:0.6,spread:0.8,opacity:0.5}); }
+function spawnSparks(x,y,z){ spawnBurst(x,y,z,0xffc14d,8,{size:0.28,life:0.5,vspeed:2.6,hspeed:3,gravity:6}); }
+function spawnSplash(x,y,z){ spawnBurst(x,y,z,0xbfe3ff,6,{size:0.35,life:0.6,vspeed:1.8,hspeed:2.5,gravity:5}); }
 function updateParticles(dt){
   for(let i=particles.length-1;i>=0;i--){
     const p=particles[i]; p.life-=dt;
+    if(p.gy) p.vy-=p.gy*dt;
     p.m.position.x+=p.vx*dt; p.m.position.y+=p.vy*dt; p.m.position.z+=p.vz*dt;
     p.m.scale.multiplyScalar(0.96);
     if(p.life<=0){ removeWorldObject(p.m); particles.splice(i,1); }
@@ -3350,6 +3375,7 @@ function tick(){
   if(r.population<0.5){ gameOver('👋 Колония на '+P().name+' покинута.'); return; }
   checkQuests();
   if(checkMedals()||G.tickCount%5===0) saveGame();
+  for(const b of buildings){ if(b.type==='mine'&&!b.damaged&&Math.random()<0.2) spawnSmoke(b.x,groundH(b.x,b.z)+1.4,b.z); }
   applyPlanetVisuals();
   renderAll();
 }
