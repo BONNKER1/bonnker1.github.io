@@ -384,7 +384,7 @@ function makeState(diff){
     buildings:{mine:0, plant:0, lab:0, cleaner:0, habitat:0, workshop:0, storage:0, dome:0, turret:0, greenhouse:0, well:0, fence:0},
     blevel:{mine:1, plant:1, lab:1, cleaner:1, habitat:1, workshop:1, storage:1, dome:1, turret:1, greenhouse:1, well:1, fence:1},
     weather:{type:'clear', timer:0},
-    workers:0, happiness:60, market:null,
+    workers:0, happiness:60, market:null, wave:{killed:0,total:0},
     worldData:{},
     items:{tools:0, parts:0, bacteria:0, drones:0, relic:0, rover:0},
     techs:{mining:false, terraform:false, ship:false},
@@ -1508,6 +1508,8 @@ function spawnMob(){
   const x=Math.cos(a)*r, z=Math.sin(a)*r;
   mesh.position.set(x,groundH(x,z),z);
   worldGroup.add(mesh);
+  if(!G.wave) G.wave={killed:0,total:0};
+  G.wave.total++;
   mobs.push({mesh,boss,
     hp:boss?220:type==='bug'?40:70,maxHp:boss?220:type==='bug'?40:70,
     speed:boss?1.8:type==='bug'?4.2:2.6,atk:boss?22:type==='bug'?7:11,cool:0,hitCool:0});
@@ -1557,6 +1559,15 @@ function updateMobs(dt){
       G.res.minerals=clamp(G.res.minerals+gain,0,resCap());
       log('⚔️ Моб уничтожен: +'+gain+'⛏️'); addScore(15,'за моба');
       if(m.boss){ G.res.science=clamp(G.res.science+50,0,resCap()); addScore(80,'за босса'); toast('💀 Босс повержен! +50🔬'); }
+      G.wave.killed++;
+      if(G.wave.killed>=G.wave.total){
+        G.res.science=clamp(G.res.science+30,0,resCap());
+        G.res.minerals=clamp(G.res.minerals+40,0,resCap());
+        addScore(50,'за волну');
+        toast('🛡️ Волна отбита! +30🔬 +40⛏️');
+        log('🛡️ Волна отбита: награда +30🔬 +40⛏️',true);
+        G.wave={killed:0,total:0};
+      }
       removeWorldObject(m.mesh); mobs.splice(i,1);
     }
   }
@@ -3450,6 +3461,7 @@ function applySave(s){
   if(G.workers===undefined)G.workers=0;
   if(G.happiness===undefined)G.happiness=60;
   if(G.market===undefined)G.market=null;
+  if(!G.wave)G.wave={killed:0,total:0};
   if(!G.worldData)G.worldData={};
   if(!G.quests)G.quests={};
   if(G.score===undefined)G.score=0;
