@@ -1470,6 +1470,15 @@ function makeMesa(random, rockMat, x, z){
     boulder.rotation.set(random()*3,random()*3,random()*3); boulder.castShadow=true;
     g.add(boulder);
   }
+  // вход в пещеру у подножия
+  const mouth=new THREE.Mesh(new THREE.SphereGeometry(1.2,10,8,0,Math.PI*2,0,Math.PI/2),
+    new THREE.MeshBasicMaterial({color:0x0b0f14}));
+  mouth.rotation.x=Math.PI;
+  mouth.position.set(3.1,0.55,0);
+  mouth.raycast=()=>{};
+  g.add(mouth);
+  const gem=new THREE.Mesh(new THREE.OctahedronGeometry(0.28,0),mat(0x38bdf8,{emissive:0x0b3550}));
+  gem.position.set(3.0,0.9,0); glowMats.add(gem.material); g.add(gem);
   g.position.set(x,groundH(x,z),z);
   return g;
 }
