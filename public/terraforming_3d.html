@@ -50,6 +50,7 @@
   .toolbar .iconbtn:hover{border-color:var(--acc);}
   .toolbar .secondary{display:none;}
   .toolbar.expanded .secondary{display:inline-flex;}
+  .pinfo{display:none;}
   .pinfo b{color:var(--acc);}
   #expedition-tracker{display:none;max-width:min(100%,380px);font-size:12px;}
   #expedition-tracker:not([hidden]){display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
@@ -102,7 +103,7 @@
   @media(max-width:640px){ .bookgrid{grid-template-columns:1fr;} }
   body.photo-mode #photo-tools{display:flex;}
 
-  #minimap{position:fixed; left:8px; top:70px; z-index:4; border:1px solid var(--line); border-radius:10px; background:rgba(10,16,32,.72); cursor:crosshair; width:120px; height:auto;}
+  #minimap{position:fixed; left:8px; top:70px; z-index:4; border:1px solid var(--line); border-radius:10px; background:rgba(10,16,32,.72); cursor:crosshair; width:96px; height:auto;}
   body.expedition-ready #minimap{top:var(--map-top,140px);}
 
   .overlay{position:fixed; inset:0; background:rgba(4,8,16,.82); display:none; align-items:center; justify-content:center; z-index:40; padding:14px;}
@@ -1236,7 +1237,7 @@ function routeFromMinimap(event){
 function refreshExpeditionTracker(){
   const tracker=document.getElementById('expedition-tracker');
   const site=expeditionSites[trackedSignal];
-  tracker.hidden=!expeditionSites.length;
+  tracker.hidden=!(waypoint||nearestExpedition()||(rover&&astronaut&&groundDistance(astronaut.position,rover.mesh.position)<=ROVER_RANGE+5));
   const text=site?site.name+' · '+Math.round(groundDistance(astronaut.position,site))+' м':'Все сигналы на планете изучены';
   const label=document.getElementById('expedition-target');
   if(label.textContent!==text) label.textContent=text;
