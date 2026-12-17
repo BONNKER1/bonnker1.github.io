@@ -1609,6 +1609,17 @@ function spawnMob(){
 }
 function destroyBuilding(b){
   if(!b) return;
+  const y=groundH(b.x,b.z)+1;
+  spawnBurst(b.x,y,b.z,0xff9a3c,10,{size:0.6,life:0.9,vspeed:3,hspeed:4,gravity:5});
+  spawnSmoke(b.x,y+1,b.z);
+  const debrisMat=mat(0x6b7684);
+  for(let i=0;i<6;i++){
+    const chunk=new THREE.Mesh(new THREE.BoxGeometry(0.3+Math.random()*0.4,0.2+Math.random()*0.3,0.3+Math.random()*0.4),debrisMat);
+    chunk.position.set(b.x+(Math.random()-0.5)*2,y,b.z+(Math.random()-0.5)*2);
+    worldGroup.add(chunk);
+    particles.push({m:chunk,life:1.8,vx:(Math.random()-0.5)*6,vy:2+Math.random()*4,vz:(Math.random()-0.5)*6,gy:9});
+  }
+  sndLose();
   removeWorldObject(b.group);
   const bi=buildings.indexOf(b); if(bi>=0) buildings.splice(bi,1);
   G.buildings[b.type]=Math.max(0,G.buildings[b.type]-1);
