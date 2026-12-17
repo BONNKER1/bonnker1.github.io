@@ -3579,9 +3579,10 @@ function productionRates(){
   G.workers=availableWorkers;
   const mood=0.7+0.3*((G.happiness??60)/100);
   const workerMult=(neededWorkers>0?availableWorkers/neededWorkers:1)*mood;
+  const hunger=(G.res.food||0)<=0?0.6:1;
   const mineMult=(G.techs.mining?1.6:1)*(1+G.items.tools*0.1+G.items.relic*0.25);
-  const minerals=G.res.energy+energy>0?(1.5+mine*4)*mineMult*workerMult:0.5*workerMult;
-  const science=lab*3*workerMult;
+  const minerals=(G.res.energy||0)+energy>0?(1.5+mine*4)*mineMult*workerMult*hunger:0.5*workerMult*hunger;
+  const science=lab*3*workerMult*hunger;
   const pollution=(G.res.population*0.03+mine*0.1+plant*0.15+lab*0.05+habitat*0.05+workshop*0.05)*d.pollMult-cleaner*2+weatherPoll+(G.res.population-availableWorkers)*0.05;
   const foodPer=2+(G.techs.botany?1:0)+(G.techs.hydroponics?1:0);
   const waterUse=G.items.irrigator>0?0:greenhouse*0.4;
@@ -3617,7 +3618,7 @@ function tick(){
   const popCap=120+rates.popCapBonus;
   const h=habitability(P());
   const sheltered=buildings.some(b=>b.type==='dome'&&!b.damaged);
-  const happyTarget=clamp(50+(r.food>0?10:-15)+((r.water||0)>0?5:-10)+rates.habitat*3-r.pollution*0.4+(sheltered?10:0)-(G.weather.type!=='clear'?10:0)+colonizedCount()*2,0,100);
+  const happyTarget=clamp(50+(r.food>0?10:-25)+((r.water||0)>0?5:-10)+rates.habitat*3-r.pollution*0.4+(sheltered?10:0)-(G.weather.type!=='clear'?10:0)+colonizedCount()*2,0,100);
   G.happiness=clamp((G.happiness??60)+(happyTarget-(G.happiness??60))*0.2,0,100);
   const growth=(h>50?0.12:-0.03)+rates.habitat*0.08+(G.happiness-50)*0.003;
   r.population=clamp(r.population+growth,0,popCap);
