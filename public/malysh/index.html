@@ -988,10 +988,26 @@
       return ru[0];
     } catch (_) { return null; }
   }
+  let pendingSpeak = null;
   function speak(text, opts={}) {
     if (!soundOn || !progress.voiceOn || !('speechSynthesis' in window)) return;
     try {
       speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'ru-RU';
+      utterance.rate = opts.rate ?? 0.92;
+      utterance.pitch = opts.pitch ?? 1.15;
+      utterance.volume = opts.volume ?? 1;
+      const voice = pickVoice();
+      if (voice) utterance.voice = voice;
+      pendingSpeak = { text, opts };
+      speechSynthesis.speak(utterance);
+    } catch (_) {}
+  }
+  function flushPendingSpeak() {
+    if (!pendingSpeak || !soundOn || !progress.voiceOn) return;
+    const { text, opts } = pendingSpeak;
+    try {
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = 'ru-RU';
       utterance.rate = opts.rate ?? 0.92;
@@ -1161,6 +1177,7 @@
     el.overlayCopy.textContent = '10 уровней для малыша: буквы, слова, память, счёт, цвета, логика, пазлы, животные и числа. Выбирай любой!';
     el.overlay.hidden = false;
     announce('Выбери уровень: буквы, слова, память, счёт, цвета, логика, пазлы, животные или числа.');
+    setTimeout(() => speak('Привет! Выбери уровень и начнём играть!', {rate:.95,pitch:1.18}), 250);
   }
 
   function hideOverlay() { el.overlay.hidden = true; }
@@ -1445,6 +1462,7 @@
       button.classList.remove('wrong'); void button.offsetWidth; button.classList.add('wrong');
       playWrong();
       announce(`Это буква ${letter}. Попробуй ещё.`);
+      speak(`Это ${LETTER_NAMES[letter] || letter}. Попробуй ещё раз.`, {rate:.95,pitch:1.1});
     }
   }
 
@@ -1580,6 +1598,7 @@
     if (tile) { tile.classList.remove('wrong'); void tile.offsetWidth; tile.classList.add('wrong'); }
     setTimeout(() => slot.classList.remove('wrong'), 400);
     announce('Не сюда. Попробуй другое окошко.');
+    speak('Не сюда. Попробуй другое окошко.', {rate:.96,pitch:1.08});
   }
 
   function tryPlaceTile(tile, slot) {
@@ -1594,6 +1613,7 @@
     state.filled += 1; state.stars += 1; updateScore(); updateHud();
     playPop(); tone(720, .1, .04, 'triangle', .09);
     announce(`Буква ${slot.dataset.letter} на месте. ${state.filled} из ${state.currentWord.word.length}.`);
+    speak(`${LETTER_NAMES[slot.dataset.letter] || slot.dataset.letter}.`, {rate:1,pitch:1.2});
     if (state.filled >= state.currentWord.word.length) completeWord();
   }
 
@@ -1671,6 +1691,7 @@
         if (state.phase !== 'playing' || state.levelId !== 'memory' || !state.memoryLock || state.flippedCards.length !== 2) return;
         first.classList.remove('flipped', 'wrong'); second.classList.remove('flipped', 'wrong');
         state.flippedCards = []; state.memoryLock = false; announce('Попробуй ещё — открой две другие карточки.');
+        speak('Попробуй ещё раз.', {rate:.96,pitch:1.08});
       }, 1000);
     }
   }
@@ -1738,6 +1759,7 @@
       button.classList.remove('wrong'); void button.offsetWidth; button.classList.add('wrong');
       playWrong();
       announce(`Это цифра ${n}. Посчитай ещё раз и попробуй снова.`);
+      speak(`Не ${n}. Посчитай ещё раз.`, {rate:.96,pitch:1.08});
     }
   }
 
@@ -1878,6 +1900,7 @@
     if (ball) { ball.classList.remove('wrong'); void ball.offsetWidth; ball.classList.add('wrong'); }
     setTimeout(() => { basket.classList.remove('wrong'); if (ball) ball.classList.remove('wrong'); }, 420);
     announce('Не эта корзина. Найди корзину такого же цвета.');
+    speak('Не та корзина. Попробуй другой цвет.', {rate:.96,pitch:1.08});
   }
 
   function tryPlaceBall(ball, basket) {
@@ -1898,6 +1921,7 @@
     state.placedBalls += 1; state.stars += 1; updateScore(); updateHud();
     playPop(); tone(740, .1, .04, 'triangle', .09);
     announce(`Шарик в корзине! Разложено ${state.placedBalls} из ${state.totalBalls}.`);
+    speak('Верно!', {rate:1,pitch:1.2});
     if (state.placedBalls >= state.totalBalls) {
       state.colorLock = true; state.lock = true;
       state.stars += 2; updateScore();
@@ -1966,6 +1990,7 @@
       setTimeout(() => button.classList.remove('wrong'), 420);
       playWrong();
       announce('Подумай ещё. Какая картинка отличается от остальных?');
+      speak('Подумай ещё. Какая картинка лишняя?', {rate:.96,pitch:1.08});
     }
   }
 
@@ -2125,6 +2150,7 @@
     if (piece) { piece.classList.remove('wrong'); void piece.offsetWidth; piece.classList.add('wrong'); }
     setTimeout(() => { slot.classList.remove('wrong'); if (piece) piece.classList.remove('wrong'); }, 420);
     announce('Не сюда. Найди место, куда подходит этот кусочек.');
+    speak('Не сюда. Попробуй другое место.', {rate:.96,pitch:1.08});
   }
 
   function tryPlacePiece(piece, slot) {
@@ -2140,6 +2166,7 @@
     state.puzzlePlaced += 1; state.stars += 1; updateScore(); updateHud();
     playPop(); tone(720, .1, .04, 'triangle', .09);
     announce(`Кусочек на месте! Собрано ${state.puzzlePlaced} из ${state.puzzleTotal}.`);
+    speak('Так держать!', {rate:1,pitch:1.2});
     if (state.puzzlePlaced >= state.puzzleTotal) completePuzzle();
   }
 
@@ -2272,6 +2299,7 @@
     if (tile) { tile.classList.remove('wrong'); void tile.offsetWidth; tile.classList.add('wrong'); }
     setTimeout(() => slot.classList.remove('wrong'), 400);
     announce('Не сюда. Попробуй другое окошко.');
+    speak('Не сюда. Попробуй другую букву.', {rate:.96,pitch:1.08});
   }
   function tryPlaceAnimalTile(tile, slot) {
     if (!tile || !slot || state.phase !== 'playing' || state.levelId !== 'animals' || state.lock) return;
@@ -2284,6 +2312,7 @@
     state.animalFilled += 1; state.stars += 1; updateScore(); updateHud();
     playPop(); tone(720, .1, .04, 'triangle', .09);
     announce(`Буква ${slot.dataset.letter} на месте. ${state.animalFilled} из ${state.animalWord.name.length}.`);
+    speak(LETTER_NAMES[slot.dataset.letter] || slot.dataset.letter, {rate:1,pitch:1.2});
     if (state.animalFilled >= state.animalWord.name.length) completeAnimal();
   }
   function completeAnimal() {
@@ -2354,6 +2383,7 @@
       state.mistakes += 1;
       button.classList.remove('wrong'); void button.offsetWidth; button.classList.add('wrong');
       playWrong(); announce(`Это ${n}. Посчитай ещё раз.`);
+      speak(`Не ${n}. Посчитай ещё раз.`, {rate:.96,pitch:1.08});
     }
   }
 
@@ -2417,6 +2447,7 @@
       state.mistakes += 1;
       button.classList.remove('wrong'); void button.offsetWidth; button.classList.add('wrong');
       playWrong(); announce(`Подумай ещё. Какое число подходит?`);
+      speak('Подумай ещё.', {rate:.96,pitch:1.08});
     }
   }
 
@@ -2484,8 +2515,8 @@
     setDifficulty(btn.dataset.diff);
   });
   window.addEventListener('keydown', onPhysicalKey);
-  window.addEventListener('pointerdown', ensureAudio, { once: true });
-  window.addEventListener('keydown', ensureAudio, { once: true });
+  window.addEventListener('pointerdown', () => { ensureAudio(); flushPendingSpeak(); }, { once: true });
+  window.addEventListener('keydown', () => { ensureAudio(); flushPendingSpeak(); }, { once: true });
   try { if ('speechSynthesis' in window) { window.speechSynthesis.getVoices(); window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices(); } } catch (_) {}
 
   // Учёт времени в игре (для раздела родителей)
