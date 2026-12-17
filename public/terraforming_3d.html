@@ -23,7 +23,7 @@
     -webkit-user-select:none; user-select:none;
   }
   #gl{position:fixed; inset:0; width:100%; height:100%; display:block; z-index:0;}
-  #cursor-hint{position:fixed; z-index:3; pointer-events:none; background:rgba(0,0,0,.5); color:#fff; padding:3px 8px; border-radius:6px; font-size:12px; display:none;}
+  #cursor-hint{position:fixed; z-index:8; pointer-events:none; background:rgba(8,14,24,.88); color:#fff; padding:6px 11px; border-radius:8px; border:1px solid var(--acc); font-size:13px; display:none; box-shadow:0 4px 14px rgba(0,0,0,.4);}
 
   .hud{position:fixed; top:0; left:0; right:0; z-index:5; padding:12px 16px; display:flex; flex-direction:column; gap:10px; pointer-events:none;}
   .hud .row{display:flex; align-items:center; gap:8px; flex-wrap:wrap; pointer-events:auto;}
@@ -1103,6 +1103,7 @@ function buildShipModel(){
   const engine=new THREE.Mesh(new THREE.ConeGeometry(0.9,1.4,16),mat(0xff9a3c,{emissive:0xcc4a00}));
   engine.rotation.x=-Math.PI/2; engine.position.z=-2.6; engine.name='engine'; ship.add(engine);
   ship.position.set(0,groundH(0,0),0);
+  const shipLbl=makeLabel('🚀 Корабль'); shipLbl.position.set(0,5.5,0); ship.add(shipLbl);
   ship.userData={kind:'ship'};
   worldGroup.add(ship);
   interactive.push(ship);
@@ -1157,6 +1158,7 @@ function buildExpeditionSites(saved){
       new THREE.MeshBasicMaterial({color:0xffbd72,transparent:true,opacity:0.32,depthWrite:false,side:THREE.DoubleSide}));
     beacon.position.set(1.25,12.55,0.5); beacon.visible=false; beacon.raycast=()=>{}; group.add(beacon);
     const site={...spec,index,reward,group,beacon,lamp};
+    const sigLbl=makeLabel('🧭 Сигнал','#ffd9a8'); sigLbl.position.set(1.25,4.6,0.5); sigLbl.scale.set(5,1.25,1); group.add(sigLbl);
     group.userData={kind:'signal',ref:site};
     worldGroup.add(group); interactive.push(group);
     return site;
@@ -1288,6 +1290,7 @@ function buildRover(saved){
   mesh.position.set(x,groundH(x,z),z);
   mesh.rotation.y=saved?.yaw??0.3;
   mesh.userData={kind:'rover'};
+  const roverLbl=makeLabel('🛞 Ровер'); roverLbl.position.set(0,3.1,0); roverLbl.scale.set(4.4,1.1,1); mesh.add(roverLbl);
   worldGroup.add(mesh); interactive.push(mesh);
   rover={mesh,wheels,charge:clamp(saved?.charge??100,0,100)};
   roverMounted=!!saved?.mounted;
@@ -1364,6 +1367,22 @@ function makeMesa(random, rockMat, x, z){
   g.position.set(x,groundH(x,z),z);
   return g;
 }
+function makeLabel(text, color){
+  const cv=document.createElement('canvas'); cv.width=256; cv.height=64;
+  const ctx=cv.getContext('2d');
+  ctx.font='bold 30px "Segoe UI", sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  const w=ctx.measureText(text).width+30;
+  ctx.fillStyle='rgba(6,12,22,0.72)';
+  if(ctx.roundRect){ ctx.beginPath(); ctx.roundRect((256-w)/2,12,w,40,12); ctx.fill(); }
+  else ctx.fillRect((256-w)/2,12,w,40);
+  ctx.fillStyle=color||'#e6f3ff';
+  ctx.fillText(text,128,33);
+  const tex=new THREE.CanvasTexture(cv);
+  const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+  spr.scale.set(6,1.5,1);
+  return spr;
+}
 function makeRockFormation(random, rockMat, bushMat, x, z){
   const g=new THREE.Group();
   const count=2+Math.floor(random()*4);
@@ -1414,6 +1433,7 @@ function buildCannon(){
   g.position.set(0,groundH(0,-6),-6);
   g.userData={kind:'cannon'};
   worldGroup.add(g); interactive.push(g);
+  const cannonLbl=makeLabel('💥 Пушка','#bff5ef'); cannonLbl.position.set(0,3.8,0); g.add(cannonLbl);
   cannon={mesh:g,turret,core,cool:0};
   aimRing=new THREE.Mesh(new THREE.RingGeometry(0.9,1.2,28),new THREE.MeshBasicMaterial({color:0x4fd1c5,transparent:true,opacity:0.7,side:THREE.DoubleSide,depthWrite:false}));
   aimRing.rotation.x=-Math.PI/2; aimRing.visible=false; aimRing.raycast=()=>{};
@@ -2455,6 +2475,7 @@ function spawnMonolith(x,z,claimed){
   gem.position.y=4.8; gem.name='gem'; g.add(gem);
   glowMats.add(gem.material);
   g.position.set(x,groundH(x,z),z);
+  const monoLbl=makeLabel('🏛️ Монолит','#e9d5ff'); monoLbl.position.set(0,6.4,0); g.add(monoLbl);
   const ref={mesh:g,x:x,z:z,claimed:!!claimed};
   g.userData={kind:'monolith',ref:ref};
   worldGroup.add(g);
