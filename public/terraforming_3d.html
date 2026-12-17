@@ -1317,6 +1317,53 @@ function toggleRover(){
   astronaut.position.copy(rover.mesh.position); astronaut.rotation.y=rover.mesh.rotation.y;
   jetY=0; stopSurfaceRoute(); saveGame(); refreshExpeditionTracker();
 }
+function craterDepthAt(x,z){
+  let d=0;
+  for(const cr of craters){
+    const dist=Math.hypot(cr.x-x,cr.z-z), R=6+(cr.depth||2.3)*1.2;
+    if(dist<R){ const fall=1-dist/R; d+=(cr.depth||2.3)*fall*fall; }
+  }
+  return d;
+}
+function makeCave(x,z,depth){
+  const y=groundH(x,z)-depth;
+  const floor=new THREE.Mesh(new THREE.CircleGeometry(4.2,20),new THREE.MeshBasicMaterial({color:0x0b0f14}));
+  floor.rotation.x=-Math.PI/2; floor.position.set(x,y+0.15,z); floor.raycast=()=>{}; worldGroup.add(floor);
+  const glow=new THREE.Mesh(new THREE.OctahedronGeometry(0.5,0),mat(0x38bdf8,{emissive:0x0b3550}));
+  glow.position.set(x,y+0.6,z); glowMats.add(glow.material); worldGroup.add(glow);
+  for(let i=0;i<5;i++){
+    const a=i*Math.PI*2/5, r=2.5+Math.random();
+    const st=new THREE.Mesh(new THREE.ConeGeometry(0.35,1.6,5),mat(0x555f6b));
+    st.position.set(x+Math.cos(a)*r,y+1.7,z+Math.sin(a)*r); st.rotation.x=Math.PI;
+    st.castShadow=true; worldGroup.add(st);
+    const st2=new THREE.Mesh(new THREE.ConeGeometry(0.25,1.1,5),mat(0x47525e));
+    st2.position.set(x+Math.cos(a+0.5)*r,y+0.6,z+Math.sin(a+0.5)*r);
+    st2.castShadow=true; worldGroup.add(st2);
+  }
+  toast('🕳️ Пещера пробита! Загляните вниз');
+  log('🕳️ Выстрел пробил пещеру глубиной '+depth.toFixed(1)+' м',true);
+}
+function makeMesa(random, rockMat, x, z){
+  const g=new THREE.Group();
+  const tiers=3+Math.floor(random()*3);
+  let y=0;
+  for(let i=0;i<tiers;i++){
+    const r=3.5-i*0.7+random()*1.2, h=1.6+random()*2.2;
+    const rock=new THREE.Mesh(new THREE.CylinderGeometry(r*(0.6+random()*0.3),r,h,7+Math.floor(random()*4)),rockMat);
+    rock.position.y=y+h/2; y+=h*0.85;
+    rock.rotation.y=random()*3; rock.castShadow=true; rock.receiveShadow=true;
+    g.add(rock);
+  }
+  for(let i=0;i<4;i++){
+    const rr=1+random()*2.4, a=random()*Math.PI*2;
+    const boulder=new THREE.Mesh(new THREE.DodecahedronGeometry(0.6+random()*1.4,0),rockMat);
+    boulder.position.set(Math.cos(a)*(3+rr),0.4+random(),Math.sin(a)*(3+rr));
+    boulder.rotation.set(random()*3,random()*3,random()*3); boulder.castShadow=true;
+    g.add(boulder);
+  }
+  g.position.set(x,groundH(x,z),z);
+  return g;
+}
 function makeRockFormation(random, rockMat, bushMat, x, z){
   const g=new THREE.Group();
   const count=2+Math.floor(random()*4);
@@ -1476,9 +1523,10 @@ function updateMobs(dt){
     }
   }
 }
-function carveCrater(x,z){
+function carveCrater(x,z,depth){
   if(!terrain) return;
-  const pos=terrain.geometry.attributes.position, R=7, DEPTH=2.3;
+  depth=depth||2.3;
+  const pos=terrain.geometry.attributes.position, R=6+depth*1.2, DEPTH=depth;
   for(let i=0;i<pos.count;i++){
     const vx=pos.getX(i), vy=pos.getY(i);
     const d=Math.hypot(vx-x,vy+z);
@@ -1487,8 +1535,11 @@ function carveCrater(x,z){
   pos.needsUpdate=true; terrain.geometry.computeVertexNormals();
 }
 function cannonImpact(x,z){
-  craters.push({x,z});
-  carveCrater(x,z);
+  const near=craters.find(cr=>Math.hypot(cr.x-x,cr.z-z)<5);
+  const depth=near?Math.min(7,(near.depth||2.3)+1.6):2.3;
+  craters.push({x,z,depth});
+  carveCrater(x,z,depth);
+  if(depth>=4) makeCave(x,z,depth);
   for(let i=mobs.length-1;i>=0;i--){
     const m=mobs[i];
     if(Math.hypot(m.mesh.position.x-x,m.mesh.position.z-z)<9){
@@ -1566,7 +1617,7 @@ function updateRover(dt){
   const yaw=moving?Math.atan2(x,z):mesh.rotation.y;
   pos.x=clamp(pos.x+Math.sin(yaw)*step,-112,112);
   pos.z=clamp(pos.z+Math.cos(yaw)*step,-112,112);
-  pos.y=groundH(pos.x,pos.z);
+  pos.y=groundH(pos.x,pos.z)-craterDepthAt(pos.x,pos.z);
   astronaut.position.copy(pos); astronaut.rotation.y=mesh.rotation.y;
   const dist=Math.hypot(pos.x-startX,pos.z-startZ);
   for(const wheel of wheels) wheel.rotation.x+=dist/0.46;
@@ -2527,7 +2578,7 @@ function saveWorldState(){
     expeditions:expeditionSites.map(site=>site.reward), trackedSignal,
     rover:rover?{x:rover.mesh.position.x,z:rover.mesh.position.z,yaw:rover.mesh.rotation.y,charge:rover.charge,mounted:roverMounted}:null,
     supplyPods:supplyPods.map(p=>({x:p.x,z:p.z,height:p.mesh.position.y,landed:p.landed})),
-    craters:craters.map(cr=>({x:cr.x,z:cr.z}))
+    craters:craters.map(cr=>({x:cr.x,z:cr.z,depth:cr.depth}))
   };
 }
 function loadPlanet(id,isRestore=false,arriving=false){
@@ -2602,7 +2653,11 @@ function loadPlanet(id,isRestore=false,arriving=false){
       bush.position.set(x,groundH(x,z)+0.45,z); bush.castShadow=true; worldGroup.add(bush);
     }
   }
-  for(const cr of savedW?.craters||[]){ craters.push(cr); carveCrater(cr.x,cr.z); }
+  for(let i=0;i<3;i++){
+    const a=random()*Math.PI*2, r=42+random()*38;
+    worldGroup.add(makeMesa(random, rockMat, Math.cos(a)*r, Math.sin(a)*r));
+  }
+  for(const cr of savedW?.craters||[]){ craters.push(cr); carveCrater(cr.x,cr.z,cr.depth); }
   buildBiomeLifeAndOrbit(random);
   buildExpeditionSites(savedW?.expeditions);
   const tracked=expeditionSites[savedW?.trackedSignal];
@@ -2923,7 +2978,7 @@ function updateAstronaut(dt){
       astronaut.rotation.y=Math.atan2(dx,dz); moving=true;
     }
   }
-  astronaut.position.y=groundH(astronaut.position.x,astronaut.position.z)+jetY;
+  astronaut.position.y=groundH(astronaut.position.x,astronaut.position.z)-craterDepthAt(astronaut.position.x,astronaut.position.z)+jetY;
   // анимация рук и ног
   const sw=moving&&jetY<0.2?Math.sin(clock.elapsedTime*12)*0.55:0;
   if(ud.legL){ ud.legL.rotation.x=sw; ud.legR.rotation.x=-sw; ud.armL.rotation.x=-sw*0.8; ud.armR.rotation.x=sw*0.8; }
