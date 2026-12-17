@@ -172,6 +172,8 @@ const sfx = {
   click() { tone(520, 0.07, 'triangle', 0.07); },
   plant() { noiseBurst(0.22, 0.05, 900, 1.1); tone(280, 0.18, 'sine', 0.06, 0.02, 390); },
   water() { tone(600, 0.12, 'sine', 0.06, 0, 920); tone(920, 0.18, 'sine', 0.04, 0.06, 520); noiseBurst(0.16, 0.03, 1800, 1.2); },
+  meow() { tone(640, 0.16, 'triangle', 0.06, 0, 500); tone(500, 0.2, 'triangle', 0.05, 0.13, 760); },
+  purr() { tone(92, 0.5, 'sawtooth', 0.02); tone(115, 0.5, 'sine', 0.03, 0.05); },
   pop() { tone(520, 0.09, 'sine', 0.12, 0, 780); tone(1040, 0.12, 'triangle', 0.05, 0.04); },
   coin() { tone(1046, 0.09, 'sine', 0.1); tone(1568, 0.16, 'sine', 0.07, 0.07); },
   bake() { tone(180, 0.24, 'sine', 0.05, 0, 120); noiseBurst(0.25, 0.035, 620, 0.7); },
@@ -310,6 +312,21 @@ for (let i = 0; i < 6; i++) {
 
 // Погодное событие: тёплый дождь
 const rain = { time: 0, next: rand(24, 42), spawn: 0, soundTimer: 0 };
+
+// Кот-помощник
+const cat = { x: 510, y: 658, friend: false, collectTimer: 5, petBoost: 0, hop: 0, dir: 1, walk: 0 };
+
+// Доска заказов на ярмарке
+const ORDER_BOARD = { x: market.x + market.w - 280, y: market.y + market.h - 140, w: 150, h: 90 };
+const ORDER_PEOPLE = [
+  { who: 'Бабушка Агафья', icon: '👵' },
+  { who: 'Купец Фрол', icon: '🎩' },
+  { who: 'Пекарь Никита', icon: '👨‍🍳' },
+  { who: 'Барышня Лиза', icon: '🎀' },
+  { who: 'Странник Мирон', icon: '🎒' },
+];
+const order = { needs: {}, reward: 0, who: '', icon: '' };
+newOrder();
 
 // ============================================================
 // 8. ФОН И ЭФФЕКТЫ (данные)
@@ -621,6 +638,72 @@ function collectWater() {
   addToast('💧 Вода: ' + state.water + ' / ' + MAX_WATER);
 }
 
+function newOrder() {
+  const needs = {};
+  const count = 1 + (Math.random() < 0.5 ? 1 : 0);
+  for (let i = 0; i < count; i++) {
+    const k = Math.random() < 0.6 ? 'pastila' : 'bread';
+    needs[k] = (needs[k] || 0) + 1;
+  }
+  let base = 0;
+  for (const k in needs) base += needs[k] * (k === 'pastila' ? PRICE_PASTILA : PRICE_BREAD);
+  order.needs = needs;
+  order.reward = Math.round((base * 1.45 + 12) / 5) * 5;
+  const person = pick(ORDER_PEOPLE);
+  order.who = person.who;
+  order.icon = person.icon;
+}
+
+function orderLabel() {
+  const parts = [];
+  for (const k in order.needs) parts.push(order.needs[k] + ' ' + (PRODUCE_ICON[k] || RES_ICON[k] || ''));
+  return parts.join(' + ');
+}
+
+function interactOrder() {
+  for (const k in order.needs) {
+    if (state[k] < order.needs[k]) {
+      sfx.error();
+      addToast('Для заказа нужно: ' + orderLabel());
+      return;
+    }
+  }
+  for (const k in order.needs) {
+    state[k] -= order.needs[k];
+    pulseSlot(k, '−' + order.needs[k]);
+  }
+  state.money += order.reward;
+  state.totalEarned += order.reward;
+  pulseSlot('money', '+' + order.reward);
+  spawnFlyItem('💰', ORDER_BOARD.x + ORDER_BOARD.w / 2, ORDER_BOARD.y, 'money');
+  spawnCoins(ORDER_BOARD.x + ORDER_BOARD.w / 2, ORDER_BOARD.y - 10, 12);
+  spawnText(ORDER_BOARD.x + ORDER_BOARD.w / 2, ORDER_BOARD.y - 28, '+' + order.reward + ' ₽', '#FFE082');
+  spawnSparkles(ORDER_BOARD.x + ORDER_BOARD.w / 2, ORDER_BOARD.y + ORDER_BOARD.h / 2, 14, '#FFD54F');
+  sfx.coin();
+  shake = Math.max(shake, 1.8);
+  addToast('📋 Заказ выполнен: +' + order.reward + ' ₽');
+  checkWin();
+  newOrder();
+}
+
+function interactCat() {
+  if (!cat.friend) {
+    cat.friend = true;
+    cat.collectTimer = 4;
+    spawnHearts(cat.x, cat.y - 22, 6);
+    spawnSparkles(cat.x, cat.y - 14, 10, '#FFD54F');
+    sfx.meow();
+    addToast('🐈 Кот проснулся и теперь гуляет с тобой');
+    return;
+  }
+  cat.petBoost = 20;
+  cat.hop = 1;
+  spawnHearts(cat.x, cat.y - 20, 5);
+  spawnText(cat.x, cat.y - 38, 'мурр 🐾', '#FFAB91');
+  sfx.purr();
+  addToast('🐈 Кот мурчит: яблоки собираются быстрее');
+}
+
 function interactTree(t) {
   if (t.stage === 0) {
     if (state.money < COST_TREE) {
@@ -844,6 +927,17 @@ function findNearest() {
       }
     }
   }
+  const dOrd = Math.hypot(player.x - (ORDER_BOARD.x + ORDER_BOARD.w / 2), player.y - (ORDER_BOARD.y + ORDER_BOARD.h / 2));
+  if (dOrd < 94 && dOrd < bestDist) {
+    bestDist = dOrd;
+    best = { kind: 'order', obj: ORDER_BOARD, glowX: ORDER_BOARD.x + ORDER_BOARD.w / 2, glowY: ORDER_BOARD.y + ORDER_BOARD.h / 2, glowR: 64, hx: ORDER_BOARD.x + ORDER_BOARD.w / 2, hy: ORDER_BOARD.y - 12 };
+  }
+  const dCat = Math.hypot(player.x - cat.x, player.y - (cat.y - 6));
+  // подсказку показываем только пока кот спит: потом он ходит рядом и не должен мешать
+  if (!cat.friend && dCat < 74 && dCat < bestDist) {
+    bestDist = dCat;
+    best = { kind: 'cat', obj: cat, glowX: cat.x, glowY: cat.y - 8, glowR: 48, hx: cat.x, hy: cat.y - 52 };
+  }
   const dw = Math.hypot(player.x - well.x, player.y - well.y);
   if (dw < 82 && dw < bestDist) {
     bestDist = dw;
@@ -863,6 +957,8 @@ function findNearest() {
 
 function objectAt(x, y) {
   if (Math.hypot(x - well.x, y - (well.y - 20)) < 62) return { kind: 'well', obj: well };
+  if (hitRect(x, y, ORDER_BOARD)) return { kind: 'order', obj: ORDER_BOARD };
+  if (Math.hypot(x - cat.x, y - (cat.y - 10)) < 52) return { kind: 'cat', obj: cat };
   for (const key in stations) {
     const st = stations[key];
     if (x >= st.x && x <= st.x + st.w && y >= st.y && y <= st.y + st.h) {
@@ -892,6 +988,8 @@ function interactObject(target) {
   else if (target.kind === 'station') interactStation(target.obj);
   else if (target.kind === 'market') sellGoods();
   else if (target.kind === 'well') collectWater();
+  else if (target.kind === 'order') interactOrder();
+  else if (target.kind === 'cat') interactCat();
 }
 
 function tryInteract() {
@@ -944,7 +1042,42 @@ function update(dt) {
   updateWheat(dt);
   updateStations(dt);
   updateRain(dt);
+  updateCat(dt);
   updateEffects(dt);
+}
+
+function updateCat(dt) {
+  if (!cat.friend) return;
+
+  const tx = player.x - 46;
+  const ty = player.y + 8;
+  const dx = tx - cat.x;
+  const dy = ty - cat.y;
+  const d = Math.hypot(dx, dy);
+  if (d > 6) {
+    const sp = Math.min(230, 70 + d * 3.2);
+    cat.x += dx / d * sp * dt;
+    cat.y += dy / d * sp * dt;
+    if (Math.abs(dx) > 4) cat.dir = dx > 0 ? 1 : -1;
+    cat.walk += dt * 11;
+  }
+
+  cat.petBoost = Math.max(0, cat.petBoost - dt);
+  cat.hop = Math.max(0, cat.hop - dt * 2.6);
+  cat.collectTimer -= dt;
+  if (cat.collectTimer <= 0) {
+    cat.collectTimer = cat.petBoost > 0 ? 2.6 : 5.5;
+    const t = trees.find(t => t.stage === 3 && t.resting <= 0 && t.fruits > 0);
+    if (t) {
+      t.fruits--;
+      squash(t, 0.07);
+      gain('apples', 1, t.x, t.y - 52, '🍎');
+      spawnText(cat.x, cat.y - 36, 'мяу +1 🍎', '#FFE082');
+      spawnHearts(cat.x, cat.y - 20, 2);
+      sfx.meow();
+      cat.hop = 1;
+    }
+  }
 }
 
 function updatePlayer(dt) {
@@ -2105,6 +2238,147 @@ function drawCat(x, y, time) {
   ctx.restore();
 }
 
+function drawAwakeCat(x, y, time) {
+  const hop = Math.sin(cat.hop * Math.PI) * 10;
+  const bob = Math.abs(Math.sin(cat.walk)) * 2;
+
+  // тень
+  ctx.fillStyle = 'rgba(40,20,10,0.2)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 10, 22, 6, 0, 0, TAU);
+  ctx.fill();
+
+  ctx.save();
+  ctx.translate(x, y - hop - bob);
+  ctx.scale(cat.dir, 1);
+
+  // хвост
+  const wag = Math.sin(time * 0.006) * 6;
+  ctx.strokeStyle = '#E8A25C';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-17, 0);
+  ctx.quadraticCurveTo(-32, -6 + wag, -26, -16);
+  ctx.stroke();
+
+  // лапки
+  ctx.strokeStyle = '#C77B3E';
+  ctx.lineWidth = 3;
+  for (let i = -1; i <= 1; i += 2) {
+    ctx.beginPath();
+    ctx.moveTo(i * 8, 4);
+    ctx.lineTo(i * 8 + 3, 10);
+    ctx.stroke();
+  }
+
+  // тело
+  ctx.fillStyle = '#E8A25C';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 20, 10, 0, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#F6C88E';
+  ctx.beginPath();
+  ctx.ellipse(-2, 3, 11, 5, 0, 0, TAU);
+  ctx.fill();
+
+  // полоски
+  ctx.strokeStyle = 'rgba(185,115,58,0.7)';
+  ctx.lineWidth = 2;
+  for (let i = -1; i <= 1; i++) {
+    ctx.beginPath();
+    ctx.arc(-3 + i * 7, -7, 4, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.stroke();
+  }
+
+  // голова
+  ctx.fillStyle = '#E8A25C';
+  ctx.beginPath();
+  ctx.arc(16, -6, 9, 0, TAU);
+  ctx.fill();
+  // уши
+  ctx.beginPath();
+  ctx.moveTo(10, -12); ctx.lineTo(10, -21); ctx.lineTo(16, -14);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(18, -14); ctx.lineTo(24, -20); ctx.lineTo(24, -11);
+  ctx.closePath(); ctx.fill();
+
+  // глазки
+  ctx.fillStyle = '#4E342E';
+  ctx.beginPath(); ctx.arc(13, -7, 1.4, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(19, -7, 1.4, 0, TAU); ctx.fill();
+  // носик
+  ctx.fillStyle = '#D77A7A';
+  ctx.beginPath();
+  ctx.moveTo(15.5, -3.5); ctx.lineTo(17.5, -3.5); ctx.lineTo(16.5, -1.8);
+  ctx.closePath(); ctx.fill();
+  // усы
+  ctx.strokeStyle = 'rgba(90,58,34,0.6)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(8, -4); ctx.lineTo(1, -6);
+  ctx.moveTo(8, -2); ctx.lineTo(1, -1);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawOrderBoard(time) {
+  const { x, y, w, h } = ORDER_BOARD;
+
+  // тень
+  ctx.fillStyle = 'rgba(30,20,10,0.22)';
+  ctx.beginPath();
+  ctx.ellipse(x + w / 2, y + h + 4, w * 0.45, 9, 0, 0, TAU);
+  ctx.fill();
+
+  // ножки
+  ctx.fillStyle = '#5D4037';
+  ctx.fillRect(x + 14, y + h - 4, 7, 18);
+  ctx.fillRect(x + w - 21, y + h - 4, 7, 18);
+
+  // рама
+  rr(x, y, w, h, 7);
+  const fg = ctx.createLinearGradient(0, y, 0, y + h);
+  fg.addColorStop(0, '#8D5B34');
+  fg.addColorStop(1, '#5D3A22');
+  ctx.fillStyle = fg;
+  ctx.fill();
+  ctx.strokeStyle = '#4A2C14';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // пергамент
+  rr(x + 7, y + 7, w - 14, h - 14, 4);
+  const pg = ctx.createLinearGradient(0, y, 0, y + h);
+  pg.addColorStop(0, '#FBF1DA');
+  pg.addColorStop(1, '#EAD3A7');
+  ctx.fillStyle = pg;
+  ctx.fill();
+
+  // гвоздик
+  ctx.fillStyle = '#B94A3C';
+  ctx.beginPath();
+  ctx.arc(x + w / 2, y + 12, 3, 0, TAU);
+  ctx.fill();
+
+  // заказчик
+  ctx.font = '17px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(order.icon, x + 15, y + 30);
+  textAt(order.who, x + 37, y + 33, 'bold 10px "Segoe UI", sans-serif', '#5D3A22', 'left');
+
+  // состав заказа
+  const parts = [];
+  for (const k in order.needs) parts.push(order.needs[k] + (PRODUCE_ICON[k] || ''));
+  textAt(parts.join('  '), x + w / 2, y + 55, 'bold 14px Georgia', '#4A2C14');
+
+  // награда
+  textAt('💰 ' + order.reward + ' ₽', x + w / 2, y + 75, 'bold 12px Georgia', '#8A5A00');
+}
+
 function drawStall(s, time) {
   const cw = 200, aw = 48;
 
@@ -2267,8 +2541,7 @@ function drawMarket(time) {
   ctx.stroke();
   textAt('🍎 ЯРМАРКА 🍬', x + w / 2, signY + 29, 'bold 20px Georgia', '#FFF1D0');
 
-  // кот на тёплом настиле
-  drawCat(x + 120, y + h - 32, time);
+  // кот рисуется отдельно поверх ярмарки
 }
 
 function drawWell(time) {
@@ -2778,6 +3051,14 @@ function hintLabel(hint) {
       ? 'Ведро полно (' + state.water + '/' + MAX_WATER + ')'
       : 'E · набрать воды (' + state.water + '/' + MAX_WATER + ')';
   }
+  if (hint.kind === 'order') {
+    let can = true;
+    for (const k in order.needs) if (state[k] < order.needs[k]) can = false;
+    return can ? 'E · выполнить заказ (+' + order.reward + ' ₽)' : 'Заказ: ' + orderLabel();
+  }
+  if (hint.kind === 'cat') {
+    return cat.friend ? 'E · погладить кота 🐾' : 'E · разбудить кота 🐈';
+  }
   if (hint.kind === 'station') {
     const st = hint.obj;
     if (st.inProgress) return 'Готовится… ' + Math.round(st.progress / st.duration * 100) + '%';
@@ -3073,6 +3354,9 @@ function render(time) {
 
   drawStations(time);
   drawMarket(time);
+  drawOrderBoard(time);
+  if (cat.friend) drawAwakeCat(cat.x, cat.y, time);
+  else drawCat(cat.x, cat.y, time);
   drawWell(time);
   drawTrees(time);
   drawWheat(time);
