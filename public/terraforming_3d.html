@@ -1422,6 +1422,22 @@ function makeCave(x,z,depth){
   const y=groundH(x,z)-depth;
   const floor=new THREE.Mesh(new THREE.CircleGeometry(4.2,20),new THREE.MeshBasicMaterial({color:0x0b0f14}));
   floor.rotation.x=-Math.PI/2; floor.position.set(x,y+0.15,z); floor.raycast=()=>{}; worldGroup.add(floor);
+  const tunnelGrp=new THREE.Group();
+  tunnelGrp.position.set(x,y+0.3,z);
+  tunnelGrp.rotation.y=Math.random()*Math.PI*2;
+  const tunnel=new THREE.Mesh(new THREE.CylinderGeometry(2,2,10,10,1,true),mat(0x1c2026,{side:THREE.DoubleSide}));
+  tunnel.rotation.z=Math.PI/2; tunnel.position.x=4.5; tunnel.raycast=()=>{};
+  tunnelGrp.add(tunnel);
+  const tunnelFloor=new THREE.Mesh(new THREE.PlaneGeometry(11,4),new THREE.MeshBasicMaterial({color:0x0d1014}));
+  tunnelFloor.rotation.x=-Math.PI/2; tunnelFloor.position.set(4.5,-0.35,0); tunnelFloor.raycast=()=>{};
+  tunnelGrp.add(tunnelFloor);
+  for(let i=0;i<3;i++){
+    const cry=new THREE.Mesh(new THREE.OctahedronGeometry(0.3,0),mat(i%2?0x38bdf8:0xa855f7,{emissive:i%2?0x0b3550:0x3b1d63}));
+    cry.position.set(3+i*2.6,0.2,(i-1)*0.9);
+    glowMats.add(cry.material);
+    tunnelGrp.add(cry);
+  }
+  worldGroup.add(tunnelGrp);
   const glow=new THREE.Mesh(new THREE.OctahedronGeometry(0.5,0),mat(0x38bdf8,{emissive:0x0b3550}));
   glow.position.set(x,y+0.6,z); glowMats.add(glow.material); worldGroup.add(glow);
   for(let i=0;i<5;i++){
@@ -2152,6 +2168,11 @@ function applyPlanetVisuals(){
   }
   scene.userData.sun.intensity=(0.7+t*0.6)*daylight;
   scene.userData.hemi.intensity=(0.5+t*0.4)*(0.4+daylight*0.6);
+  const underground=astronaut?craterDepthAt(astronaut.position.x,astronaut.position.z):0;
+  if(underground>1.5){
+    scene.userData.sun.intensity*=0.35;
+    scene.userData.hemi.intensity*=0.4;
+  }
   if(stars) stars.material.opacity=night*0.9;
   // ночные огни зданий (светящиеся материалы разгораются)
   for(const m of glowMats){ if(m.emissiveIntensity!==undefined) m.emissiveIntensity=0.55+night*1.1; }
@@ -2901,7 +2922,7 @@ function saveWorldState(){
     expeditions:expeditionSites.map(site=>site.reward), trackedSignal,
     rover:rover?{x:rover.mesh.position.x,z:rover.mesh.position.z,yaw:rover.mesh.rotation.y,charge:rover.charge,mounted:roverMounted}:null,
     supplyPods:supplyPods.map(p=>({x:p.x,z:p.z,height:p.mesh.position.y,landed:p.landed})),
-    craters:craters.map(cr=>({x:cr.x,z:cr.z,depth:cr.depth}))
+    craters:craters.map(cr=>({x:cr.x,z:cr.z,depth:cr.depth,found:!!cr.found}))
   };
 }
 function loadPlanet(id,isRestore=false,arriving=false){
@@ -3338,6 +3359,18 @@ function updateAstronaut(dt){
     }
   }
   astronaut.position.y=groundH(astronaut.position.x,astronaut.position.z)-craterDepthAt(astronaut.position.x,astronaut.position.z)+jetY;
+  if(craterDepthAt(astronaut.position.x,astronaut.position.z)>2.2){
+    const cr=craters.find(cr2=>!cr2.found&&Math.hypot(cr2.x-astronaut.position.x,cr2.z-astronaut.position.z)<5);
+    if(cr){
+      cr.found=true;
+      const cap=resCap();
+      G.res.minerals=clamp(G.res.minerals+25,0,cap);
+      G.res.science=clamp(G.res.science+15,0,cap);
+      toast('🕳️ Подземная находка: +25⛏️ +15🔬');
+      log('🕳️ В пещере найдены минералы: +25⛏️ +15🔬');
+      saveWorldState(); renderAll();
+    }
+  }
   // анимация рук и ног
   const sw=moving&&jetY<0.2?Math.sin(clock.elapsedTime*12)*0.55:0;
   if(ud.legL){ ud.legL.rotation.x=sw; ud.legR.rotation.x=-sw; ud.armL.rotation.x=-sw*0.8; ud.armR.rotation.x=sw*0.8; }
