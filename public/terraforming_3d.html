@@ -2698,6 +2698,41 @@ function onMove(e){
     if(dragging){ camYaw-=dx*0.005; camPitch=clamp(camPitch+dy*0.004,0.15,1.4); downX=e.clientX; downY=e.clientY; }
   }
   if(buildMode&&!dragging&&e.target===renderer.domElement) updateGhost();
+  updateCursorHint(e);
+}
+function updateCursorHint(e){
+  const hint=document.getElementById('cursor-hint');
+  if(!hint) return;
+  if(!gameStarted||G.over||photoMode||shipFlyTarget||e.pointerType==='touch'||e.target!==renderer.domElement||document.querySelector('.overlay[style*="flex"]')){
+    hint.style.display='none';
+    return;
+  }
+  hint.style.left=(e.clientX+16)+'px';
+  hint.style.top=(e.clientY+16)+'px';
+  let text='';
+  if(cannonMode){
+    text='💥 Выстрел из пушки';
+  } else if(buildMode){
+    text='🏗️ '+BUILD[buildMode].label+' · ЛКМ — построить';
+  } else {
+    setPointer(e);
+    raycaster.setFromCamera(pointer,camera);
+    const hits=raycaster.intersectObjects(interactive,true);
+    const it=hits.length?findInteract(hits[0].object):null;
+    const kind=it&&it.userData.kind;
+    if(kind==='node') text='⛏️ Добыть кристаллы';
+    else if(kind==='building') text='🏗️ '+BUILD[it.userData.type].label+' · ЛКМ — улучшить/починить';
+    else if(kind==='monolith') text='🏛️ Древний монолит';
+    else if(kind==='ship') text='🚀 Корабль · звёздная карта';
+    else if(kind==='drone') text='🤖 Режим дронов';
+    else if(kind==='rover') text='🛞 Ровер';
+    else if(kind==='cannon') text='💥 Пушка · ЛКМ или T';
+    else if(kind==='signal') text='🧭 Сигнал экспедиции';
+    else if(kind==='buried') text='📡 Скрытый объект';
+    else text='🚶 ЛКМ — идти сюда';
+  }
+  if(hint.textContent!==text) hint.textContent=text;
+  hint.style.display='block';
 }
 function onUp(e){
   if(canvasPointer!==e.pointerId) return;
