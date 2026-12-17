@@ -436,6 +436,9 @@
   }
   .puzzle-preview{position:relative;width:120px;height:120px;overflow:hidden;border-radius:12px;border:3px solid #fff;box-shadow:0 6px 14px #6b938d26;background:#e9f4f8;flex:0 0 auto;margin:0 auto}
   .puzzle-preview img{width:100%;height:100%;object-fit:cover;display:block}
+  .animal-sound-btn{border-radius:18px;transition:transform .12s}
+  .animal-sound-btn:hover{transform:scale(1.06)}
+  .animal-sound-btn:active{transform:scale(.96)}
   .difficulty-wrap{margin:0 0 10px}
   .difficulty-title{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;font-weight:900;color:var(--muted);margin-bottom:6px;text-align:center}
   .difficulty{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
@@ -918,15 +921,83 @@
   function playSuccess() { [523.25, 659.25, 783.99].forEach((f, i) => tone(f, .18, i * .09, 'triangle', .13)); }
   function playWrong() { tone(190, .16, 0, 'sawtooth', .07); }
   function playPop() { tone(620, .07, 0, 'sine', .08); }
-  function speak(text) {
+  function noiseBurst(duration=.25, volume=.12, delay=0, high=1200, low=180) {
+    if (!soundOn) return;
+    ensureAudio(); if (!audioCtx) return;
+    try {
+      const start = audioCtx.currentTime + delay;
+      const bufferSize = Math.max(1, Math.floor(audioCtx.sampleRate * duration));
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+      const src = audioCtx.createBufferSource(); src.buffer = buffer;
+      const band = audioCtx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = (high+low)/2; band.Q.value = 0.7;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(.0001, start);
+      gain.gain.exponentialRampToValueAtTime(volume, start + .02);
+      gain.gain.exponentialRampToValueAtTime(.0001, start + duration);
+      src.connect(band).connect(gain).connect(audioCtx.destination);
+      src.start(start); src.stop(start + duration + .02);
+    } catch (_) {}
+  }
+  function sweep(from,to,duration=.25,delay=0,type='sine',volume=.12) {
+    if (!soundOn) return;
+    ensureAudio(); if (!audioCtx) return;
+    try {
+      const start = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+      osc.type = type; osc.frequency.setValueAtTime(from, start); osc.frequency.exponentialRampToValueAtTime(Math.max(40,to), start + duration);
+      gain.gain.setValueAtTime(.0001, start); gain.gain.exponentialRampToValueAtTime(volume, start + .02); gain.gain.exponentialRampToValueAtTime(.0001, start + duration);
+      osc.connect(gain).connect(audioCtx.destination); osc.start(start); osc.stop(start + duration + .03);
+    } catch (_) {}
+  }
+  function playAnimalSound(name) {
+    if (!soundOn) return;
+    ensureAudio();
+    const n = String(name || '').toUpperCase();
+    if (n.includes('КОРОВА')) { sweep(220,120,.35,0,'sawtooth',.08); sweep(180,90,.45,.1,'triangle',.08); noiseBurst(.25,.03,.05,900,200); }
+    else if (n.includes('СОБАК')) { sweep(320,180,.08,0,'square',.07); sweep(360,160,.08,.12,'square',.07); noiseBurst(.08,.05,0,1800,500); noiseBurst(.08,.05,.12,1800,500); }
+    else if (n.includes('КОШК')) { sweep(520,720,.18,0,'sine',.09); sweep(720,420,.22,.16,'sine',.08); }
+    else if (n.includes('ЛОШАД')) { noiseBurst(.05,.12,0,2200,800); noiseBurst(.05,.1,.1,2200,800); noiseBurst(.05,.1,.2,2200,800); noiseBurst(.07,.12,.32,2000,700); }
+    else if (n.includes('ОБЕЗЬЯН')) { sweep(500,900,.08,0,'square',.05); sweep(900,500,.1,.1,'square',.05); sweep(600,1000,.08,.22,'square',.05); }
+    else if (n.includes('КРОКОДИЛ')) { noiseBurst(.35,.1,0,500,80); sweep(120,70,.35,0,'triangle',.06); }
+    else if (n.includes('ПИНГВИН')) { sweep(900,1200,.08,0,'sine',.06); sweep(1200,900,.1,.1,'sine',.05); sweep(850,1100,.08,.22,'sine',.05); }
+    else if (n.includes('СЛОН')) { sweep(220,420,.12,0,'sawtooth',.07); sweep(420,180,.45,.1,'sawtooth',.08); noiseBurst(.2,.04,.1,900,120); }
+    else if (n.includes('ЖИРАФ')) { sweep(260,220,.25,0,'sine',.05); sweep(220,260,.25,.25,'sine',.04); }
+    else if (n.includes('ЧЕРЕПАХ')) { sweep(180,140,.2,0,'triangle',.04); noiseBurst(.08,.03,.05,600,120); }
+    else { playPop(); }
+  }
+  function pickVoice() {
+    try {
+      const voices = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
+      const ru = voices.filter(v => (v.lang || '').toLowerCase().startsWith('ru'));
+      if (!ru.length) return null;
+      const score = v => {
+        const name = (v.name || '').toLowerCase();
+        let s = 0;
+        if (name.includes('google')) s += 5;
+        if (name.includes('microsoft')) s += 4;
+        if (name.includes('yandex')) s += 4;
+        if (name.includes('natural') || name.includes('online')) s += 4;
+        if (name.includes('premium') || name.includes('enhanced')) s += 3;
+        if (name.includes('daria') || name.includes('svetlana') || name.includes('irina') || name.includes('milena') || name.includes('anna')) s += 2;
+        if (!v.localService) s += 1;
+        return s;
+      };
+      ru.sort((a,b)=>score(b)-score(a));
+      return ru[0];
+    } catch (_) { return null; }
+  }
+  function speak(text, opts={}) {
     if (!soundOn || !progress.voiceOn || !('speechSynthesis' in window)) return;
     try {
       speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = 'ru-RU';
-      utterance.rate = .86;
-      utterance.pitch = 1.08;
-      const voice = speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith('ru'));
+      utterance.rate = opts.rate ?? 0.92;
+      utterance.pitch = opts.pitch ?? 1.15;
+      utterance.volume = opts.volume ?? 1;
+      const voice = pickVoice();
       if (voice) utterance.voice = voice;
       speechSynthesis.speak(utterance);
     } catch (_) {}
@@ -2102,13 +2173,13 @@
     state.animalLetters = shuffleAnimalLetters(item.name, state.animalIndex);
     el.area.innerHTML = `<div class="level-two">
       <div class="word-card">
-        <div class="word-emoji" aria-hidden="true">${item.emoji}</div>
+        <button class="word-emoji animal-sound-btn" id="animal-sound" type="button" aria-label="Послушать, как говорит животное" title="Послушать звук" style="border:0;background:transparent;cursor:pointer;padding:0">${item.emoji}</button>
         <div class="word-info">
           <div class="prompt-kicker">Угадай животное</div>
-          <div class="word-title" style="letter-spacing:.02em;font-size:clamp(1.2rem,3.8vmin,2rem)">${item.short}</div>
-          <div class="prompt-help">Собери название из букв</div>
+          <div class="word-title" style="letter-spacing:.02em;font-size:clamp(1.2rem,3.8vmin,2rem)">${item.name}</div>
+          <div class="prompt-help">${item.short} · нажми на животное, чтобы услышать звук</div>
         </div>
-        ${speakBtnHtml()}
+        ${speakBtnHtml('Повторить название')}
       </div>
       <div class="slots" id="animal-slots" aria-label="Окошки для букв"></div>
       <div class="tray-block"><div class="tray-label">Буквы</div><div class="tray" id="animal-tray" aria-label="Буквы для перетаскивания"></div></div>
@@ -2124,10 +2195,12 @@
     });
     const tray = document.getElementById('animal-tray');
     state.animalLetters.forEach(letter => tray.appendChild(makeAnimalTile(letter)));
-    bindRepeat(() => speak(item.short));
+    const soundBtn = document.getElementById('animal-sound');
+    if (soundBtn) soundBtn.addEventListener('click', () => { ensureAudio(); playAnimalSound(item.name); speak(item.name.toLowerCase(), {rate:.9,pitch:1.18}); });
+    bindRepeat(() => { playAnimalSound(item.name); speak(`Это ${item.name.toLowerCase()}. Собери слово.`, {rate:.9,pitch:1.18}); });
     updateHud();
     announce(`Угадай животное. Собери слово из ${item.name.length} букв.`);
-    setTimeout(() => speak(item.short), 250);
+    setTimeout(() => { playAnimalSound(item.name); speak(`Кто это? ${item.name.toLowerCase()}.`, {rate:.9,pitch:1.18}); }, 250);
   }
   function makeAnimalTile(letter) {
     const tile = document.createElement('button');
@@ -2217,13 +2290,13 @@
     state.lock = true;
     const word = state.animalWord.name;
     state.stars += 2; updateScore(); updateHud();
-    playSuccess(); burstConfetti(14);
-    announce(`Слово ${word} собрано! Молодец!`); speak(`${word.toLowerCase()}. Молодец!`);
+    playAnimalSound(word); playSuccess(); burstConfetti(14);
+    announce(`Слово ${word} собрано! Молодец!`); speak(`${word.toLowerCase()}. Молодец!`, {rate:.92,pitch:1.2});
     setTimeout(() => {
       if (state.phase !== 'playing' || state.levelId !== 'animals') return;
       state.animalIndex += 1;
       if (state.animalIndex >= plan().animals.length) finishLevel('animals'); else { state.lock = false; renderAnimals(); }
-    }, 1250);
+    }, 1400);
   }
 
   /* ===== Уровень 9: Цифры и знаки ===== */
@@ -2413,6 +2486,7 @@
   window.addEventListener('keydown', onPhysicalKey);
   window.addEventListener('pointerdown', ensureAudio, { once: true });
   window.addEventListener('keydown', ensureAudio, { once: true });
+  try { if ('speechSynthesis' in window) { window.speechSynthesis.getVoices(); window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices(); } } catch (_) {}
 
   // Учёт времени в игре (для раздела родителей)
   setInterval(() => {
