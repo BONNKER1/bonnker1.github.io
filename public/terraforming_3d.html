@@ -1656,9 +1656,21 @@ function applyBuildingTierVisuals(b){
   }
   const dmgOld=b.group.getObjectByName('dmgBadge');
   if(dmgOld) removeWorldObject(dmgOld);
+  const oldBar=b.group.getObjectByName('hpBar');
+  if(oldBar) removeWorldObject(oldBar);
   if(b.damaged){
     const dm=new THREE.Mesh(new THREE.OctahedronGeometry(0.45,0),new THREE.MeshBasicMaterial({color:0xf87171}));
     dm.position.set(0,3.8,0); dm.name='dmgBadge'; b.group.add(dm);
+  }
+  if(b.hp!==undefined&&b.maxHp){
+    const ratio=clamp(b.hp/b.maxHp,0,1);
+    if(ratio<0.999){
+      const barGrp=new THREE.Group(); barGrp.position.set(0,3.0,0); barGrp.name='hpBar';
+      const bg=box(1.6,0.12,0.06,new THREE.MeshBasicMaterial({color:0x330000})); bg.castShadow=false; barGrp.add(bg);
+      const fill=new THREE.Mesh(new THREE.BoxGeometry(1.56*ratio,0.08,0.08),new THREE.MeshBasicMaterial({color:ratio>0.5?0x4ade80:ratio>0.25?0xfbbf24:0xf87171}));
+      fill.position.set(-0.78+0.78*ratio,0,0.02); barGrp.add(fill);
+      b.group.add(barGrp);
+    }
   }
 }
 function spawnBuildingMesh(type,x,z,level,damaged,hp){
@@ -2766,6 +2778,16 @@ function repairBuilding(){
   document.getElementById('upgrade-screen').style.display='none';
   saveGame(); renderAll();
 }
+function repairAllBuildings(){
+  const damaged=buildings.filter(b=>b.damaged);
+  if(!damaged.length){ toast('✅ Все здания целы'); return; }
+  const cost=damaged.length*20;
+  if(G.res.minerals<cost){ toast('❌ Нужно '+cost+'⛏️'); return; }
+  G.res.minerals-=cost;
+  for(const b of damaged){ b.damaged=false; if(b.maxHp) b.hp=b.maxHp; applyBuildingTierVisuals(b); }
+  log('🔧 Отремонтировано зданий: '+damaged.length+' ('+cost+'⛏️)');
+  sndBuild(); saveWorldState(); saveGame(); renderAll();
+}
 function demolishBuilding(){
   const b=activeBuildingRef; if(!b) return;
   const def=BUILD[b.type];
@@ -3317,6 +3339,7 @@ function renderPanel(){
   const dmText=DRONE_LABELS[droneMode];
   html+='<button class="btn center" onclick="toggleDrone()">🤖 Дроны ('+drones.length+'): '+dmText+' <span style="color:var(--dim);font-size:10px">· G</span></button>';
   html+='<button class="btn center" onclick="openBook()">📖 Книга развития <span style="color:var(--dim);font-size:10px">· B</span></button>';
+  html+='<button class="btn center" onclick="repairAllBuildings()">🔧 Починить всё (20⛏️ за здание)</button>';
   html+='<h3>🏗️ Строительство</h3>';
   for(const id in BUILD){
     const d=BUILD[id];
