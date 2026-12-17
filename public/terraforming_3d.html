@@ -30,9 +30,9 @@
   .title{font-size:18px; font-weight:700; letter-spacing:1px; text-shadow:0 2px 8px #000; white-space:nowrap;}
   .title span{color:var(--acc);}
   .resbar{display:flex; gap:5px; flex-wrap:wrap; flex:1; min-width:220px;}
-  .res{background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:3px 8px; min-width:68px;}
+  .res{background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:3px 7px; min-width:60px;}
   .res .lbl{font-size:10px; color:var(--dim);}
-  .res .val{font-size:14px; font-weight:600; line-height:1.15;}
+  .res .val{font-size:13px; font-weight:600; line-height:1.15;}
   .res .val small{font-size:10px; font-weight:400; color:var(--dim);}
   .res .rate{font-size:10px;}
   .res.minerals .val{color:#facc15;} .res.energy .val{color:#fbbf24;} .res.science .val{color:#38bdf8;}
@@ -79,6 +79,7 @@
   #log .ev:last-child{border-bottom:none;}
   #log .t{color:var(--dim); margin-right:5px;}
   #log .sys{color:var(--acc);}
+  #logbox.collapsed #log{display:none;}
 
   #toast{position:fixed; top:52px; left:50%; transform:translateX(-50%); z-index:30; background:rgba(0,0,0,.75); color:#fff; padding:8px 16px; border-radius:10px; font-size:13px; opacity:0; transition:opacity .3s; pointer-events:none; white-space:nowrap;}
   #toast.show{opacity:1;}
@@ -131,7 +132,7 @@
   @keyframes rock{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 
   .only-mobile{display:none;}
-  @media(max-width:900px){
+  @media(max-width:1200px){
     .only-mobile{display:inline-flex;}
     .hud{padding:8px; gap:6px;}
     .title{display:none;}
@@ -142,7 +143,7 @@
     .iconbtn{padding:4px 6px; font-size:12px;}
     .toolbar{padding:2px; gap:2px;}
     .statsbar{font-size:9px; gap:6px 8px; max-width:100%;}
-    .pinfo{font-size:10px; max-width:100%; padding:4px 8px;}
+    .pinfo{font-size:10px; max-width:100%; padding:4px 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
     #panel{width:min(74vw,260px); top:8px; bottom:8px; transform:translateX(112%); transition:transform .18s ease-out; z-index:7;}
     body.panel-open #panel{transform:none;}
     #logbox{width:min(320px,64vw);}
@@ -200,7 +201,7 @@
 
 <div id="panel"></div>
 
-<div id="logbox"><div class="logtitle">📜 Журнал событий</div><div id="log"></div></div>
+<div id="logbox"><div class="logtitle" onclick="this.parentElement.classList.toggle('collapsed')" style="cursor:pointer" title="Свернуть/развернуть">📜 Журнал событий</div><div id="log"></div></div>
 <div id="toast"></div>
 <canvas id="minimap" width="170" height="170" aria-label="Мини-карта. Клик задаёт точку назначения" title="Клик — проложить маршрут"></canvas>
 <div id="photo-tools">
@@ -2620,6 +2621,7 @@ function setPointer(e){
 let canvasPointer=null;
 function onDown(e){
   if(e.button!==0||!gameStarted) return;
+  if(document.body.classList.contains('panel-open')) document.body.classList.remove('panel-open');
   if(document.activeElement?.matches('button')) document.activeElement.blur();
   canvasPointer=e.pointerId; dragging=false; downX=e.clientX; downY=e.clientY;
 }
