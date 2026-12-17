@@ -999,7 +999,34 @@ function makeGroundTexture(id){
   map.wrapS=map.wrapT=THREE.RepeatWrapping;
   map.repeat.set(10,10);
   map.anisotropy=4;
-  return {map,bump:map};
+  const normal=makeNormalTexture(c);
+  return {map,bump:map,normal};
+}
+function makeNormalTexture(source){
+  const size=source.width;
+  const src=source.getContext('2d').getImageData(0,0,size,size).data;
+  const out=document.createElement('canvas'); out.width=out.height=size;
+  const octx=out.getContext('2d');
+  const img=octx.createImageData(size,size), data=img.data;
+  const lum=(x,y)=>{
+    x=(x+size)%size; y=(y+size)%size;
+    const i=(y*size+x)*4;
+    return (src[i]*0.299+src[i+1]*0.587+src[i+2]*0.114)/255;
+  };
+  for(let y=0;y<size;y++) for(let x=0;x<size;x++){
+    const dx=(lum(x+1,y)-lum(x-1,y))*2.2, dy=(lum(x,y+1)-lum(x,y-1))*2.2;
+    const i=(y*size+x)*4;
+    data[i]=Math.round((-dx*0.5+0.5)*255);
+    data[i+1]=Math.round((-dy*0.5+0.5)*255);
+    data[i+2]=218;
+    data[i+3]=255;
+  }
+  octx.putImageData(img,0,0);
+  const tex=new THREE.CanvasTexture(out);
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+  tex.repeat.set(10,10);
+  tex.anisotropy=4;
+  return tex;
 }
 /* ---------- НЕБО: ГРАДИЕНТНЫЙ КУПОЛ + СОЛНЦЕ И ЛУНА ---------- */
 function makeGlowTexture(){
@@ -1072,8 +1099,8 @@ function buildTerrain(){
     pos.setZ(i, groundH(x,-z));
   }
   g.computeVertexNormals();
-  const {map,bump}=makeGroundTexture(P().id);
-  terrain=new THREE.Mesh(g,new THREE.MeshPhongMaterial({color:0x8a5a33,map:map,bumpMap:bump,bumpScale:0.45,shininess:4,specular:0x1c1c1c}));
+  const {map,bump,normal}=makeGroundTexture(P().id);
+  terrain=new THREE.Mesh(g,new THREE.MeshPhongMaterial({color:0x8a5a33,map:map,bumpMap:bump,bumpScale:0.45,normalMap:normal,normalScale:new THREE.Vector2(0.8,0.8),shininess:4,specular:0x1c1c1c}));
   terrain.rotation.x=-Math.PI/2;
   terrain.receiveShadow=true;
   worldGroup.add(terrain);
@@ -1895,7 +1922,7 @@ function disposeObject(object){
     for(const material of Array.isArray(o.material)?o.material:[o.material]){
       if(!material) continue;
       glowMats.delete(material);
-      for(const texture of [material.map,material.bumpMap]){
+      for(const texture of [material.map,material.bumpMap,material.normalMap]){
         if(texture&&!texture.shared) texture.dispose();
       }
       material.dispose();
