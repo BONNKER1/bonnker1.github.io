@@ -793,7 +793,7 @@ let scanTarget=null, biomeEffects=[];
 let rover=null, roverMounted=false, roverSpeed=0, expeditionSites=[], trackedSignal=0, waypoint=null;
 let expeditionDialog=null, expeditionReturnFocus=null;
 let cannon=null, cannonMode=false, aimRing=null, shots=[], craters=[];
-let mobs=[], mobTimer=60, visFrame=0;
+let mobs=[], mobTimer=60, visFrame=0, tracks=[];
 
 function initThree(){
   const canvas=document.getElementById('gl');
@@ -1742,7 +1742,28 @@ function updateRover(dt){
   astronaut.position.copy(pos); astronaut.rotation.y=mesh.rotation.y;
   const dist=Math.hypot(pos.x-startX,pos.z-startZ);
   for(const wheel of wheels) wheel.rotation.x+=dist/0.46;
+  if(dist>0.01){
+    rover.trackAccum=(rover.trackAccum||0)+dist;
+    if(rover.trackAccum>0.5){
+      rover.trackAccum=0;
+      const yawT=mesh.rotation.y, gy=groundH(pos.x,pos.z)+0.04;
+      for(const side of [-1,1]){
+        const trk=new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.9),new THREE.MeshBasicMaterial({color:0x2a1f14,transparent:true,opacity:0.35,depthWrite:false}));
+        trk.rotation.x=-Math.PI/2; trk.rotation.z=-yawT;
+        trk.position.set(pos.x+Math.cos(yawT)*side*1.17,gy,pos.z-Math.sin(yawT)*side*1.17);
+        worldGroup.add(trk); tracks.push({m:trk,life:14});
+      }
+      while(tracks.length>120){ const old=tracks.shift(); removeWorldObject(old.m); }
+    }
+  }
   if(moving&&!charging) rover.charge=Math.max(0,rover.charge-dist*0.26);
+}
+function updateTracks(dt){
+  for(let i=tracks.length-1;i>=0;i--){
+    const t=tracks[i]; t.life-=dt;
+    t.m.material.opacity=Math.max(0,Math.min(0.35,t.life*0.03));
+    if(t.life<=0){ removeWorldObject(t.m); tracks.splice(i,1); }
+  }
 }
 function buildCrystalNode(x,z,amount,rare=false){
   const g=new THREE.Group();
@@ -2009,7 +2030,7 @@ function clearWorld(){
   scanTarget=null; biomeEffects=[];
   buildMode=null; activeBuildingRef=null;
   rover=null; roverMounted=false; roverSpeed=0; waypoint=null; expeditionSites=[];
-  cannon=null; cannonMode=false; aimRing=null; shots=[]; craters=[]; mobs=[]; mobTimer=60;
+  cannon=null; cannonMode=false; aimRing=null; shots=[]; craters=[]; mobs=[]; mobTimer=60; tracks=[];
   glowMats=new Set();
 }
 function surfaceWaterHeight(p){ return -1.9+clamp(p.water,0,100)*0.0175; }
@@ -3270,7 +3291,7 @@ function animate(){
           if(!roverMounted) updateAstronaut(dt);
         }
         updateMeteors(dt); updateSupplyPods(dt); updateMonoliths(dt);
-        updateScanWaves(dt); updateDrones(dt); updateCaches(dt); updateCannon(dt); updateMobs(dt);
+        updateScanWaves(dt); updateDrones(dt); updateCaches(dt); updateCannon(dt); updateMobs(dt); updateTracks(dt);
       }
       updateBuildings(dt); updateParticles(dt); updateLasers(dt); updateClouds(dt); updateBiomeLife(dt);
       updateExpeditionSites();
