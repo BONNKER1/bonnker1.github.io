@@ -3237,6 +3237,7 @@ function openUpgrade(target){
   document.getElementById('upg-title').textContent=def.label+' — ур.'+lv+(b&&b.damaged?' (⚠️ ПОВРЕЖДЕНО)':'');
   const adj=b?calcAdjacency(type,b.x,b.z):{hint:''};
   document.getElementById('upg-text').innerHTML=def.desc+'<br>Множитель: <b>×'+bl(type).toFixed(1)+'</b>'+(lv<3?' · След.: <b>×'+(bl(type)+0.5).toFixed(1)+'</b>':' · <b>MAX</b>')+
+    (b?'<br>❤️ Прочность: <b>'+Math.round(b.hp||0)+' / '+Math.round(b.maxHp||0)+'</b>':'')+
     (adj.hint?'<br><span style="color:#4ade80">✨ Синергия: '+adj.hint+'</span>':'');
   const dis=(lv>=3||!canAfford(cost))?'disabled':'';
   let btns='';
