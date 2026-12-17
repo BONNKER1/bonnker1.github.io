@@ -3,7 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Белёвская пастила</title>
+<title>Белёвская пастила — испеки свою пастилу на мануфактуре</title>
+<meta name="description" content="Уютная игра о Белёвской пастильной мануфактуре: вырасти антоновку, испеки пастилу по рецепту 1888 года, нарежь её мокрым ножом и продай покупателям.">
+<meta name="theme-color" content="#1F5B3C">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231F5B3C'/%3E%3Crect x='10' y='18' width='44' height='28' rx='6' fill='%23E3A052'/%3E%3Crect x='10' y='27' width='44' height='5' fill='%23FFF3D8'/%3E%3Crect x='10' y='36' width='44' height='5' fill='%23FFF3D8'/%3E%3C/svg%3E">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; }
@@ -38,15 +41,45 @@ const GOAL = 1000;
 const PRICE_PASTILA = 25, PRICE_BREAD = 18, PRICE_BERRY_PASTILA = 35;
 const COST_TREE = 15, COST_WHEAT = 5;
 const MAX_WATER = 5;
+const STORE_URL = 'https://belevpastila.com/';
+const GAME_URL = 'https://bonnker1.github.io/games/pastila.html';
+
+// Фирменная палитра «Белёвской пастильной мануфактуры»: крем, золото, зелёная эмблема
+const BRAND = {
+  cream: '#FFF6E2', creamMid: '#F5E4BE', creamDark: '#E6CC98', parchment: '#FBF0D8',
+  gold: '#C99A2E', goldLight: '#F2D27A', goldDark: '#8A611E',
+  green: '#1F5B3C', greenDark: '#143D2A', greenLight: '#2F7A52', leaf: '#9CCB8A',
+  brown: '#5A3415', brownDark: '#3E2412', brownSoft: '#7A5638',
+  apple: '#8FBF3F', appleDark: '#5E8C25', appleLight: '#D7EB8E',
+  crust: '#E09A4C', crustLight: '#F0BE78', crustDark: '#B96D2A',
+  berry: '#D5677C', berryLight: '#EE9CAB', berryDark: '#A84358',
+  creamFill: '#FFF3D8', creamFillDark: '#EBD2A4',
+};
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
-const BTN_PLAY = { x: W / 2 - 115, y: 424, w: 230, h: 64 };
-const BTN_CONTINUE = { x: W / 2 - 105, y: 470, w: 210, h: 52 };
+const BTN_PLAY = { x: W / 2 - 135, y: 588, w: 270, h: 60 };
+const WIN_PANEL = { x: 170, y: 60, w: 940, h: 600 };
+const BTN_CONTINUE = { x: 210, y: 566, w: 390, h: 54 };
+const BTN_DOWNLOAD = { x: 630, y: 434, w: 214, h: 46 };
+const BTN_SHARE = { x: 856, y: 434, w: 214, h: 46 };
+const BTN_STORE = { x: 630, y: 492, w: 440, h: 36 };
+const PC_PREVIEW = { x: 630, y: 190, w: 440, h: 231 };
+const PC_W = 880, PC_H = 462;
 const BTN_RESUME = { x: W / 2 - 100, y: 352, w: 200, h: 50 };
 const MUTE_BTN = { x: 1222, y: 48, r: 21 };
 const PAUSE_BTN = { x: 1148, y: 48, r: 21 };
+
+// Мастерская нарезки: «мокрый нож» (мини-игра после готовой пастилы)
+const CUT_PANEL = { x: 270, y: 36, w: 740, h: 648 };
+const CUT_BOARD = { x: 512, y: 200, w: 470, h: 396 };
+const CUT_CX = CUT_BOARD.x + CUT_BOARD.w / 2;
+const CUT_CY = CUT_BOARD.y + 198;
+const CUT_HERO_S = 1.02;
+const CUT_DRAG_TOP = 300, CUT_DRAG_BOT = 496;
+const CUT_BOWL = { x: 392, y: 372, rx: 90, ry: 66 };
+const CUT_SKIP = { x: CUT_PANEL.x + CUT_PANEL.w - 154, y: CUT_PANEL.y + 24, w: 128, h: 34 };
 
 // Сенсорное управление
 const IS_TOUCH = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || navigator.maxTouchPoints > 0;
@@ -106,6 +139,730 @@ function mixColor(a, b, t) {
   return 'rgb(' + Math.round(lerp(A[0], B[0], t)) + ',' +
     Math.round(lerp(A[1], B[1], t)) + ',' +
     Math.round(lerp(A[2], B[2], t)) + ')';
+}
+
+// ============================================================
+// 2б. ФИРМЕННАЯ ГРАФИКА МАНУФАКТУРЫ
+// ============================================================
+function rrCtx(g, x, y, w, h, r) {
+  r = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+
+function textOn(g, str, x, y, font, fill, align = 'center', stroke = null, lw = 3) {
+  g.save();
+  g.font = font;
+  g.textAlign = align;
+  g.textBaseline = 'alphabetic';
+  if (stroke) {
+    g.strokeStyle = stroke;
+    g.lineWidth = lw;
+    g.lineJoin = 'round';
+    g.strokeText(str, x, y);
+  }
+  g.fillStyle = fill;
+  g.fillText(str, x, y);
+  g.restore();
+}
+
+function trackedText(g, str, x, y, font, fill, spacing = 2, align = 'center') {
+  g.save();
+  g.font = font;
+  g.fillStyle = fill;
+  g.textBaseline = 'alphabetic';
+  const chars = Array.from(str);
+  const widths = [];
+  let total = 0;
+  for (const ch of chars) {
+    const w = g.measureText(ch).width;
+    widths.push(w);
+    total += w + spacing;
+  }
+  total -= spacing;
+  let cx = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x;
+  g.textAlign = 'left';
+  for (let i = 0; i < chars.length; i++) {
+    g.fillText(chars[i], cx, y);
+    cx += widths[i] + spacing;
+  }
+  g.restore();
+}
+
+// Компактный брусок пастилы: 3 коржа + 2 кремовые прослойки + пудра
+function drawPastilaIcon(g, cx, cy, w, berry = false, rot = 0) {
+  const h = w * 0.62;
+  g.save();
+  g.translate(cx, cy);
+  if (rot) g.rotate(rot);
+  g.fillStyle = 'rgba(40,22,8,0.22)';
+  g.beginPath();
+  g.ellipse(0, h * 0.5, w * 0.46, h * 0.16, 0, 0, TAU);
+  g.fill();
+  const x0 = -w / 2, y0 = -h / 2, r = Math.max(1.5, h * 0.2);
+  rrCtx(g, x0, y0, w, h, r);
+  const cg = g.createLinearGradient(0, y0, 0, y0 + h);
+  if (berry) { cg.addColorStop(0, BRAND.berryLight); cg.addColorStop(0.5, BRAND.berry); cg.addColorStop(1, BRAND.berryDark); }
+  else { cg.addColorStop(0, BRAND.crustLight); cg.addColorStop(0.5, BRAND.crust); cg.addColorStop(1, BRAND.crustDark); }
+  g.fillStyle = cg;
+  g.fill();
+  g.save();
+  rrCtx(g, x0, y0, w, h, r);
+  g.clip();
+  const gap = h * 0.115;
+  const crust = (h - 2 * gap) / 3;
+  for (const off of [crust, crust * 2 + gap]) {
+    g.fillStyle = BRAND.creamFill;
+    g.fillRect(x0, y0 + off, w, gap);
+    g.fillStyle = 'rgba(150,95,40,0.22)';
+    g.fillRect(x0, y0 + off, w, Math.max(1, h * 0.04));
+    if (berry) {
+      g.fillStyle = 'rgba(201,79,101,0.8)';
+      for (let k = 0; k < 3; k++) {
+        g.beginPath();
+        g.arc(x0 + w * (0.2 + k * 0.28), y0 + off + gap * 0.58, Math.max(0.7, w * 0.02), 0, TAU);
+        g.fill();
+      }
+    }
+  }
+  g.fillStyle = 'rgba(255,255,255,0.88)';
+  for (const d of [[-0.34, -0.3], [-0.18, -0.2], [-0.02, -0.33], [0.14, -0.22], [0.3, -0.31], [0.4, -0.17], [-0.42, -0.15], [0.06, -0.12]]) {
+    g.beginPath();
+    g.arc(d[0] * w, d[1] * h, Math.max(0.8, w * 0.024), 0, TAU);
+    g.fill();
+  }
+  const hg = g.createLinearGradient(0, y0, 0, y0 + h * 0.36);
+  hg.addColorStop(0, 'rgba(255,255,255,0.3)');
+  hg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = hg;
+  g.fillRect(x0, y0, w, h * 0.36);
+  g.restore();
+  rrCtx(g, x0, y0, w, h, r);
+  g.strokeStyle = berry ? 'rgba(110,40,55,0.78)' : 'rgba(92,48,18,0.8)';
+  g.lineWidth = Math.max(1.1, w * 0.055);
+  g.stroke();
+  g.restore();
+}
+
+// Большой брусок в лёгком 3/4-ракурсе — для обложки, нарезки и открытки
+function drawPastilaHero(g, cx, cy, s, berry = false) {
+  g.save();
+  g.translate(cx, cy);
+  g.scale(s, s);
+  const sh = g.createRadialGradient(6, 92, 10, 6, 92, 200);
+  sh.addColorStop(0, 'rgba(30,15,5,0.34)');
+  sh.addColorStop(1, 'rgba(30,15,5,0)');
+  g.fillStyle = sh;
+  g.beginPath();
+  g.ellipse(6, 92, 205, 36, 0, 0, TAU);
+  g.fill();
+
+  const xL = -160, xR = 160, yT = -34, yB = 72, dx = 46, dy = -44;
+  const cTop = berry ? BRAND.berryLight : BRAND.crustLight;
+  const cMid = berry ? BRAND.berry : BRAND.crust;
+  const cDark = berry ? BRAND.berryDark : BRAND.crustDark;
+  const outline = berry ? 'rgba(105,38,54,0.72)' : 'rgba(90,46,18,0.74)';
+
+  // верхняя грань
+  g.beginPath();
+  g.moveTo(xL, yT); g.lineTo(xL + dx, yT + dy); g.lineTo(xR + dx, yT + dy); g.lineTo(xR, yT);
+  g.closePath();
+  const tg = g.createLinearGradient(0, yT + dy, 0, yT);
+  tg.addColorStop(0, cTop);
+  tg.addColorStop(1, cMid);
+  g.fillStyle = tg;
+  g.fill();
+  g.save();
+  g.clip();
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 86; i++) {
+    const u = rnd(), v = rnd();
+    g.fillStyle = 'rgba(255,255,255,' + (0.32 + rnd() * 0.55).toFixed(2) + ')';
+    g.beginPath();
+    g.arc(xL + v * (xR - xL) + u * dx, yT + u * dy, 1.2 + rnd() * 2.3, 0, TAU);
+    g.fill();
+  }
+  g.strokeStyle = 'rgba(255,255,255,0.22)';
+  g.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    const u = 0.15 + i * 0.2;
+    g.beginPath();
+    g.moveTo(xL + 24 + u * dx, yT + u * dy + 2);
+    g.lineTo(xR - 30 + u * dx, yT + u * dy - 8);
+    g.stroke();
+  }
+  g.restore();
+
+  // боковая грань
+  g.beginPath();
+  g.moveTo(xR, yT); g.lineTo(xR + dx, yT + dy); g.lineTo(xR + dx, yB + dy); g.lineTo(xR, yB);
+  g.closePath();
+  const sg = g.createLinearGradient(xR, 0, xR + dx, 0);
+  sg.addColorStop(0, cMid);
+  sg.addColorStop(1, cDark);
+  g.fillStyle = sg;
+  g.fill();
+  const Hf = yB - yT;
+  const gapH = Hf * 0.115;
+  const crustH = (Hf - 2 * gapH) / 3;
+  g.save();
+  g.clip();
+  for (const off of [crustH, crustH * 2 + gapH]) {
+    g.fillStyle = 'rgba(250,232,200,0.86)';
+    g.beginPath();
+    g.moveTo(xR, yT + off);
+    g.lineTo(xR + dx, yT + dy + off);
+    g.lineTo(xR + dx, yT + dy + off + gapH);
+    g.lineTo(xR, yT + off + gapH);
+    g.closePath();
+    g.fill();
+  }
+  g.restore();
+
+  // передняя грань
+  rrCtx(g, xL, yT, xR - xL, yB - yT, 12);
+  const fg = g.createLinearGradient(0, yT, 0, yB);
+  fg.addColorStop(0, cTop);
+  fg.addColorStop(0.45, cMid);
+  fg.addColorStop(1, cDark);
+  g.fillStyle = fg;
+  g.fill();
+  g.save();
+  rrCtx(g, xL, yT, xR - xL, yB - yT, 12);
+  g.clip();
+  for (const off of [crustH, crustH * 2 + gapH]) {
+    g.fillStyle = BRAND.creamFill;
+    g.fillRect(xL, yT + off, xR - xL, gapH);
+    g.fillStyle = 'rgba(150,95,40,0.2)';
+    g.fillRect(xL, yT + off, xR - xL, 3);
+    g.fillStyle = 'rgba(255,255,255,0.55)';
+    g.fillRect(xL, yT + off + gapH - 2, xR - xL, 2);
+    if (berry) {
+      g.fillStyle = 'rgba(201,79,101,0.62)';
+      for (let k = 0; k < 12; k++) {
+        g.beginPath();
+        g.arc(xL + 18 + k * 26 + (k % 2) * 7, yT + off + gapH * 0.5, 2.2, 0, TAU);
+        g.fill();
+      }
+    }
+  }
+  let sd2 = 19;
+  const rnd2 = () => (sd2 = (sd2 * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 48; i++) {
+    g.fillStyle = rnd2() < 0.5 ? 'rgba(120,60,20,0.15)' : 'rgba(255,235,190,0.22)';
+    g.beginPath();
+    g.arc(xL + 12 + rnd2() * (xR - xL - 24), yT + 8 + rnd2() * (yB - yT - 16), 1 + rnd2() * 1.8, 0, TAU);
+    g.fill();
+  }
+  g.fillStyle = 'rgba(255,240,200,0.35)';
+  g.fillRect(xL, yT, xR - xL, 4);
+  g.restore();
+
+  g.strokeStyle = outline;
+  g.lineWidth = 3;
+  g.lineJoin = 'round';
+  rrCtx(g, xL, yT, xR - xL, yB - yT, 12);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(xL, yT); g.lineTo(xL + dx, yT + dy); g.lineTo(xR + dx, yT + dy); g.lineTo(xR + dx, yB + dy); g.lineTo(xR, yB);
+  g.stroke();
+  for (const sp of [[-70, -58, 2.6], [30, -66, 2.2], [104, -50, 2.4], [-24, -42, 1.8]]) {
+    g.fillStyle = 'rgba(255,255,255,0.92)';
+    g.beginPath();
+    g.arc(sp[0], sp[1], sp[2], 0, TAU);
+    g.fill();
+  }
+  g.restore();
+}
+
+function drawAntonovka(g, cx, cy, r) {
+  g.save();
+  g.translate(cx, cy);
+  g.fillStyle = 'rgba(30,15,5,0.22)';
+  g.beginPath();
+  g.ellipse(4, r * 0.9, r * 0.9, r * 0.22, 0, 0, TAU);
+  g.fill();
+  const ag = g.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r * 1.15);
+  ag.addColorStop(0, '#DDF0A0');
+  ag.addColorStop(0.45, '#9FCB4A');
+  ag.addColorStop(1, '#5E8C25');
+  g.beginPath();
+  g.moveTo(0, -r * 0.72);
+  g.bezierCurveTo(r * 0.75, -r * 0.98, r * 1.08, -r * 0.12, r * 0.84, r * 0.44);
+  g.bezierCurveTo(r * 0.64, r * 0.96, r * 0.2, r * 1.0, 0, r * 0.86);
+  g.bezierCurveTo(-r * 0.2, r * 1.0, -r * 0.64, r * 0.96, -r * 0.84, r * 0.44);
+  g.bezierCurveTo(-r * 1.08, -r * 0.12, -r * 0.75, -r * 0.98, 0, -r * 0.72);
+  g.closePath();
+  g.fillStyle = ag;
+  g.fill();
+  g.strokeStyle = 'rgba(70,105,25,0.5)';
+  g.lineWidth = Math.max(1.2, r * 0.035);
+  g.stroke();
+  g.strokeStyle = 'rgba(80,120,30,0.28)';
+  g.lineWidth = Math.max(1, r * 0.03);
+  g.beginPath();
+  g.moveTo(-r * 0.28, -r * 0.5);
+  g.bezierCurveTo(-r * 0.62, 0, -r * 0.45, r * 0.55, -r * 0.12, r * 0.8);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(r * 0.28, -r * 0.5);
+  g.bezierCurveTo(r * 0.62, 0, r * 0.45, r * 0.55, r * 0.12, r * 0.8);
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.3)';
+  g.beginPath();
+  g.ellipse(-r * 0.38, -r * 0.3, r * 0.2, r * 0.32, -0.5, 0, TAU);
+  g.fill();
+  g.fillStyle = 'rgba(70,100,25,0.55)';
+  g.beginPath();
+  g.ellipse(0, -r * 0.68, r * 0.22, r * 0.08, 0, 0, TAU);
+  g.fill();
+  g.strokeStyle = '#6B4A2A';
+  g.lineWidth = Math.max(2, r * 0.09);
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(0, -r * 0.66);
+  g.quadraticCurveTo(r * 0.08, -r * 0.95, r * 0.2, -r * 1.12);
+  g.stroke();
+  g.save();
+  g.translate(r * 0.3, -r * 1.0);
+  g.rotate(-0.45);
+  const lg = g.createLinearGradient(-r * 0.4, 0, r * 0.4, 0);
+  lg.addColorStop(0, '#6FA83A');
+  lg.addColorStop(1, '#9CCB5A');
+  g.fillStyle = lg;
+  g.beginPath();
+  g.moveTo(-r * 0.42, 0);
+  g.bezierCurveTo(-r * 0.15, -r * 0.32, r * 0.22, -r * 0.28, r * 0.5, 0);
+  g.bezierCurveTo(r * 0.22, r * 0.25, -r * 0.15, r * 0.22, -r * 0.42, 0);
+  g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.35)';
+  g.lineWidth = Math.max(1, r * 0.025);
+  g.beginPath();
+  g.moveTo(-r * 0.38, 0);
+  g.lineTo(r * 0.44, 0);
+  g.stroke();
+  g.restore();
+  g.fillStyle = 'rgba(255,255,220,0.35)';
+  for (const d of [[-0.15, 0.1], [0.22, -0.05], [0.32, 0.3], [-0.3, 0.42], [0.05, 0.5]]) {
+    g.beginPath();
+    g.arc(d[0] * r, d[1] * r, Math.max(0.8, r * 0.03), 0, TAU);
+    g.fill();
+  }
+  g.restore();
+}
+
+function drawTeaCup(g, cx, cy, s, time = 0) {
+  g.save();
+  g.translate(cx, cy);
+  g.scale(s, s);
+  g.fillStyle = 'rgba(30,15,5,0.18)';
+  g.beginPath();
+  g.ellipse(0, 46, 78, 16, 0, 0, TAU);
+  g.fill();
+  const sg = g.createLinearGradient(0, 26, 0, 46);
+  sg.addColorStop(0, '#FFFDF6');
+  sg.addColorStop(1, '#DCC9A4');
+  g.fillStyle = sg;
+  g.beginPath();
+  g.ellipse(0, 34, 76, 19, 0, 0, TAU);
+  g.fill();
+  g.strokeStyle = BRAND.gold;
+  g.lineWidth = 2;
+  g.beginPath();
+  g.ellipse(0, 34, 72, 16, 0, 0, TAU);
+  g.stroke();
+  g.strokeStyle = '#F5EAD2';
+  g.lineWidth = 7;
+  g.beginPath();
+  g.ellipse(52, -6, 19, 22, 0.1, -Math.PI * 0.52, Math.PI * 0.52);
+  g.stroke();
+  g.strokeStyle = BRAND.gold;
+  g.lineWidth = 2;
+  g.beginPath();
+  g.ellipse(52, -6, 19, 22, 0.1, -Math.PI * 0.52, Math.PI * 0.52);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(-48, -30);
+  g.bezierCurveTo(-46, 8, -30, 28, 0, 30);
+  g.bezierCurveTo(30, 28, 46, 8, 48, -30);
+  g.closePath();
+  const cg = g.createLinearGradient(0, -30, 0, 30);
+  cg.addColorStop(0, '#FFFDF8');
+  cg.addColorStop(0.7, '#F6EAD0');
+  cg.addColorStop(1, '#DEC89F');
+  g.fillStyle = cg;
+  g.fill();
+  g.strokeStyle = 'rgba(130,95,50,0.45)';
+  g.lineWidth = 1.5;
+  g.stroke();
+  g.save();
+  g.beginPath();
+  g.moveTo(-48, -30);
+  g.bezierCurveTo(-46, 8, -30, 28, 0, 30);
+  g.bezierCurveTo(30, 28, 46, 8, 48, -30);
+  g.closePath();
+  g.clip();
+  const flowers = [[-22, 2, 5.5, '#E07A98'], [4, 10, 4.5, '#6D9DD1'], [24, -2, 4.2, '#E0A24A'], [-6, -10, 3.2, '#D96C8E']];
+  for (const f of flowers) {
+    g.fillStyle = '#7FA85A';
+    g.beginPath();
+    g.ellipse(f[0] + f[2], f[1] + f[2] * 0.5, f[2] * 1.2, f[2] * 0.5, 0.6, 0, TAU);
+    g.fill();
+    g.fillStyle = f[3];
+    for (let k = 0; k < 5; k++) {
+      const a = k * TAU / 5;
+      g.beginPath();
+      g.arc(f[0] + Math.cos(a) * f[2] * 0.6, f[1] + Math.sin(a) * f[2] * 0.6, f[2] * 0.5, 0, TAU);
+      g.fill();
+    }
+    g.fillStyle = '#FFE082';
+    g.beginPath();
+    g.arc(f[0], f[1], f[2] * 0.35, 0, TAU);
+    g.fill();
+  }
+  g.restore();
+  g.strokeStyle = BRAND.gold;
+  g.lineWidth = 3;
+  g.beginPath();
+  g.ellipse(0, -30, 48, 11, 0, 0, TAU);
+  g.stroke();
+  g.fillStyle = '#8B4A1E';
+  g.beginPath();
+  g.ellipse(0, -29, 43, 8.5, 0, 0, TAU);
+  g.fill();
+  g.fillStyle = 'rgba(255,220,170,0.4)';
+  g.beginPath();
+  g.ellipse(-12, -31, 15, 3, -0.1, 0, TAU);
+  g.fill();
+  const t = (time || 0) * 0.002;
+  g.strokeStyle = 'rgba(255,255,255,0.6)';
+  g.lineWidth = 3;
+  g.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const ph = t + i * 1.7;
+    const sx = -22 + i * 20, sy = -44;
+    g.beginPath();
+    g.moveTo(sx, sy);
+    g.bezierCurveTo(sx + Math.sin(ph) * 12, sy - 18, sx - Math.sin(ph + 0.8) * 12, sy - 34, sx + Math.sin(ph + 1.6) * 8, sy - 52);
+    g.globalAlpha = 0.34 + 0.24 * Math.sin(ph);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  g.restore();
+}
+
+function drawLaceDoily(g, cx, cy, rx, ry) {
+  g.save();
+  g.fillStyle = 'rgba(255,250,238,0.92)';
+  g.beginPath();
+  g.ellipse(cx, cy, rx, ry, 0, 0, TAU);
+  g.fill();
+  for (let i = 0; i < 28; i++) {
+    const a = i / 28 * TAU;
+    g.beginPath();
+    g.arc(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, Math.max(4, rx * 0.055), 0, TAU);
+    g.fill();
+  }
+  g.strokeStyle = 'rgba(190,160,120,0.4)';
+  g.lineWidth = 1.2;
+  g.beginPath();
+  g.ellipse(cx, cy, rx * 0.82, ry * 0.78, 0, 0, TAU);
+  g.stroke();
+  g.restore();
+}
+
+function drawWoodBoard(g, x, y, w, h, r, dark = false) {
+  g.save();
+  g.shadowColor = 'rgba(30,15,5,0.3)';
+  g.shadowBlur = 16;
+  g.shadowOffsetY = 6;
+  rrCtx(g, x, y, w, h, r);
+  const wg = g.createLinearGradient(0, y, 0, y + h);
+  if (dark) { wg.addColorStop(0, '#8A5A32'); wg.addColorStop(1, '#5E3A1E'); }
+  else { wg.addColorStop(0, '#C68A4E'); wg.addColorStop(1, '#9A6636'); }
+  g.fillStyle = wg;
+  g.fill();
+  g.restore();
+  g.save();
+  rrCtx(g, x, y, w, h, r);
+  g.clip();
+  const rows = Math.max(3, Math.round(h / 62));
+  for (let i = 1; i < rows; i++) {
+    const py = y + i * h / rows;
+    g.strokeStyle = 'rgba(70,38,15,0.22)';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(x, py);
+    g.lineTo(x + w, py);
+    g.stroke();
+    g.strokeStyle = 'rgba(255,225,180,0.16)';
+    g.beginPath();
+    g.moveTo(x, py + 2.5);
+    g.lineTo(x + w, py + 2.5);
+    g.stroke();
+  }
+  let s = 5;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  g.strokeStyle = 'rgba(80,45,18,0.12)';
+  g.lineWidth = 1.2;
+  for (let i = 0; i < 16; i++) {
+    const gx = x + rnd() * w, gy = y + rnd() * h, gl = 24 + rnd() * 70;
+    g.beginPath();
+    g.moveTo(gx, gy);
+    g.quadraticCurveTo(gx + gl / 2, gy + (rnd() - 0.5) * 8, gx + gl, gy + (rnd() - 0.5) * 4);
+    g.stroke();
+  }
+  g.restore();
+  g.strokeStyle = 'rgba(70,38,15,0.55)';
+  g.lineWidth = 3;
+  rrCtx(g, x + 1.5, y + 1.5, w - 3, h - 3, r);
+  g.stroke();
+  g.strokeStyle = 'rgba(255,230,190,0.25)';
+  g.lineWidth = 1.5;
+  rrCtx(g, x + 4, y + 4, w - 8, h - 8, Math.max(2, r - 3));
+  g.stroke();
+}
+
+function drawCornerFlourish(g, x, y, sx, sy, s) {
+  g.save();
+  g.translate(x, y);
+  g.scale(sx * s, sy * s);
+  g.strokeStyle = BRAND.gold;
+  g.fillStyle = BRAND.gold;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(6, 84);
+  g.bezierCurveTo(10, 46, 46, 10, 84, 6);
+  g.stroke();
+  g.lineWidth = 1.8;
+  g.beginPath();
+  g.moveTo(16, 90);
+  g.bezierCurveTo(18, 58, 58, 18, 90, 16);
+  g.stroke();
+  g.lineWidth = 2.4;
+  g.beginPath();
+  g.moveTo(34, 34);
+  g.bezierCurveTo(20, 38, 20, 58, 36, 56);
+  g.bezierCurveTo(48, 54, 46, 38, 34, 40);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(46, 28);
+  g.bezierCurveTo(56, 20, 68, 20, 74, 24);
+  g.bezierCurveTo(66, 32, 54, 34, 46, 28);
+  g.closePath();
+  g.fill();
+  g.beginPath();
+  g.arc(22, 22, 3, 0, TAU);
+  g.fill();
+  g.restore();
+}
+
+function drawOrnamentFrame(g, x, y, w, h, inset = 20, s = 0.9) {
+  g.save();
+  g.strokeStyle = BRAND.gold;
+  g.lineWidth = 3;
+  rrCtx(g, x + inset, y + inset, w - inset * 2, h - inset * 2, 14);
+  g.stroke();
+  g.strokeStyle = 'rgba(201,154,46,0.75)';
+  g.lineWidth = 1.2;
+  rrCtx(g, x + inset + 8, y + inset + 8, w - inset * 2 - 16, h - inset * 2 - 16, 10);
+  g.stroke();
+  const c = inset + 8;
+  drawCornerFlourish(g, x + c, y + c, 1, 1, s);
+  drawCornerFlourish(g, x + w - c, y + c, -1, 1, s);
+  drawCornerFlourish(g, x + c, y + h - c, 1, -1, s);
+  drawCornerFlourish(g, x + w - c, y + h - c, -1, -1, s);
+  g.restore();
+}
+
+function drawPlaid(g, x, y, w, h, step = 32, alpha = 0.1) {
+  g.save();
+  g.beginPath();
+  g.rect(x, y, w, h);
+  g.clip();
+  for (let px = x; px <= x + w + step; px += step) {
+    g.strokeStyle = 'rgba(168,120,58,' + alpha.toFixed(3) + ')';
+    g.lineWidth = (Math.round((px - x) / step) % 4 === 0) ? 2 : 1;
+    g.beginPath();
+    g.moveTo(px, y);
+    g.lineTo(px, y + h);
+    g.stroke();
+  }
+  for (let py = y; py <= y + h + step; py += step) {
+    g.strokeStyle = 'rgba(168,120,58,' + alpha.toFixed(3) + ')';
+    g.lineWidth = (Math.round((py - y) / step) % 4 === 0) ? 2 : 1;
+    g.beginPath();
+    g.moveTo(x, py);
+    g.lineTo(x + w, py);
+    g.stroke();
+  }
+  g.restore();
+}
+
+function drawEmblem(g, cx, cy, w, h) {
+  g.save();
+  g.shadowColor = 'rgba(40,20,5,0.32)';
+  g.shadowBlur = 10;
+  g.shadowOffsetY = 3;
+  const eg = g.createLinearGradient(0, cy - h / 2, 0, cy + h / 2);
+  eg.addColorStop(0, '#2E7D50');
+  eg.addColorStop(1, '#16432F');
+  g.beginPath();
+  g.ellipse(cx, cy, w / 2, h / 2, 0, 0, TAU);
+  g.fillStyle = eg;
+  g.fill();
+  g.restore();
+  g.save();
+  g.strokeStyle = BRAND.goldLight;
+  g.lineWidth = Math.max(2, h * 0.04);
+  g.beginPath();
+  g.ellipse(cx, cy, w / 2 - 2, h / 2 - 2, 0, 0, TAU);
+  g.stroke();
+  g.strokeStyle = 'rgba(255,246,226,0.5)';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.ellipse(cx, cy, w / 2 - 8, h / 2 - 8, 0, 0, TAU);
+  g.stroke();
+  g.fillStyle = BRAND.leaf;
+  g.beginPath();
+  g.ellipse(cx - w / 2 + 22, cy, 11, 4, -0.7, 0, TAU);
+  g.fill();
+  g.beginPath();
+  g.ellipse(cx + w / 2 - 22, cy, 11, 4, 0.7, 0, TAU);
+  g.fill();
+  g.fillStyle = BRAND.appleLight;
+  g.beginPath();
+  g.arc(cx - w / 2 + 34, cy, 4.5, 0, TAU);
+  g.fill();
+  g.beginPath();
+  g.arc(cx + w / 2 - 34, cy, 4.5, 0, TAU);
+  g.fill();
+  const fs1 = Math.max(11, h * 0.27), fs2 = Math.max(7.5, h * 0.16);
+  textOn(g, 'БЕЛЁВСКАЯ', cx, cy - h * 0.05, 'bold ' + fs1 + 'px Georgia', '#FFF6E2', 'center');
+  trackedText(g, 'ПАСТИЛЬНАЯ МАНУФАКТУРА', cx, cy + h * 0.27, 'bold ' + fs2 + 'px Georgia', '#F2D27A', Math.max(0.5, fs2 * 0.08), 'center');
+  g.restore();
+}
+
+function drawGoodIcon(g, key, cx, cy, size, rot = 0) {
+  if (key === 'pastila') drawPastilaIcon(g, cx, cy, size, false, rot);
+  else if (key === 'berryPastila') drawPastilaIcon(g, cx, cy, size, true, rot);
+  else if (key === 'bread') {
+    g.save();
+    g.font = Math.round(size * 0.92) + 'px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#4A2C14';
+    g.fillText('🍞', cx, cy + 1);
+    g.restore();
+  }
+}
+
+// Рисованный значок для «летящих» товаров и полок: пастила — фирменный брусок, остальное — emoji
+function drawProduceGlyph(g, token, cx, cy, size, rot = 0) {
+  if (token === 'pastila' || token === 'berryPastila') {
+    drawPastilaIcon(g, cx, cy, size, token === 'berryPastila', rot);
+    return;
+  }
+  if (token === 'bread') { drawGoodIcon(g, 'bread', cx, cy, size, rot); return; }
+  g.save();
+  g.font = Math.round(size * 0.94) + 'px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(token, cx, cy + 1);
+  g.restore();
+}
+
+function pluralRu(n, forms) {
+  const n10 = n % 10, n100 = n % 100;
+  if (n10 === 1 && n100 !== 11) return forms[0];
+  if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return forms[1];
+  return forms[2];
+}
+
+function goodQty(key, n) {
+  const g = GOODS[key];
+  return n + ' ' + (g ? pluralRu(n, g.forms) : key);
+}
+
+// Ширина «фишек» заказа в облачке покупателя (иконка + количество)
+function wishChipWidth(key, count) {
+  ctx.save();
+  ctx.font = 'bold 15px Georgia';
+  const cw = ctx.measureText(String(count)).width;
+  ctx.restore();
+  return cw + 4 + (key === 'bread' ? 18 : 24);
+}
+
+// Строка заказа в облачке: «1 [брусок пастилы] + 2 [хлеб]» — пастила нарисована, а не emoji
+function drawWishChips(needs, cx, cy) {
+  const keys = Object.keys(needs);
+  let total = 0;
+  const widths = keys.map(k => {
+    const w = wishChipWidth(k, needs[k]);
+    total += w;
+    return w;
+  });
+  const sep = 16;
+  total += sep * Math.max(0, keys.length - 1);
+  let x = cx - total / 2;
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  keys.forEach((k, i) => {
+    const label = String(needs[k]);
+    textAt(label, x, cy, 'bold 15px Georgia', '#3E2412', 'left');
+    ctx.font = 'bold 15px Georgia';
+    const lw = ctx.measureText(label).width;
+    if (k === 'bread') drawGoodIcon(ctx, 'bread', x + lw + 4 + 8, cy - 2, 19);
+    else drawPastilaIcon(ctx, x + lw + 4 + 11, cy - 2, 22, k === 'berryPastila');
+    x += widths[i];
+    if (i < keys.length - 1) {
+      textAt('+', x + sep / 2, cy, 'bold 13px Georgia', 'rgba(93,58,34,0.7)', 'center');
+      x += sep;
+    }
+  });
+  ctx.restore();
+}
+
+function drawBrandButton(b, label, o = {}) {
+  const hover = hitRect(mouse.x, mouse.y, b);
+  const variant = o.variant || 'green';
+  const radius = o.radius !== undefined ? o.radius : b.h / 2;
+  const fs = o.size || 19;
+  ctx.save();
+  ctx.shadowColor = variant === 'green' ? 'rgba(20,45,30,0.38)' : 'rgba(90,52,21,0.25)';
+  ctx.shadowBlur = hover ? 22 : 12;
+  ctx.shadowOffsetY = hover ? 5 : 3;
+  rr(b.x, b.y, b.w, b.h, radius);
+  const g = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
+  if (variant === 'green') {
+    g.addColorStop(0, hover ? '#3D9165' : '#2E7D50');
+    g.addColorStop(1, hover ? '#256E4E' : '#184B34');
+  } else if (variant === 'cream') {
+    g.addColorStop(0, hover ? '#FFFBF0' : '#FBF1DB');
+    g.addColorStop(1, hover ? '#F7E7C4' : '#EAD3A5');
+  } else {
+    g.addColorStop(0, hover ? '#EFC55C' : '#DDAF43');
+    g.addColorStop(1, hover ? '#CF9B31' : '#B78826');
+  }
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.restore();
+  rr(b.x, b.y, b.w, b.h, radius);
+  ctx.strokeStyle = variant === 'green' ? BRAND.goldLight : (variant === 'cream' ? 'rgba(138,97,30,0.85)' : '#FFF1C2');
+  ctx.lineWidth = variant === 'green' ? 2.2 : 1.8;
+  ctx.stroke();
+  const fill = variant === 'cream' ? '#23573A' : (variant === 'gold' ? '#3E2412' : '#FFF6E2');
+  const ty = b.y + b.h / 2 + fs * 0.34;
+  textAt(label, b.x + b.w / 2, ty, 'bold ' + fs + 'px Georgia', fill);
 }
 
 // ============================================================
@@ -194,6 +951,8 @@ const sfx = {
   error() { tone(170, 0.16, 'triangle', 0.055, 0, 130); },
   success() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i === 3 ? 0.55 : 0.16, 'sine', 0.1, i * 0.11)); },
   sell() { this.coin(); noiseBurst(0.08, 0.03, 2500, 1); },
+  dip() { noiseBurst(0.26, 0.045, 1400, 1.1); tone(380, 0.2, 'sine', 0.05, 0.02, 240); },
+  slice() { noiseBurst(0.15, 0.05, 3000, 0.8); tone(880, 0.12, 'triangle', 0.05, 0.03, 1320); },
 };
 
 // ============================================================
@@ -220,9 +979,11 @@ const state = {
   totalPastila: 0,
   totalBerryPastila: 0,
   totalBread: 0,
+  totalServed: 0,
 };
 
-const PRODUCE_ICON = { pastila: '🍬', berryPastila: '🍬', flour: '🥣', bread: '🍞' };
+// Токены для рисованных фирменных значков (пастилу рисуем, а не берём emoji)
+const PRODUCE_ICON = { pastila: 'pastila', berryPastila: 'berryPastila', flour: '🥣', bread: '🍞' };
 const PRODUCE_NAME = { pastila: 'пастила', berryPastila: 'ягодная пастила', flour: 'мука', bread: 'хлеб' };
 
 // ============================================================
@@ -234,7 +995,7 @@ const HUD_SLOTS = [
   { key: 'berries', icon: '🍓', x: 270, color: '#F06292' },
   { key: 'wheat', icon: '🌾', x: 380, color: '#FBC02D' },
   { key: 'flour', icon: '🥣', x: 490, color: '#E8E2D8' },
-  { key: 'pastila', icon: '🍬', x: 600, color: '#F48FB1' },
+  { key: 'pastila', icon: 'pastila', x: 600, color: '#E0A24A' },
   { key: 'bread', icon: '🍞', x: 710, color: '#FFB74D' },
   { key: 'water', icon: '💧', x: 820, color: '#81D4FA' },
 ];
@@ -311,7 +1072,7 @@ for (const wy of WHEAT_ROWS) {
 
 const stations = {
   pastila: {
-    name: 'pastila', label: 'Пастильня', icon: '🍬',
+    name: 'pastila', label: 'Пастильня', icon: 'pastila',
     x: 390, y: 105, w: 260, h: 195,
     inProgress: false, progress: 0, duration: 1.5,
     needs: { apples: 3 }, produces: 'pastila',
@@ -355,9 +1116,9 @@ const cat = { x: 510, y: 658, friend: false, collectTimer: 5, petBoost: 0, hop: 
 
 // Покупатели на ярмарке: приходят с пожеланием, что и сколько купить
 const GOODS = {
-  pastila: { icon: '🍬', name: 'пастила' },
-  berryPastila: { icon: '🍓🍬', name: 'ягодная пастила' },
-  bread: { icon: '🍞', name: 'хлеб' },
+  pastila: { icon: 'pastila', name: 'пастила', forms: ['пастила', 'пастилы', 'пастил'] },
+  berryPastila: { icon: 'berryPastila', name: 'ягодная пастила', forms: ['ягодная пастила', 'ягодные пастилы', 'ягодных пастил'] },
+  bread: { icon: '🍞', name: 'хлеб', forms: ['хлеб', 'хлеба', 'хлебов'] },
 };
 const CUSTOMER_SPOTS = [
   { x: 1090, y: 652 },
@@ -397,8 +1158,8 @@ let shopOpen = false;
 
 // Рецепты пастильни
 const RECIPES = [
-  { id: 'classic', icon: '🍬', name: 'Классическая', needs: { apples: 3 }, out: 1, produce: 'pastila', price: PRICE_PASTILA, desc: 'Нежная яблочная — как у бабушки' },
-  { id: 'berry', icon: '🍓', name: 'Ягодная', needs: { apples: 2, berries: 2 }, out: 1, produce: 'berryPastila', price: PRICE_BERRY_PASTILA, desc: 'Румяная, с лесной земляникой' },
+  { id: 'classic', icon: 'pastila', name: 'Классическая', needs: { apples: 3 }, out: 1, produce: 'pastila', price: PRICE_PASTILA, desc: 'Рецепт 1888: антоновка и пудра' },
+  { id: 'berry', icon: 'berryPastila', name: 'Ягодная', needs: { apples: 2, berries: 2 }, out: 1, produce: 'berryPastila', price: PRICE_BERRY_PASTILA, desc: 'С лесной земляникой и пудрой' },
 ];
 let recipeMode = 'classic';
 let recipeOpen = false;
@@ -507,6 +1268,17 @@ document.addEventListener('keydown', e => {
   keys[k] = true;
   if (e.repeat) return;
   if (k === 'm') { toggleMute(); return; }
+  if (cutGame.active) {
+    e.preventDefault();
+    if (k === 'escape') { finishCutGame(false); return; }
+    if (k === 'enter' || k === ' ') {
+      if (!cutGame.wet) wetKnife();
+      else if (!cutGame.finishing) finishCutGame(true);
+      return;
+    }
+    if (k === 'e' && !cutGame.wet) wetKnife();
+    return;
+  }
   if (!state.started) {
     if (k === 'enter' || k === ' ') startGame();
     return;
@@ -540,6 +1312,11 @@ canvas.addEventListener('mousemove', e => {
   const p = toCanvas(e);
   mouse.x = p.x;
   mouse.y = p.y;
+  if (cutGame.active) {
+    if (cutMouseDown && cutGame.wet) moveCutDrag(p.x, p.y);
+    canvas.style.cursor = isPointerTarget(p.x, p.y) ? 'pointer' : (cutGame.wet && !cutGame.finishing ? 'crosshair' : 'default');
+    return;
+  }
   canvas.style.cursor = isPointerTarget(p.x, p.y) ? 'pointer' : 'default';
 });
 
@@ -548,9 +1325,41 @@ canvas.addEventListener('mouseleave', () => {
   mouse.y = -100;
 });
 
+canvas.addEventListener('mousedown', e => {
+  if (e.button !== 0 || !cutGame.active) return;
+  initAudio();
+  const p = toCanvas(e);
+  mouse.x = p.x;
+  mouse.y = p.y;
+  if (cutGame.finishing) return;
+  if (hitRect(p.x, p.y, CUT_SKIP)) return;
+  if (!cutGame.wet) return;
+  if (beginCutDrag(p.x, p.y)) {
+    cutMouseDown = true;
+    cutIgnoreClickUntil = performance.now() + 450;
+    e.preventDefault();
+  }
+});
+
+window.addEventListener('mousemove', e => {
+  if (!cutGame.active || !cutMouseDown) return;
+  const p = toCanvas(e);
+  mouse.x = p.x;
+  mouse.y = p.y;
+  moveCutDrag(p.x, p.y);
+});
+
+window.addEventListener('mouseup', () => {
+  if (!cutMouseDown) return;
+  cutMouseDown = false;
+  cutIgnoreClickUntil = performance.now() + 380;
+  if (cutGame.active) endCutDrag();
+});
+
 canvas.addEventListener('click', e => {
   // на сенсоре мир уже обработан в pointerdown
   if (performance.now() - lastTouchTime < 700) return;
+  if (performance.now() < cutIgnoreClickUntil) return;
   initAudio();
   const p = toCanvas(e);
   mouse.x = p.x;
@@ -567,12 +1376,25 @@ canvas.addEventListener('pointerdown', e => {
   lastTouchTime = performance.now();
   const p = toCanvas(e);
 
+  if (cutGame.active) {
+    e.preventDefault();
+    mouse.x = p.x;
+    mouse.y = p.y;
+    if (cutGame.finishing) return;
+    if (hitRect(p.x, p.y, CUT_SKIP)) { finishCutGame(false); return; }
+    if (!cutGame.wet) { handleClick(p.x, p.y); return; }
+    if (beginCutDrag(p.x, p.y)) cutGame.pointerId = e.pointerId;
+    return;
+  }
   if (!state.started) {
     if (hitRect(p.x, p.y, BTN_PLAY)) startGame();
     return;
   }
   if (state.showWin) {
-    if (hitRect(p.x, p.y, BTN_CONTINUE)) closeWin();
+    e.preventDefault();
+    mouse.x = p.x;
+    mouse.y = p.y;
+    handleClick(p.x, p.y);
     return;
   }
   if (state.paused) {
@@ -600,6 +1422,14 @@ canvas.addEventListener('pointerdown', e => {
 });
 
 canvas.addEventListener('pointermove', e => {
+  if (cutGame.active) {
+    if (cutGame.dragging && cutGame.pointerId === e.pointerId && e.pointerType === 'touch') {
+      const p = toCanvas(e);
+      moveCutDrag(p.x, p.y);
+      e.preventDefault();
+    }
+    return;
+  }
   if (e.pointerType !== 'touch' || joy.id !== e.pointerId) return;
   const p = toCanvas(e);
   let dx = p.x - JOY.x;
@@ -612,6 +1442,13 @@ canvas.addEventListener('pointermove', e => {
 });
 
 function endTouch(e) {
+  if (cutGame.active) {
+    if (cutGame.pointerId === e.pointerId) {
+      cutGame.pointerId = null;
+      endCutDrag();
+    }
+    return;
+  }
   if (joy.id === e.pointerId) {
     joy.id = null;
     joy.dx = 0;
@@ -709,14 +1546,14 @@ function startGame() {
   if (state.started) return;
   state.started = true;
   sfx.click();
-  addToast('Добро пожаловать в Белёв!');
+  addToast('Добро пожаловать в Белёв — город пастилы!');
   spawnSparkles(player.x, player.y - 20, 12, '#FFD54F');
 }
 
 function closeWin() {
   state.showWin = false;
   sfx.click();
-  addToast('Продолжаем хозяйствовать 🍬');
+  addToast('Продолжаем хозяйствовать — ярмарка ждёт!');
 }
 
 function gain(key, amount, x, y, icon) {
@@ -786,9 +1623,19 @@ function collectWater() {
 }
 
 // ---------- Покупатели и их пожелания ----------
+function wishChipRowWidth(needs) {
+  const keys = Object.keys(needs);
+  let total = 0;
+  for (let i = 0; i < keys.length; i++) {
+    total += wishChipWidth(keys[i], needs[keys[i]]);
+    if (i > 0) total += 16;
+  }
+  return total;
+}
+
 function wishText(needs) {
   const parts = [];
-  for (const k in needs) parts.push(needs[k] + ' ' + (GOODS[k] ? GOODS[k].icon : ''));
+  for (const k in needs) parts.push(goodQty(k, needs[k]));
   return parts.join(' + ');
 }
 
@@ -796,7 +1643,7 @@ function missingWishText(needs) {
   const parts = [];
   for (const k in needs) {
     const lack = needs[k] - state[k];
-    if (lack > 0) parts.push(lack + ' ' + (GOODS[k] ? GOODS[k].icon : ''));
+    if (lack > 0) parts.push(goodQty(k, lack));
   }
   return parts.join(', ');
 }
@@ -832,13 +1679,13 @@ function makeWish() {
 function measureCustomerBubble(c) {
   ctx.save();
   ctx.font = 'bold 14px Georgia';
-  const w1 = ctx.measureText(wishText(c.needs)).width;
+  const w1 = wishChipRowWidth(c.needs);
   ctx.font = 'bold 11px "Segoe UI", sans-serif';
-  const w2 = ctx.measureText(c.icon + ' ' + c.short).width + 10;
+  const w2 = ctx.measureText(c.icon + ' ' + c.short).width + 18;
   ctx.font = 'bold 12px Georgia';
   const w3 = ctx.measureText('✓ 💰 ' + c.reward + ' ₽').width + 8;
   ctx.restore();
-  c.bubbleW = clamp(Math.ceil(Math.max(w1, w2, w3) + 26), 106, 152);
+  c.bubbleW = clamp(Math.ceil(Math.max(w1, w2, w3) + 26), 106, 164);
   c.bubbleH = 64;
 }
 
@@ -940,6 +1787,7 @@ function serveCustomer(c) {
   }
   state.money += c.reward;
   state.totalEarned += c.reward;
+  state.totalServed++;
   pulseSlot('money', '+' + c.reward);
   spawnFlyItem('💰', c.x, c.y - 74, 'money');
   spawnCoins(c.x, c.y - 52, 12);
@@ -1134,8 +1982,10 @@ function startStation(st, recipe) {
   squash(st, 0.12);
   sfx.bake();
   spawnText(st.x + st.w / 2, st.y + 46, '−' + needsLabel(needs), '#FFCCBC');
-  if (recipe && recipe.id === 'berry') addToast('🍓 Пастильня: ягодная пастила начата!');
-  else addToast(st.icon + ' ' + st.label + ': начали!');
+  if (recipe && recipe.id === 'berry') addToast('Пастильня: ягодная пастила начата!');
+  else if (st.name === 'pastila') addToast('Пастильня: классическая пастила начата!');
+  else if (st.name === 'mill') addToast('Мельница: мука мелится!');
+  else addToast('Пекарня: хлеб в печи!');
 }
 
 function interactStation(st) {
@@ -1184,7 +2034,7 @@ function toggleRecipeMode() {
   }
   recipeMode = recipeMode === 'classic' ? 'berry' : 'classic';
   sfx.click();
-  addToast(recipeMode === 'berry' ? '🍓 Рецепт: ягодная пастила (2 🍎 + 2 🍓)' : '🍬 Рецепт: классическая пастила (3 🍎)');
+  addToast(recipeMode === 'berry' ? 'Рецепт: ягодная пастила (2 🍎 + 2 🍓)' : 'Рецепт: классическая пастила по-белёвски (3 🍎)');
 }
 
 function completeStation(st) {
@@ -1198,11 +2048,14 @@ function completeStation(st) {
   if (key === 'berryPastila') state.totalBerryPastila += n;
   if (key === 'bread') state.totalBread += n;
   spawnSparkles(st.x + st.w / 2, st.y + st.h / 2, 14, '#FFD54F');
-  spawnText(st.x + st.w / 2, st.y + 40, '+' + n + ' ' + icon, key === 'berryPastila' ? '#F8BBD0' : '#FFF3D6');
+  const productName = (key === 'pastila' || key === 'berryPastila') ? (key === 'berryPastila' ? 'ягодная пастила' : 'классическая пастила') : PRODUCE_NAME[key];
+  spawnText(st.x + st.w / 2, st.y + 40, '+' + n + ' ' + (key === 'pastila' || key === 'berryPastila' ? 'пастила' : PRODUCE_NAME[key]), key === 'berryPastila' ? '#F8BBD0' : '#FFF3D6');
   squash(st, 0.16);
   shake = Math.max(shake, 1.5);
   sfx.done();
-  addToast(icon + ' Готово: ' + (n > 1 ? n + ' ' : '') + PRODUCE_NAME[key]);
+  const doneWord = key === 'flour' ? 'Готово' : 'Готова';
+  addToast((n > 1 ? n + ' ' : '') + (key === 'pastila' || key === 'berryPastila' ? productName : PRODUCE_NAME[key]) + (doneWord === 'Готово' ? ' — готово!' : ' — готова!'));
+  if (key === 'pastila' || key === 'berryPastila') startCutGame(key);
 }
 
 function sellGoods() {
@@ -1232,9 +2085,9 @@ function sellGoods() {
   sfx.sell();
   shake = Math.max(shake, 2);
   const sold = [];
-  if (soldPastila) sold.push('🍬×' + soldPastila);
-  if (soldBerry) sold.push('🍓🍬×' + soldBerry);
-  if (soldBread) sold.push('🍞×' + soldBread);
+  if (soldPastila) sold.push('пастила×' + soldPastila);
+  if (soldBerry) sold.push('ягодная×' + soldBerry);
+  if (soldBread) sold.push('хлеб×' + soldBread);
   addToast('💰 ' + sold.join(' ') + ' → ' + total + ' ₽' + (nightBonus ? ' (🌙 +' + nightBonus + ')' : ''));
   checkWin();
 }
@@ -1243,6 +2096,9 @@ function checkWin() {
   if (state.won || state.money < GOAL) return;
   state.won = true;
   state.showWin = true;
+  postcardCache = null;
+  winMsg = '';
+  winMsgTimer = 0;
   sfx.success();
   spawnConfetti();
   for (let i = 0; i < 4; i++) spawnSparkles(W / 2 + rand(-80, 80), H / 2 + rand(-60, 60), 18, '#FFD54F');
@@ -1414,7 +2270,15 @@ function tryInteract() {
 
 function isPointerTarget(x, y) {
   if (!state.started) return hitRect(x, y, BTN_PLAY);
-  if (state.showWin) return hitRect(x, y, BTN_CONTINUE);
+  if (cutGame.active) {
+    if (hitRect(x, y, CUT_SKIP)) return true;
+    if (!cutGame.wet) return hitCutBowl(x, y);
+    return Math.abs(x - CUT_CX) <= 112 && y >= CUT_DRAG_TOP - 74 && y <= CUT_DRAG_TOP + 60;
+  }
+  if (state.showWin) {
+    return hitRect(x, y, BTN_CONTINUE) || hitRect(x, y, BTN_DOWNLOAD) ||
+      hitRect(x, y, BTN_SHARE) || hitRect(x, y, BTN_STORE);
+  }
   if (state.paused) return hitRect(x, y, BTN_RESUME);
   if (recipeOpen) {
     if (hitRect(x, y, RECIPE_CLOSE)) return true;
@@ -1440,8 +2304,22 @@ function handleClick(x, y) {
     if (hitRect(x, y, BTN_PLAY)) startGame();
     return;
   }
+  if (cutGame.active) {
+    if (cutGame.finishing) return;
+    if (hitRect(x, y, CUT_SKIP)) { finishCutGame(false); return; }
+    if (!cutGame.wet) {
+      if (hitCutBowl(x, y)) { wetKnife(); return; }
+      cutGame.message = 'Сначала обмакни нож в миску с водой — нажми на миску слева';
+      sfx.error();
+      return;
+    }
+    return;
+  }
   if (state.showWin) {
-    if (hitRect(x, y, BTN_CONTINUE)) closeWin();
+    if (hitRect(x, y, BTN_CONTINUE)) { closeWin(); return; }
+    if (hitRect(x, y, BTN_DOWNLOAD)) { downloadPostcard(); return; }
+    if (hitRect(x, y, BTN_SHARE)) { shareResult(); return; }
+    if (hitRect(x, y, BTN_STORE)) { openStore(); return; }
     return;
   }
   if (state.paused) {
@@ -1483,11 +2361,206 @@ function handleClick(x, y) {
 }
 
 // ============================================================
+// 12б. МИНИ-ИГРА «МОКРЫЙ НОЖ»
+// ============================================================
+let winMsg = '';
+let winMsgTimer = 0;
+let cutMouseDown = false;
+let cutIgnoreClickUntil = 0;
+
+function setWinMsg(text, ms = 2800) {
+  winMsg = text;
+  winMsgTimer = ms / 1000;
+}
+
+const cutGame = {
+  active: false,
+  product: 'pastila',
+  wet: false,
+  dragging: false,
+  finishing: false,
+  clean: false,
+  startX: CUT_CX, startY: CUT_DRAG_TOP,
+  x: CUT_CX, y: CUT_DRAG_TOP, lastX: CUT_CX, lastY: CUT_DRAG_TOP,
+  tilt: 0, progress: 0, maxDev: 0, attempts: 0,
+  message: '', finishTimer: 0, wetAnim: 0, splash: 0, time: 0,
+  drops: [], sparks: [], pointerId: null,
+};
+
+function hitCutBowl(x, y) {
+  const dx = (x - CUT_BOWL.x) / (CUT_BOWL.rx + 22);
+  const dy = (y - (CUT_BOWL.y - 6)) / (CUT_BOWL.ry + 26);
+  return dx * dx + dy * dy <= 1;
+}
+
+function startCutGame(key) {
+  cutGame.active = true;
+  cutGame.product = key === 'berryPastila' ? 'berryPastila' : 'pastila';
+  cutGame.wet = false;
+  cutGame.dragging = false;
+  cutGame.finishing = false;
+  cutGame.clean = false;
+  cutGame.startX = CUT_CX; cutGame.startY = CUT_DRAG_TOP;
+  cutGame.x = CUT_CX; cutGame.y = CUT_DRAG_TOP;
+  cutGame.lastX = CUT_CX; cutGame.lastY = CUT_DRAG_TOP;
+  cutGame.tilt = 0; cutGame.progress = 0; cutGame.maxDev = 0; cutGame.attempts = 0;
+  cutGame.message = ''; cutGame.finishTimer = 0; cutGame.wetAnim = 0; cutGame.splash = 0; cutGame.time = 0;
+  cutGame.drops.length = 0; cutGame.sparks.length = 0; cutGame.pointerId = null;
+  cutMouseDown = false;
+  joy.id = null; joy.dx = 0; joy.dy = 0;
+  for (const k in keys) keys[k] = false;
+  canvas.style.cursor = 'default';
+}
+
+function wetKnife() {
+  if (!cutGame.active || cutGame.wet || cutGame.finishing) return;
+  cutGame.wet = true;
+  cutGame.wetAnim = 1;
+  cutGame.splash = 1;
+  cutGame.message = '';
+  cutGame.x = CUT_CX; cutGame.y = CUT_DRAG_TOP;
+  for (let i = 0; i < 14; i++) {
+    const a = rand(-Math.PI * 0.88, -Math.PI * 0.12);
+    cutGame.drops.push({
+      x: CUT_BOWL.x + rand(-26, 26), y: CUT_BOWL.y - 14,
+      vx: Math.cos(a) * rand(0.5, 2.1), vy: Math.sin(a) * rand(1.2, 3.4),
+      life: 1, size: rand(2, 4.4),
+    });
+  }
+  sfx.dip();
+}
+
+function beginCutDrag(x, y) {
+  if (!cutGame.active || cutGame.finishing || cutGame.dragging) return false;
+  if (!cutGame.wet) {
+    cutGame.message = 'Сначала обмакни нож в миску с водой';
+    return false;
+  }
+  const nearTop = y >= CUT_DRAG_TOP - 74 && y <= CUT_DRAG_TOP + 60;
+  const nearX = Math.abs(x - CUT_CX) <= 112;
+  if (!nearTop || !nearX) {
+    cutGame.message = 'Начни у верхнего края пунктира — туда, где блестит мокрый нож';
+    cutGame.attempts++;
+    sfx.error();
+    return false;
+  }
+  cutGame.dragging = true;
+  cutGame.startX = x; cutGame.startY = y;
+  cutGame.lastX = x; cutGame.lastY = y;
+  cutGame.x = x; cutGame.y = Math.max(y, CUT_DRAG_TOP - 16);
+  cutGame.maxDev = Math.abs(x - CUT_CX);
+  cutGame.progress = 0;
+  cutGame.tilt = 0;
+  cutGame.message = '';
+  return true;
+}
+
+function moveCutDrag(x, y) {
+  if (!cutGame.active || !cutGame.dragging || cutGame.finishing) return;
+  const nx = clamp(x, CUT_BOARD.x + 18, CUT_BOARD.x + CUT_BOARD.w - 18);
+  const ny = clamp(y, CUT_DRAG_TOP - 70, CUT_DRAG_BOT + 34);
+  const dx = nx - cutGame.lastX, dy = ny - cutGame.lastY;
+  cutGame.lastX = nx; cutGame.lastY = ny;
+  cutGame.x = nx; cutGame.y = ny;
+  cutGame.tilt = clamp(cutGame.tilt * 0.72 + clamp(dx * 0.03, -0.28, 0.28) * 0.28, -0.3, 0.3);
+  const p = clamp((ny - CUT_DRAG_TOP) / (CUT_DRAG_BOT - CUT_DRAG_TOP), 0, 1);
+  cutGame.progress = Math.max(cutGame.progress, p);
+  if (ny >= CUT_DRAG_TOP - 10 && ny <= CUT_DRAG_BOT + 10) {
+    cutGame.maxDev = Math.max(cutGame.maxDev, Math.abs(nx - CUT_CX));
+  }
+  if (Math.abs(dx) + Math.abs(dy) > 1.5 && Math.random() < 0.35) {
+    cutGame.drops.push({ x: nx + rand(-6, 6), y: ny + rand(4, 26), vx: rand(-0.35, 0.35), vy: rand(0.3, 1.3), life: 0.7, size: rand(1.6, 3) });
+  }
+  if (cutGame.progress >= 0.99) endCutDrag();
+}
+
+function endCutDrag() {
+  if (!cutGame.dragging || cutGame.finishing) return;
+  cutGame.dragging = false;
+  if (cutGame.progress >= 0.94 && cutGame.maxDev <= 34) {
+    finishCutGame(true);
+    return;
+  }
+  cutGame.attempts++;
+  cutGame.message = cutGame.maxDev > 34
+    ? 'Срез ушёл в сторону — попробуй ещё раз, веди нож точно по пунктиру'
+    : 'Проведи нож до самого низа пастилы — и срез будет ровным';
+  cutGame.progress = 0; cutGame.maxDev = 0; cutGame.tilt = 0;
+  cutGame.x = CUT_CX; cutGame.y = CUT_DRAG_TOP;
+  cutGame.drops.length = 0;
+  sfx.error();
+}
+
+function finishCutGame(clean) {
+  if (!cutGame.active || cutGame.finishing) return;
+  cutGame.finishing = true;
+  cutGame.clean = !!clean;
+  cutGame.dragging = false;
+  cutGame.pointerId = null;
+  cutMouseDown = false;
+  cutGame.finishTimer = clean ? 1.35 : 0.25;
+  const key = cutGame.product;
+  if (clean) {
+    sfx.slice();
+    const cx = CUT_PANEL.x + CUT_PANEL.w / 2;
+    gain(key, 1, cx, 70, key);
+    if (key === 'pastila') state.totalPastila += 1; else state.totalBerryPastila += 1;
+    addToast((key === 'berryPastila' ? 'Ягодная пастила' : 'Классическая пастила') + ': ровный срез! +1 штука');
+    for (let i = 0; i < 26; i++) {
+      const a = rand(0, TAU), sp = rand(0.6, 3.2);
+      cutGame.sparks.push({
+        x: CUT_CX + rand(-26, 26), y: CUT_CY + rand(-46, 56),
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.8,
+        life: 1, size: rand(3, 7), color: pick(['#FFD54F', '#FFF3C4', '#F2D27A', '#FFE082']), rot: rand(0, TAU),
+      });
+    }
+  } else {
+    addToast('Нарезка пропущена — пастила уже ждёт на ярмарке');
+    sfx.click();
+  }
+}
+
+function updateCutGame(dt) {
+  cutGame.time += dt;
+  cutGame.wetAnim = Math.max(0, cutGame.wetAnim - dt * 1.8);
+  cutGame.splash = Math.max(0, cutGame.splash - dt * 2.4);
+  const k = dt * 60;
+  for (let i = cutGame.drops.length - 1; i >= 0; i--) {
+    const d = cutGame.drops[i];
+    d.x += d.vx * k; d.y += d.vy * k; d.vy += 0.12 * k; d.life -= dt * 1.7;
+    if (d.life <= 0 || d.y > CUT_PANEL.y + CUT_PANEL.h) cutGame.drops.splice(i, 1);
+  }
+  for (let i = cutGame.sparks.length - 1; i >= 0; i--) {
+    const s = cutGame.sparks[i];
+    s.x += s.vx * k; s.y += s.vy * k; s.vy += 0.06 * k; s.rot += 0.08 * k; s.life -= dt * 1.15;
+    if (s.life <= 0) cutGame.sparks.splice(i, 1);
+  }
+  if (cutGame.finishing) {
+    cutGame.finishTimer -= dt;
+    if (cutGame.finishTimer <= 0) {
+      const wasClean = cutGame.clean;
+      cutGame.finishing = false;
+      cutGame.active = false;
+      cutGame.dragging = false;
+      cutGame.pointerId = null;
+      cutMouseDown = false;
+      canvas.style.cursor = 'default';
+      if (wasClean) sfx.done();
+    }
+  }
+}
+
+// ============================================================
 // 13. ОБНОВЛЕНИЕ МИРА
 // ============================================================
 function update(dt) {
   if (state.paused) return;
   updateAmbient(dt);
+  if (cutGame.active) {
+    updateCutGame(dt);
+    updateEffects(dt);
+    return;
+  }
   if (state.showWin || !state.started) {
     updateEffects(dt);
     return;
@@ -1737,6 +2810,10 @@ function updateEffects(dt) {
   for (const s of HUD_SLOTS) {
     s.pulse = Math.max(0, s.pulse - dt * 2.4);
     s.flashLife = Math.max(0, s.flashLife - dt * 1.6);
+  }
+  if (winMsgTimer > 0) {
+    winMsgTimer = Math.max(0, winMsgTimer - dt);
+    if (winMsgTimer <= 0) winMsg = '';
   }
   shake *= Math.pow(0.002, dt);
   if (shake < 0.05) shake = 0;
@@ -3034,18 +4111,37 @@ function drawStation(st, time) {
   ctx.arc(dx + 28, dy + 20, 2.2, 0, TAU);
   ctx.fill();
 
-  // вывеска
-  const sw = st.name === 'pastila' && recipeMode === 'berry' ? 150 : 124, sh = 24;
-  rr(x + w / 2 - sw / 2, by + 8, sw, sh, 5);
+  // вывеска: пастильня — с фирменным бруском пастилы, остальные — со своим значком
+  const isPastila = st.name === 'pastila';
+  const berryOn = isPastila && recipeMode === 'berry';
+  const signLabel = st.label + (berryOn ? ' · ягодная' : '');
+  const signFont = 'bold 13px Georgia';
+  ctx.font = signFont;
+  const signTextW = ctx.measureText(signLabel).width;
+  const signIconW = isPastila ? 24 : 18;
+  const signInnerW = signIconW + 6 + signTextW;
+  const sw = Math.ceil(signInnerW + 28), sh = 24;
+  const sx0 = x + w / 2 - sw / 2;
+  rr(sx0, by + 8, sw, sh, 5);
   const sg = ctx.createLinearGradient(0, by + 8, 0, by + 8 + sh);
-  sg.addColorStop(0, '#A9764A');
-  sg.addColorStop(1, '#7A4E2C');
+  sg.addColorStop(0, berryOn ? '#8A3A52' : '#A9764A');
+  sg.addColorStop(1, berryOn ? '#64243A' : '#7A4E2C');
   ctx.fillStyle = sg;
   ctx.fill();
   ctx.strokeStyle = '#4E2E1A';
   ctx.lineWidth = 2;
   ctx.stroke();
-  textAt(st.icon + ' ' + st.label + (st.name === 'pastila' && recipeMode === 'berry' ? ' 🍓' : ''), x + w / 2, by + 25, 'bold 13px Georgia', '#FFF3DC');
+  const signX0 = x + w / 2 - signInnerW / 2;
+  if (isPastila) {
+    drawPastilaIcon(ctx, signX0 + 12, by + 20, 24, berryOn);
+  } else {
+    ctx.font = '14px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#FFF3DC';
+    ctx.fillText(st.icon, signX0, by + 21);
+  }
+  textAt(signLabel, signX0 + signIconW + 6, by + 25, signFont, '#FFF3DC', 'left');
 
   if (st.name === 'mill') drawMillWheel(st, time);
 
@@ -3539,10 +4635,10 @@ function drawCustomerBubble(c, time) {
   ctx.fillStyle = '#5D3A22';
   ctx.fillText(c.icon, bx + 10, by + 16);
   textAt(c.short, bx + 28, by + 20, 'bold 11px "Segoe UI", sans-serif', '#7A5638', 'left');
-  // что купить и сколько
-  textAt(wishText(c.needs), bx + w / 2, by + 38, 'bold 15px Georgia', '#3E2412');
+  // что купить и сколько: пастила нарисована фирменным бруском
+  drawWishChips(c.needs, bx + w / 2, by + 39);
   // награда
-  textAt((ready ? '✓ ' : '') + '💰 ' + c.reward + ' ₽', bx + w / 2, by + 55, 'bold 12px Georgia', ready ? '#3C7431' : '#8A5A00');
+  textAt((ready ? '✓ ' : '') + '💰 ' + c.reward + ' ₽', bx + w / 2, by + 56, 'bold 12px Georgia', ready ? '#3C7431' : '#8A5A00');
 }
 
 function drawCustomers(time) {
@@ -3690,7 +4786,8 @@ function drawRecipeOverlay(time) {
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  textAt('🍬 Рецепт пастилы', W / 2, y + 46, 'bold 28px Georgia', '#4A2C14');
+  drawPastilaIcon(ctx, W / 2 - 102, y + 36, 36, false);
+  textAt('Рецепт пастилы', W / 2 - 78, y + 46, 'bold 28px Georgia', '#4A2C14', 'left');
   textAt('Выбери, что поставить в печь — рецепт запомнится', W / 2, y + 72, 'italic 14px Georgia', 'rgba(74,44,20,0.7)');
 
   for (let i = 0; i < RECIPES.length; i++) {
@@ -3727,15 +4824,12 @@ function drawRecipeOverlay(time) {
     ctx.lineWidth = active ? 3.5 : (hover && can ? 2.5 : 1.5);
     ctx.stroke();
 
-    // иконка
+    // иконка: фирменный брусок пастилы (ягодный — розовый)
     ctx.beginPath();
     ctx.arc(c.x + 42, c.y + 44, 26, 0, TAU);
     ctx.fillStyle = r.id === 'berry' ? 'rgba(214,84,124,0.16)' : 'rgba(180,140,80,0.22)';
     ctx.fill();
-    ctx.font = '30px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(r.icon, c.x + 42, c.y + 45);
+    drawPastilaIcon(ctx, c.x + 42, c.y + 44, 38, r.id === 'berry');
 
     textAt(r.name, c.x + 78, c.y + 40, 'bold 21px Georgia', '#4A2C14', 'left');
     textAt(r.desc, c.x + 78, c.y + 62, '12px "Segoe UI", sans-serif', 'rgba(74,44,20,0.72)', 'left');
@@ -3752,7 +4846,8 @@ function drawRecipeOverlay(time) {
       ctx.font = 'bold 18px Georgia';
       ix += ctx.measureText(txt).width + 14;
     }
-    textAt('→ ' + r.out + ' ' + PRODUCE_ICON[r.produce], c.x + c.w - 22, c.y + 114, 'bold 16px Georgia', '#4A2C14', 'right');
+    textAt('→ ' + r.out, c.x + c.w - 50, c.y + 114, 'bold 16px Georgia', '#4A2C14', 'right');
+    drawPastilaIcon(ctx, c.x + c.w - 28, c.y + 108, 28, r.id === 'berry');
 
     // цена
     textAt('💰 ' + r.price + ' ₽ за штуку', c.x + c.w / 2, c.y + 158, '13px "Segoe UI", sans-serif', 'rgba(74,44,20,0.65)');
@@ -3818,13 +4913,8 @@ function drawStall(s, time) {
   // товар
   if (s.goods === 'pastila') {
     for (let i = 0; i < 3; i++) {
-      const px = s.x + 42 + i * 48, py = s.y + aw + 70;
-      ctx.fillStyle = '#F48FB1';
-      rr(px - 12, py, 24, 12, 4);
-      ctx.fill();
-      ctx.fillStyle = '#FCE4EC';
-      rr(px - 12, py + 4, 24, 4, 2);
-      ctx.fill();
+      const px = s.x + 42 + i * 48, py = s.y + aw + 62;
+      drawPastilaIcon(ctx, px, py, 34, false, (i - 1) * 0.05);
     }
   } else if (s.goods === 'bread') {
     for (let i = 0; i < 2; i++) {
@@ -3863,7 +4953,12 @@ function drawStall(s, time) {
   ctx.strokeStyle = '#7A4E2C';
   ctx.lineWidth = 1.5;
   ctx.stroke();
-  textAt(s.icon + ' ' + s.label, s.x + cw / 2, ty + 17, 'bold 13px Georgia', '#4A2C14');
+  if (s.goods === 'pastila') {
+    drawPastilaIcon(ctx, tx + 18, ty + 11, 23, false);
+    textAt(s.label, tx + 38, ty + 17, 'bold 13px Georgia', '#4A2C14', 'left');
+  } else {
+    textAt((s.icon ? s.icon + ' ' : '') + s.label, s.x + cw / 2, ty + 17, 'bold 13px Georgia', '#4A2C14');
+  }
 
   drawLantern(s.x + cw - 4, s.y + aw + 18, time);
 }
@@ -3912,31 +5007,37 @@ function drawMarket(time) {
 
   // прилавки
   const stalls = [
-    { x: x + 46, y: y + 66, icon: '🍬', label: '25 ₽', color: '#D96C6C', goods: 'pastila' },
+    { x: x + 46, y: y + 66, icon: 'pastila', label: '25 ₽', color: '#1F5B3C', goods: 'pastila' },
     { x: x + 306, y: y + 66, icon: '🍞', label: '18 ₽', color: '#E0A24A', goods: 'bread' },
     { x: x + 566, y: y + 66, icon: '💰', label: 'продать', color: '#E8C34A', goods: 'sell' },
   ];
   for (const s of stalls) drawStall(s, time);
 
-  // вывеска ярмарки
-  const signW = 224, signH = 44;
+  // вывеска ярмарки в фирменном зелёно-золотом стиле
+  const signW = 312, signH = 44;
   const signX = x + w / 2 - signW / 2, signY = y + h - 66;
   ctx.save();
   ctx.shadowColor = 'rgba(30,15,5,0.4)';
   ctx.shadowBlur = 12;
   ctx.shadowOffsetY = 5;
-  rr(signX, signY, signW, signH, 8);
+  rr(signX, signY, signW, signH, 9);
   const sg = ctx.createLinearGradient(0, signY, 0, signY + signH);
-  sg.addColorStop(0, '#A9764A');
-  sg.addColorStop(1, '#744A28');
+  sg.addColorStop(0, '#2E7D50');
+  sg.addColorStop(1, '#173F2C');
   ctx.fillStyle = sg;
   ctx.fill();
   ctx.restore();
-  ctx.strokeStyle = '#4E2E1A';
-  ctx.lineWidth = 3;
-  rr(signX, signY, signW, signH, 8);
+  rr(signX, signY, signW, signH, 9);
+  ctx.strokeStyle = BRAND.goldLight;
+  ctx.lineWidth = 2;
   ctx.stroke();
-  textAt('🍎 ЯРМАРКА 🍬', x + w / 2, signY + 29, 'bold 20px Georgia', '#FFF1D0');
+  rr(signX + 5, signY + 5, signW - 10, signH - 10, 6);
+  ctx.strokeStyle = 'rgba(255,246,226,0.28)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  drawPastilaIcon(ctx, signX + 30, signY + 21, 26, false);
+  drawPastilaIcon(ctx, signX + signW - 30, signY + 21, 26, false);
+  trackedText(ctx, 'БЕЛЁВСКАЯ ЯРМАРКА', x + w / 2, signY + 27.5, 'bold 16px Georgia', '#FFF3D6', 1.2, 'center');
   if (isNight()) {
     textAt('🌙 ночная наценка +25%', x + w / 2, signY - 12, 'bold 13px Georgia', '#FFE082');
   }
@@ -4325,10 +5426,15 @@ function drawHUD(time) {
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = s.color;
     ctx.stroke();
-    ctx.font = '19px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(s.icon, 0, 1);
+    if (s.key === 'pastila') {
+      // фирменный брусок пастилы вместо emoji
+      drawPastilaIcon(ctx, 0, -1, 27, false);
+    } else {
+      ctx.font = '19px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(s.icon, 0, 1);
+    }
     ctx.restore();
 
     if (s.key === 'pastila' && state.berryPastila > 0) {
@@ -4445,11 +5551,8 @@ function drawFlyItems() {
     ctx.translate(x, y);
     ctx.scale(scale, scale);
     ctx.rotate(Math.sin(t * Math.PI * 2) * 0.25);
-    ctx.font = '22px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
     ctx.globalAlpha = clamp(1.1 - t * 0.5, 0, 1);
-    ctx.fillText(f.icon, 0, 0);
+    drawProduceGlyph(ctx, f.icon, 0, 0, 27);
     ctx.restore();
   }
   ctx.globalAlpha = 1;
@@ -4512,15 +5615,16 @@ function hintLabel(hint) {
     if (st.inProgress) return 'Готовится… ' + Math.round(st.progress / st.duration * 100) + '%';
     if (st.name === 'pastila') {
       const r = recipeById(recipeMode);
+      const rn = r.id === 'berry' ? 'ягодная пастила' : 'классическая пастила';
       if (!canMakeRecipe(r)) {
         const other = RECIPES.find(x => x.id !== r.id);
-        if (other && canMakeRecipe(other)) return 'Нужно: ' + missingText(r) + ' · ' + T + ': рецепт';
-        return (r.id === 'berry' ? '🍓 ягодная' : '🍬 классическая') + ': нужно ' + needsLabel(r.needs);
+        if (other && canMakeRecipe(other)) return rn + ': нужно ' + needsLabel(r.needs) + ' · ' + T + ': рецепт';
+        return rn + ': нужно ' + needsLabel(r.needs);
       }
-      const base = A + ' · ' + (r.id === 'berry' ? '🍓 ягодная' : '🍬 классическая') + ': ' + needsLabel(r.needs) + ' → ' + PRODUCE_ICON[r.produce];
+      const base = A + ' · ' + rn + ': ' + needsLabel(r.needs) + ' → 1 шт.';
       return r.id === 'classic' && state.berries >= 2 ? base + ' · 🍓 рецепт' : base;
     }
-    return A + ' · ' + needsLabel(st.needs) + ' → ' + PRODUCE_ICON[st.produces];
+    return A + ' · ' + needsLabel(st.needs) + ' → ' + PRODUCE_NAME[st.produces];
   }
   if (hint.kind === 'market') {
     const mult = upgrades.scales ? 1.2 : 1;
@@ -4532,7 +5636,7 @@ function hintLabel(hint) {
 }
 
 function drawTouchControls(time) {
-  if (!showTouchControls || !state.started || state.paused || state.showWin || shopOpen || recipeOpen) return;
+  if (!showTouchControls || !state.started || state.paused || state.showWin || shopOpen || recipeOpen || cutGame.active) return;
   ctx.save();
 
   // джойстик
@@ -4620,75 +5724,297 @@ function drawHintBubble(hint, time) {
 }
 
 // ============================================================
-// 23. ЭКРАНЫ: СТАРТ, ПАУЗА, ПОБЕДА
+// 22б. ОТКРЫТКА ПОБЕДЫ, QR И ПОДЕЛИТЬСЯ
+// ============================================================
+// QR ведёт в официальный магазин «Белёвской пастильной мануфактуры» (https://belevpastila.com/)
+const QR_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAWgAAAFoAQMAAABAK/OWAAAABlBMVEX/+OgfSzLmDENLAAAACXBIWXMAAA7EAAAOxAGVKw4bAAABlklEQVR4nO3aTY6DMAwFYKMusuQIHCVHg6PlKByhSxYID7bzQymIUo00I+U9dUGTrzsrNhQiBEGQv0rPOXFhIj8TNTw2ZWuGhr6j00Wn2sleIPKL/OC5R9AVa7+CRXTLPElV0UN+M4qWiwka+lXnwoKG/m2deho0dNEWO6s0oZxVOwRdreYcqSrHgxMdridqaOgzvU3LB4unga5Jx56mVUWxhdlCrqoJGrpnOVu6Reg66tidF+nsk8psPZGgoW/p/aRkO1aGOlEP7vj5IHRNmh46QJeqIhcXOn6fqKGr1VpBqX/JVy0iH/X6sfMJGvpzbeW17oyUS87Ppae1clYNBA0tWp8P2kRtWWTNmtxbB4SuVWu2M7L928mxrfXQ0F/o1NMc7/JMt2LQVett0tEUKPY0PbyGYwxdle5LAeXNOPs0BzMyNPQnOl28vsETNjV4/pQIuibtubxrcd0BoaETmbfPkW0BGvpbbWteX0m2tBfvhUFXoy1dmX2sp6UMR/fz0LXpvBqryhaCPlvOgYa+oxEEQf57fgBa8N32kDZf7wAAAABJRU5ErkJggg==';
+const qrImg = new Image();
+let qrImageReady = false;
+let postcardCache = null;
+const qrReady = new Promise(resolve => {
+  qrImg.onload = () => { qrImageReady = true; postcardCache = null; resolve(true); };
+  qrImg.onerror = () => resolve(false);
+});
+qrImg.src = QR_DATA_URL;
+
+// Открытка 880×462 (2× от превью 440×231): фирменный крем, плашка, пастила, антоновка и QR магазина
+function renderPostcard(g) {
+  const w = PC_W, h = PC_H;
+  const bg = g.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#FFF9EA');
+  bg.addColorStop(0.55, '#F8ECD3');
+  bg.addColorStop(1, '#EAD2A6');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, w, h);
+  drawPlaid(g, 0, 0, w, h, 34, 0.08);
+  const glow = g.createRadialGradient(w * 0.33, h * 0.42, 20, w * 0.33, h * 0.42, 440);
+  glow.addColorStop(0, 'rgba(255,253,244,0.6)');
+  glow.addColorStop(1, 'rgba(255,253,244,0)');
+  g.fillStyle = glow;
+  g.fillRect(0, 0, w, h);
+  drawOrnamentFrame(g, 0, 0, w, h, 12, 0.78);
+
+  // левая часть: эмблема, титул, заработанное
+  drawEmblem(g, 294, 62, 286, 72);
+  textOn(g, 'ПАСТИЛЬНЫЙ МАГНАТ', 294, 136, 'bold 36px Georgia', '#3E2412');
+  textOn(g, 'Я испёк(ла) пастилу по рецепту 1888 года!', 294, 160, 'italic 16px Georgia', '#6B4A2E');
+
+  rrCtx(g, 44, 178, 504, 82, 14);
+  const eg = g.createLinearGradient(0, 178, 0, 260);
+  eg.addColorStop(0, '#2E7D50');
+  eg.addColorStop(1, '#163F2B');
+  g.fillStyle = eg;
+  g.fill();
+  g.strokeStyle = BRAND.goldLight;
+  g.lineWidth = 2;
+  g.stroke();
+  trackedText(g, 'ЗАРАБОТАНО', 64, 204, 'bold 11px Georgia', BRAND.goldLight, 1.6, 'left');
+  textOn(g, Math.floor(state.totalEarned) + ' ₽', 64, 244, 'bold 34px Georgia', '#FFF6E2', 'left');
+  textOn(g, 'Пастилы: ' + (state.totalPastila + state.totalBerryPastila), 530, 214, 'bold 14px Georgia', '#FFF6E2', 'right');
+  textOn(g, 'Покупателей: ' + state.totalServed, 530, 238, 'bold 14px Georgia', '#FFF6E2', 'right');
+
+  // натюрморт: салфетка, антоновка и большой брусок пастилы
+  drawLaceDoily(g, 250, 388, 184, 32);
+  drawAntonovka(g, 480, 356, 42);
+  drawAntonovka(g, 524, 390, 24);
+  drawPastilaHero(g, 242, 350, 0.8, false);
+  textOn(g, 'Антоновка · берёзовые дрова · медный противень', 294, 435, 'italic 13px Georgia', '#7A5638');
+
+  // правая часть: карточка с QR в официальный магазин
+  const qx = 594, qy = 38, qw = 228, qh = 286;
+  g.save();
+  g.shadowColor = 'rgba(40,20,5,0.24)';
+  g.shadowBlur = 14;
+  g.shadowOffsetY = 5;
+  rrCtx(g, qx, qy, qw, qh, 16);
+  g.fillStyle = '#FFF8E8';
+  g.fill();
+  g.restore();
+  rrCtx(g, qx, qy, qw, qh, 16);
+  g.strokeStyle = BRAND.gold;
+  g.lineWidth = 2.2;
+  g.stroke();
+  rrCtx(g, qx + 6, qy + 6, qw - 12, qh - 12, 11);
+  g.strokeStyle = 'rgba(31,91,60,0.3)';
+  g.lineWidth = 1.2;
+  g.stroke();
+  const qrX = qx + (qw - 180) / 2, qrY = qy + 20;
+  if (qrImageReady && qrImg.naturalWidth) {
+    g.save();
+    g.imageSmoothingEnabled = false;
+    g.drawImage(qrImg, qrX, qrY, 180, 180);
+    g.restore();
+  } else {
+    rrCtx(g, qrX, qrY, 180, 180, 8);
+    g.fillStyle = 'rgba(31,91,60,0.08)';
+    g.fill();
+    textOn(g, 'QR', qrX + 90, qrY + 102, 'bold 28px Georgia', 'rgba(31,91,60,0.4)');
+  }
+  textOn(g, 'Магазин мануфактуры', qx + qw / 2, 274, 'bold 15px Georgia', '#1F5B3C');
+  textOn(g, 'belevpastila.com', qx + qw / 2, 297, '13px "Segoe UI", sans-serif', '#7A5638');
+
+  const bx = qx + qw / 2;
+  textOn(g, 'Хочешь так же?', bx, 354, 'bold 17px Georgia', '#3E2412');
+  textOn(g, 'Сыграй в «Белёвскую пастилу»:', bx, 375, '12.5px "Segoe UI", sans-serif', '#6B4A2E');
+  textOn(g, 'bonnker1.github.io/games/pastila.html', bx, 394, 'bold 11px "Segoe UI", sans-serif', '#1F5B3C');
+  textOn(g, 'и загляни за настоящей пастилой', bx, 416, 'italic 12.5px Georgia', '#7A5638');
+}
+
+function getPostcard(force = false) {
+  if (!postcardCache) {
+    postcardCache = document.createElement('canvas');
+    postcardCache.width = PC_W;
+    postcardCache.height = PC_H;
+  }
+  if (force || !postcardCache.__rendered || !postcardCache.__qrDrawn) {
+    renderPostcard(postcardCache.getContext('2d'));
+    postcardCache.__rendered = true;
+    postcardCache.__qrDrawn = qrImageReady;
+  }
+  return postcardCache;
+}
+
+async function downloadPostcard() {
+  if (!state.showWin) return;
+  await qrReady;
+  const c = getPostcard(true);
+  const filename = 'belevskaya-pastila-magnat.png';
+  const clickLink = url => {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+  try {
+    if (c.toBlob) {
+      c.toBlob(blob => {
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          clickLink(url);
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+        } else {
+          clickLink(c.toDataURL('image/png'));
+        }
+      }, 'image/png');
+    } else {
+      clickLink(c.toDataURL('image/png'));
+    }
+    setWinMsg('Открытка сохранена — делись с друзьями!');
+    sfx.pop();
+  } catch (e) {
+    setWinMsg('Не удалось скачать открытку — попробуй ещё раз');
+    sfx.error();
+  }
+}
+
+async function shareResult() {
+  if (!state.showWin) return;
+  const money = Math.floor(state.money);
+  const text = 'Я заработал(а) ' + money + ' ₽ и стал(а) ПАСТИЛЬНЫМ МАГНАТОМ в игре «Белёвская пастила»! Испеки свою пастилу по рецепту 1888 года:';
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: 'Белёвская пастила — Пастильный магнат', text, url: GAME_URL });
+      setWinMsg('Спасибо, что делишься игрой!');
+      sfx.pop();
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+  }
+  const full = text + ' ' + GAME_URL;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(full);
+      setWinMsg('Ссылка на игру скопирована!');
+      sfx.pop();
+      return;
+    }
+  } catch (e) { /* переходим к запасному способу */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = full;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    setWinMsg(ok ? 'Ссылка на игру скопирована!' : 'Ссылка на игру: bonnker1.github.io/games/pastila.html');
+    sfx.pop();
+  } catch (e) {
+    setWinMsg('Ссылка на игру: bonnker1.github.io/games/pastila.html');
+  }
+}
+
+function openStore() {
+  let opened = null;
+  try {
+    opened = window.open(STORE_URL, '_blank');
+    if (opened) {
+      try { opened.opener = null; } catch (e) { /* окно уже открыто */ }
+    }
+  } catch (e) { opened = null; }
+  if (opened) setWinMsg('Открываем магазин мануфактуры…');
+  else setWinMsg('Магазин мануфактуры: belevpastila.com');
+  sfx.click();
+}
+
+// ============================================================
+// 23. ЭКРАНЫ: СТАРТ, НАРЕЗКА, ПАУЗА, ПОБЕДА
 // ============================================================
 function drawStartOverlay(time) {
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, 'rgba(45,22,16,0.42)');
-  g.addColorStop(0.55, 'rgba(45,22,16,0.25)');
-  g.addColorStop(1, 'rgba(25,12,8,0.6)');
-  ctx.fillStyle = g;
+  const t = time || 0;
+  // Фирменная «коробка» мануфактуры: кремовый фон в клетку, золотая рамка
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#FDF6E6');
+  bg.addColorStop(0.5, '#F6E8CB');
+  bg.addColorStop(1, '#E5CCA0');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  drawPlaid(ctx, 0, 0, W, H, 42, 0.09);
+
+  const glow = ctx.createRadialGradient(W / 2, 430, 40, W / 2, 430, 560);
+  glow.addColorStop(0, 'rgba(255,253,244,0.62)');
+  glow.addColorStop(1, 'rgba(255,253,244,0)');
+  ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
 
-  // иконки над заголовком
-  const icons = [['🍎', -70], ['🍬', 0], ['🍞', 70]];
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '36px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
-  for (const [icon, dx] of icons) {
-    const bob = Math.sin(time * 0.002 + dx) * 4;
-    ctx.fillText(icon, W / 2 + dx, 156 + bob);
-  }
+  // лёгкая тень у нижнего края, как у крышки коробки
+  const edge = ctx.createLinearGradient(0, H - 90, 0, H);
+  edge.addColorStop(0, 'rgba(120,80,35,0)');
+  edge.addColorStop(1, 'rgba(120,80,35,0.22)');
+  ctx.fillStyle = edge;
+  ctx.fillRect(0, H - 90, W, 90);
+  drawOrnamentFrame(ctx, 0, 0, W, H, 18, 1.05);
 
-  // заголовок
-  ctx.textBaseline = 'alphabetic';
+  // зелёная овальная эмблема мануфактуры
+  drawEmblem(ctx, W / 2, 86, 408, 108);
+
+  // деревянная табличка с названием игры
+  drawWoodBoard(ctx, W / 2 - 372, 154, 744, 126, 20);
+  rrCtx(ctx, W / 2 - 356, 166, 712, 100, 14);
+  ctx.strokeStyle = 'rgba(255,222,150,0.35)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
   const title = 'Белёвская пастила';
-  ctx.font = 'bold 76px Georgia';
+  ctx.save();
+  ctx.font = 'bold 64px Georgia';
   ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(50,20,8,0.35)';
-  ctx.fillText(title, W / 2 + 4, 258);
+  ctx.textBaseline = 'alphabetic';
   ctx.lineJoin = 'round';
-  ctx.lineWidth = 12;
-  ctx.strokeStyle = '#4A2712';
-  ctx.strokeText(title, W / 2, 252);
-  const tg = ctx.createLinearGradient(0, 190, 0, 262);
+  ctx.fillStyle = 'rgba(20,10,4,0.45)';
+  ctx.fillText(title, W / 2 + 3, 226);
+  ctx.lineWidth = 9;
+  ctx.strokeStyle = '#3A1E0C';
+  ctx.strokeText(title, W / 2, 222);
+  const tg = ctx.createLinearGradient(0, 172, 0, 228);
   tg.addColorStop(0, '#FFF8E2');
-  tg.addColorStop(0.55, '#FFE4AE');
+  tg.addColorStop(0.6, '#FFE7B0');
   tg.addColorStop(1, '#F2C173');
   ctx.fillStyle = tg;
-  ctx.fillText(title, W / 2, 252);
-
-  // подзаголовок
-  textAt('уютная история о яблонях, хлебе и славе пастильного мастера', W / 2, 304, 'italic 20px Georgia', 'rgba(255,240,214,0.92)', 'center', 'rgba(50,25,10,0.6)', 5);
-  textAt('помоги Белёву расцвести: сажай, поливай, собирай землянику, пеки, продавай', W / 2, 334, '15px "Segoe UI", sans-serif', 'rgba(255,235,205,0.75)');
-
-  // кнопка «Играть»
-  const b = BTN_PLAY;
-  const hover = hitRect(mouse.x, mouse.y, b);
-  ctx.save();
-  ctx.shadowColor = 'rgba(255,180,80,0.5)';
-  ctx.shadowBlur = hover ? 30 : 16;
-  ctx.shadowOffsetY = 6;
-  rr(b.x, b.y, b.w, b.h, 32);
-  const bg = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
-  bg.addColorStop(0, hover ? '#C96A45' : '#B65A3C');
-  bg.addColorStop(1, hover ? '#9A4529' : '#8A3A24');
-  ctx.fillStyle = bg;
-  ctx.fill();
+  ctx.fillText(title, W / 2, 222);
   ctx.restore();
-  rr(b.x, b.y, b.w, b.h, 32);
-  ctx.strokeStyle = 'rgba(255,225,170,0.7)';
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-  textAt('Играть', W / 2, b.y + 43, 'bold 30px Georgia', '#FFF3D6');
+  trackedText(ctx, 'ПО РЕЦЕПТУ 1888 ГОДА  ·  ИГРА-МАНУФАКТУРА', W / 2, 258, 'bold 14px Georgia', '#F2D27A', 2.1, 'center');
 
-  // управление
+  // подпись над натюрмортом
+  textAt('из печёных антоновских яблочек', 756, 342, 'italic 20px Georgia', '#5A3415');
+
+  // натюрморт: антоновка слева
+  const bobA = Math.sin(t * 0.0018) * 2;
+  drawLaceDoily(ctx, 208, 512, 112, 26);
+  drawAntonovka(ctx, 200, 472 + bobA, 64);
+  drawAntonovka(ctx, 282, 506 + Math.sin(t * 0.0021 + 1.2) * 1.5, 38);
+  drawAntonovka(ctx, 138, 518 + Math.sin(t * 0.0016 + 2.1) * 1.2, 30);
+
+  // чайная чашка с салфеткой
+  drawLaceDoily(ctx, 432, 502, 96, 24);
+  drawTeaCup(ctx, 430, 460, 0.98, t);
+
+  // доска с большим бруском пастилы
+  drawWoodBoard(ctx, 522, 360, 464, 214, 18);
+  drawLaceDoily(ctx, 756, 502, 190, 34);
+  drawPastilaHero(ctx, 756, 458 + Math.sin(t * 0.0019) * 1.6, 1.08, false);
+  // искры-пудра вокруг бруска
+  for (const sp of [[606, 398, 4.5], [908, 404, 5], [930, 470, 3.5], [582, 468, 3.2], [842, 380, 3]]) {
+    const tw = 0.45 + 0.4 * Math.sin(t * 0.004 + sp[0]);
+    ctx.globalAlpha = tw;
+    drawSparkle(sp[0], sp[1], sp[2], '#FFF8E0', t * 0.001 + sp[0]);
+    ctx.globalAlpha = 1;
+  }
+
+  // кнопка «Играть» в фирменном зелёном с золотом
+  drawBrandButton(BTN_PLAY, 'Играть', { variant: 'green', size: 27, radius: 30 });
+
+  // управление и цель
   const controlsText = IS_TOUCH
-    ? 'джойстик слева — ходить · ✋ справа или тап по объекту — действие'
+    ? 'джойстик слева — ходить · ✋ справа или тап по объекту — действие · играйте горизонтально'
     : 'WASD / стрелки — ходить · E или клик — действие · Q — рецепт · M — звук · Esc — пауза';
-  textAt(controlsText, W / 2, 548, '14px "Segoe UI", sans-serif', 'rgba(255,240,215,0.65)');
-  textAt('цель: заработать 1000 ₽ и стать пастильным магнатом', W / 2, 578, '13px "Segoe UI", sans-serif', 'rgba(255,240,215,0.45)');
-  if (IS_TOUCH) textAt('лучше играть в горизонтальном положении', W / 2, 606, '13px "Segoe UI", sans-serif', 'rgba(255,240,215,0.4)');
+  textAt(controlsText, W / 2, 670, '14px "Segoe UI", sans-serif', 'rgba(74,44,20,0.78)');
+  textAt('цель: заработать 1000 ₽ и стать пастильным магнатом', W / 2, 689, 'bold 13px "Segoe UI", sans-serif', 'rgba(31,91,60,0.9)');
 }
 
 function drawPauseOverlay(time) {
@@ -4731,71 +6057,632 @@ function drawPauseOverlay(time) {
   textAt('Esc — вернуться в игру · M — ' + (muted ? 'включить звук' : 'выключить звук'), W / 2, cy + ch - 24, '13px "Segoe UI", sans-serif', 'rgba(74,44,20,0.6)');
 }
 
-function drawWinOverlay(time) {
-  ctx.fillStyle = 'rgba(28,14,8,0.58)';
-  ctx.fillRect(0, 0, W, H);
-
-  const cw = 660, ch = 410;
-  const cx = W / 2 - cw / 2, cy = H / 2 - ch / 2;
+function drawPanelBorder(P, r = 26) {
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.5)';
-  ctx.shadowBlur = 34;
-  rr(cx, cy, cw, ch, 20);
-  const g = ctx.createLinearGradient(0, cy, 0, cy + ch);
-  g.addColorStop(0, '#FCF2DC');
-  g.addColorStop(1, '#E6C99A');
-  ctx.fillStyle = g;
+  rr(P.x + 8, P.y + 8, P.w - 16, P.h - 16, r - 6);
+  ctx.strokeStyle = BRAND.gold;
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+  rr(P.x + 14, P.y + 14, P.w - 28, P.h - 28, r - 10);
+  ctx.strokeStyle = 'rgba(201,154,46,0.45)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  for (const p of [[P.x + 18, P.y + 18], [P.x + P.w - 18, P.y + 18], [P.x + 18, P.y + P.h - 18], [P.x + P.w - 18, P.y + P.h - 18]]) {
+    ctx.save();
+    ctx.translate(p[0], p[1]);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = BRAND.gold;
+    ctx.fillRect(-3.2, -3.2, 6.4, 6.4);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawCutStepPill(cx, cy, num, label, active, done) {
+  ctx.save();
+  ctx.font = 'bold 12.5px Georgia';
+  const tw = ctx.measureText(label).width;
+  const w = Math.ceil(43 + tw), h = 28;
+  const x = cx - w / 2;
+  rr(x, cy - h / 2, w, h, 14);
+  if (done) {
+    const g = ctx.createLinearGradient(0, cy - h / 2, 0, cy + h / 2);
+    g.addColorStop(0, '#2E7D50');
+    g.addColorStop(1, '#184B34');
+    ctx.fillStyle = g;
+  } else {
+    ctx.fillStyle = active ? '#FFF9EC' : 'rgba(255,249,236,0.6)';
+  }
+  ctx.fill();
+  ctx.strokeStyle = done ? BRAND.goldLight : (active ? BRAND.gold : 'rgba(138,97,30,0.38)');
+  ctx.lineWidth = done ? 1.8 : (active ? 2 : 1.3);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x + 16, cy, 9.5, 0, TAU);
+  ctx.fillStyle = done ? BRAND.goldLight : (active ? '#C99A2E' : 'rgba(122,86,56,0.4)');
+  ctx.fill();
+  textAt(done ? '✓' : String(num), x + 16, cy + 4.5, 'bold 12px Georgia', done ? '#1F5B3C' : '#FFF8E8');
+  textAt(label, x + 31, cy + 4.5, 'bold 12.5px Georgia', done ? '#FFF6E2' : (active ? '#3E2412' : 'rgba(62,36,18,0.58)'), 'left');
+  ctx.restore();
+}
+
+function drawCutBowlArt(time) {
+  const { x, y, rx, ry } = CUT_BOWL;
+  const wet = cutGame.wet, splash = cutGame.splash, t = cutGame.time;
+  ctx.save();
+  // тень на панели
+  ctx.fillStyle = 'rgba(50,28,10,0.18)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + ry - 2, rx * 0.96, ry * 0.24, 0, 0, TAU);
+  ctx.fill();
+
+  // пульсирующее кольцо-подсказка, пока нож сухой
+  if (!wet) {
+    const p = 0.5 + 0.5 * Math.sin(time * 0.005);
+    ctx.strokeStyle = 'rgba(201,154,46,' + (0.35 + 0.4 * p).toFixed(3) + ')';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 7]);
+    ctx.lineDashOffset = -time * 0.02;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 4, rx + 10 + p * 4, ry + 8 + p * 3, 0, 0, TAU);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // корпус миски
+  const rimY = y - 18;
+  const bodyPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(x - rx, rimY);
+    ctx.bezierCurveTo(x - rx + 4, y + ry * 0.55, x - rx * 0.62, y + ry, x, y + ry);
+    ctx.bezierCurveTo(x + rx * 0.62, y + ry, x + rx - 4, y + ry * 0.55, x + rx, rimY);
+    ctx.closePath();
+  };
+  bodyPath();
+  const bodyG = ctx.createLinearGradient(x - rx, rimY, x + rx, y + ry);
+  bodyG.addColorStop(0, '#F7EBD3');
+  bodyG.addColorStop(0.45, '#E7D1A8');
+  bodyG.addColorStop(1, '#B99262');
+  ctx.fillStyle = bodyG;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = 'rgba(31,91,60,0.82)';
+  ctx.fillRect(x - rx, rimY + ry * 0.42, rx * 2, 7);
+  ctx.fillStyle = 'rgba(201,154,46,0.9)';
+  ctx.fillRect(x - rx, rimY + ry * 0.42 + 9, rx * 2, 2.5);
+  ctx.fillStyle = 'rgba(255,255,255,0.25)';
+  ctx.beginPath();
+  ctx.ellipse(x - rx * 0.42, rimY + ry * 0.5, rx * 0.12, ry * 0.36, 0.25, 0, TAU);
   ctx.fill();
   ctx.restore();
-  rr(cx, cy, cw, ch, 20);
-  ctx.strokeStyle = '#7A4E2C';
-  ctx.lineWidth = 3;
+  bodyPath();
+  ctx.strokeStyle = 'rgba(92,58,28,0.8)';
+  ctx.lineWidth = 2.2;
   ctx.stroke();
 
-  // декоративная линия
-  const lineG = ctx.createLinearGradient(cx + 60, 0, cx + cw - 60, 0);
-  lineG.addColorStop(0, 'rgba(160,110,55,0)');
-  lineG.addColorStop(0.5, 'rgba(160,110,55,0.7)');
-  lineG.addColorStop(1, 'rgba(160,110,55,0)');
-  ctx.fillStyle = lineG;
-  ctx.fillRect(cx + 60, cy + 118, cw - 120, 2);
+  // ободок и вода
+  const rrx = rx, rry = ry * 0.34;
+  ctx.beginPath();
+  ctx.ellipse(x, rimY, rrx, rry, 0, 0, TAU);
+  ctx.fillStyle = '#FBF0D8';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(122,86,44,0.85)';
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(x, rimY + 1.5, rrx - 8, rry - 5, 0, 0, TAU);
+  ctx.clip();
+  const wg = ctx.createLinearGradient(0, rimY - rry, 0, rimY + rry);
+  wg.addColorStop(0, '#D6F0FA');
+  wg.addColorStop(0.5, '#9FD4EC');
+  wg.addColorStop(1, '#5FAFD4');
+  ctx.fillStyle = wg;
+  ctx.fillRect(x - rrx, rimY - rry, rrx * 2, rry * 2);
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+  ctx.lineWidth = 1.8;
+  for (let i = 0; i < 3; i++) {
+    const ph = time * 0.002 + i * 1.9;
+    const wy = rimY - 5 + i * 7;
+    const wx = x + Math.sin(ph) * 18 * (i % 2 ? -1 : 1);
+    ctx.beginPath();
+    ctx.ellipse(wx, wy, 24 - i * 4, 3.5, 0, Math.PI * 1.05, Math.PI * 1.85);
+    ctx.stroke();
+  }
+  if (splash > 0.01) {
+    ctx.strokeStyle = 'rgba(255,255,255,' + clamp(splash, 0, 1).toFixed(2) + ')';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(x, rimY + 2, (rrx - 14) * (1.05 - splash * 0.35), (rry - 8) * (1.05 - splash * 0.35), 0, 0, TAU);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(x, rimY, rrx - 3, rry - 2, 0, Math.PI * 1.08, Math.PI * 1.5);
+  ctx.stroke();
+  ctx.restore();
+}
 
-  textAt('ПАСТИЛЬНЫЙ МАГНАТ', W / 2, cy + 78, 'bold 34px Georgia', '#4A2C14');
-  textAt('Мечта сбылась: Белёв славится твоей пастилой!', W / 2, cy + 106, 'italic 16px Georgia', 'rgba(74,44,20,0.75)');
-
-  const stats = [
-    ['🍎 Яблок собрано', state.totalApples],
-    ['🌾 Пшеницы собрано', state.totalWheat],
-    ['🍬 Пастилы сделано', state.totalPastila + state.totalBerryPastila],
-    ['🍓 Ягодной пастилы', state.totalBerryPastila],
-    ['🍞 Хлеба испечено', state.totalBread],
-    ['🍓 Ягод собрано', state.totalBerries],
-    ['💰 Всего заработано', state.totalEarned + ' ₽'],
-    ['🏆 Монет сейчас', Math.floor(state.money) + ' ₽'],
-  ];
-  const colX = [cx + 70, cx + 350];
-  stats.forEach((s, i) => {
-    const col = i % 2;
-    const row = Math.floor(i / 2);
-    const sx = colX[col];
-    const sy = cy + 152 + row * 34;
-    textAt(s[0], sx, sy, '14px "Segoe UI", sans-serif', 'rgba(74,44,20,0.75)', 'left');
-    textAt(String(s[1]), sx + 240, sy, 'bold 16px Georgia', '#4A2C14', 'right');
-  });
-
-  const b = BTN_CONTINUE;
-  const hover = hitRect(mouse.x, mouse.y, b);
-  rr(b.x, b.y, b.w, b.h, 25);
-  const bg = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
-  bg.addColorStop(0, hover ? '#C96A45' : '#B65A3C');
-  bg.addColorStop(1, hover ? '#9A4529' : '#8A3A24');
+function drawCutKnife(x, y, rot, wet, s = 1) {
+  const t = cutGame.time;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.scale(s, s);
+  // лёгкая тень под остриём
+  ctx.fillStyle = 'rgba(30,15,5,0.2)';
+  ctx.beginPath();
+  ctx.ellipse(6, 6, 10, 4, 0, 0, TAU);
+  ctx.fill();
+  // лезвие
+  const blade = () => {
+    ctx.beginPath();
+    ctx.moveTo(-8.5, -58);
+    ctx.lineTo(8.5, -58);
+    ctx.quadraticCurveTo(10.5, -30, 2, -2);
+    ctx.quadraticCurveTo(0.5, 0.5, 0, 3);
+    ctx.quadraticCurveTo(-1.5, 0, -7.5, -26);
+    ctx.quadraticCurveTo(-9, -42, -8.5, -58);
+    ctx.closePath();
+  };
+  ctx.save();
+  ctx.shadowColor = 'rgba(30,15,5,0.3)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetX = 3;
+  ctx.shadowOffsetY = 4;
+  blade();
+  const bg = ctx.createLinearGradient(-9, 0, 9, 0);
+  if (wet) {
+    bg.addColorStop(0, '#FFFFFF');
+    bg.addColorStop(0.4, '#D6E7F1');
+    bg.addColorStop(0.72, '#9FB9CA');
+    bg.addColorStop(1, '#E8F3F8');
+  } else {
+    bg.addColorStop(0, '#DDD9D0');
+    bg.addColorStop(0.5, '#B7B2A8');
+    bg.addColorStop(1, '#E6E2D8');
+  }
   ctx.fillStyle = bg;
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,225,170,0.55)';
-  ctx.lineWidth = 2;
+  ctx.restore();
+  blade();
+  ctx.strokeStyle = wet ? 'rgba(52,84,102,0.9)' : 'rgba(95,88,76,0.85)';
+  ctx.lineWidth = 1.6;
   ctx.stroke();
-  textAt('Продолжить', W / 2, b.y + 33, 'bold 20px Georgia', '#FFF3D6');
-  textAt('Enter или клик', W / 2, b.y + 78, '12px "Segoe UI", sans-serif', 'rgba(74,44,20,0.55)');
+  ctx.beginPath();
+  ctx.moveTo(2.2, -54);
+  ctx.lineTo(2.2, -9);
+  ctx.strokeStyle = wet ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  // ручка
+  ctx.save();
+  ctx.shadowColor = 'rgba(30,15,5,0.3)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetX = 3;
+  ctx.shadowOffsetY = 4;
+  rr(-7.5, -98, 15, 38, 6);
+  const hg = ctx.createLinearGradient(-8, 0, 8, 0);
+  hg.addColorStop(0, '#6B4326');
+  hg.addColorStop(0.5, '#9E6E44');
+  hg.addColorStop(1, '#5A361E');
+  ctx.fillStyle = hg;
+  ctx.fill();
+  ctx.restore();
+  rr(-7.5, -98, 15, 38, 6);
+  ctx.strokeStyle = 'rgba(45,24,10,0.85)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.fillStyle = '#E8C77A';
+  ctx.beginPath(); ctx.arc(0, -89, 1.8, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -72, 1.8, 0, TAU); ctx.fill();
+  // больстер
+  rr(-9.5, -65, 19, 8, 3);
+  ctx.fillStyle = '#7D848A';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(40,40,40,0.55)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  if (wet) {
+    // мокрый блик на лезвии
+    const gl = 0.45 + 0.4 * Math.sin(t * 5.2);
+    ctx.globalAlpha = gl;
+    ctx.beginPath();
+    ctx.moveTo(-3, -52);
+    ctx.lineTo(0.2, -52);
+    ctx.lineTo(0.8, -14);
+    ctx.lineTo(-1.8, -14);
+    ctx.closePath();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    // капелька на кончике
+    drawDrop(0, 1.5, 3);
+    if (cutGame.wetAnim > 0.02) {
+      ctx.globalAlpha = clamp(cutGame.wetAnim, 0, 1) * 0.55;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, -28, 16, 34, 0, 0, TAU);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+  ctx.restore();
+}
+
+function drawCutOverlay(time) {
+  const t = time || 0;
+  const berry = cutGame.product === 'berryPastila';
+  const wet = cutGame.wet;
+  const cleanFin = cutGame.finishing && cutGame.clean;
+  const prog = cleanFin ? 1 : cutGame.progress;
+  const bad = cutGame.dragging && cutGame.maxDev > 34;
+
+  // затемнение сцены
+  ctx.fillStyle = 'rgba(22,14,9,0.62)';
+  ctx.fillRect(0, 0, W, H);
+
+  // панель мастера
+  const P = CUT_PANEL;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.5)';
+  ctx.shadowBlur = 44;
+  ctx.shadowOffsetY = 12;
+  rr(P.x, P.y, P.w, P.h, 26);
+  ctx.fillStyle = '#E9D1A5';
+  ctx.fill();
+  ctx.restore();
+  rr(P.x, P.y, P.w, P.h, 26);
+  const pg = ctx.createLinearGradient(0, P.y, 0, P.y + P.h);
+  pg.addColorStop(0, '#FFF9EA');
+  pg.addColorStop(0.55, '#F7E9CC');
+  pg.addColorStop(1, '#E9D1A5');
+  ctx.fillStyle = pg;
+  ctx.fill();
+  ctx.save();
+  rr(P.x, P.y, P.w, P.h, 26);
+  ctx.clip();
+  drawPlaid(ctx, P.x, P.y, P.w, P.h, 46, 0.05);
+  const glow = ctx.createRadialGradient(640, 360, 40, 640, 360, 430);
+  glow.addColorStop(0, 'rgba(255,253,244,0.55)');
+  glow.addColorStop(1, 'rgba(255,253,244,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(P.x, P.y, P.w, P.h);
+  ctx.restore();
+  drawPanelBorder(P, 26);
+
+  // шапка
+  drawPastilaIcon(ctx, 316, 80, 34, berry, -0.08);
+  textAt('Мастерская нарезки', 342, 89, 'bold 27px Georgia', '#3E2412', 'left');
+  textAt('Обмакни нож в воду и проведи ровный срез по пунктиру', 343, 113, 'italic 14px Georgia', 'rgba(74,44,20,0.78)', 'left');
+  drawBrandButton(CUT_SKIP, 'Пропустить →', { variant: 'cream', size: 14, radius: 17 });
+
+  // шкала точности среза над доской
+  const barX = CUT_CX - 160, barY = 150, barW = 320, barH = 20;
+  trackedText(ctx, 'ТОЧНОСТЬ СРЕЗА', barX, 140, 'bold 11.5px Georgia', '#7A5638', 1.4, 'left');
+  textAt(Math.round(prog * 100) + '%', barX + barW, 140, 'bold 13px Georgia', bad ? '#A8432C' : (prog >= 0.94 ? '#1F5B3C' : '#7A5638'), 'right');
+  rr(barX, barY, barW, barH, 10);
+  ctx.fillStyle = 'rgba(122,86,44,0.16)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(138,97,30,0.55)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  if (prog > 0.004) {
+    const fw = Math.max(6, (barW - 4) * prog);
+    ctx.save();
+    rr(barX + 2, barY + 2, fw, barH - 4, 8);
+    ctx.clip();
+    const fg = ctx.createLinearGradient(0, barY, 0, barY + barH);
+    if (bad) { fg.addColorStop(0, '#E5894E'); fg.addColorStop(1, '#B9532B'); }
+    else { fg.addColorStop(0, '#4CA377'); fg.addColorStop(1, '#1F5B3C'); }
+    ctx.fillStyle = fg;
+    ctx.fillRect(barX + 2, barY + 2, fw, barH - 4);
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx.fillRect(barX + 2, barY + 2, fw, 5);
+    ctx.restore();
+  }
+
+  // левая колонка: подсказки, миска с водой и натюрморт
+  const LX = CUT_BOWL.x;
+  const dg = ctx.createLinearGradient(292, 0, 492, 0);
+  dg.addColorStop(0, 'rgba(201,154,46,0)');
+  dg.addColorStop(0.5, 'rgba(201,154,46,0.8)');
+  dg.addColorStop(1, 'rgba(201,154,46,0)');
+  ctx.fillStyle = dg;
+  ctx.fillRect(292, 132, 200, 1.5);
+  textAt('Смочи лезвие водой —', LX, 158, 'italic 14px Georgia', 'rgba(74,44,20,0.74)');
+  textAt('и срез пойдёт как по маслу', LX, 178, 'italic 14px Georgia', 'rgba(74,44,20,0.74)');
+  drawCutStepPill(LX, 222, 1, 'Обмакни нож в воду', !wet, wet);
+  drawCutStepPill(LX, 260, 2, 'Веди нож по пунктиру', wet && !cleanFin && !cutGame.finishing, cleanFin);
+  drawCutBowlArt(t);
+  drawLaceDoily(ctx, LX, 566, 80, 20);
+  drawAntonovka(ctx, LX - 30, 544, 28);
+  drawPastilaIcon(ctx, LX + 34, 554, 44, berry, 0.06);
+
+  // доска и пастила
+  drawWoodBoard(ctx, CUT_BOARD.x, CUT_BOARD.y, CUT_BOARD.w, CUT_BOARD.h, 22);
+  const split = cleanFin ? 1 - clamp(cutGame.finishTimer / 1.35, 0, 1) : 0;
+  const off = easeOut(clamp(split, 0, 1)) * 22;
+  if (off > 0.05) {
+    const topY = CUT_CY - 78 * CUT_HERO_S, botY = CUT_CY + 72 * CUT_HERO_S;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(CUT_BOARD.x, CUT_BOARD.y, CUT_CX - off - CUT_BOARD.x, CUT_BOARD.h);
+    ctx.clip();
+    drawPastilaHero(ctx, CUT_CX - off, CUT_CY, CUT_HERO_S, berry);
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(CUT_CX + off, CUT_BOARD.y, CUT_BOARD.x + CUT_BOARD.w - (CUT_CX + off), CUT_BOARD.h);
+    ctx.clip();
+    drawPastilaHero(ctx, CUT_CX + off, CUT_CY, CUT_HERO_S, berry);
+    ctx.restore();
+    // кремовый срез по кромке половинок
+    ctx.save();
+    ctx.globalAlpha = clamp(off / 8, 0, 1);
+    ctx.fillStyle = '#FFF3D8';
+    ctx.fillRect(CUT_CX - off - 2.5, topY, 2.5, botY - topY);
+    ctx.fillStyle = '#EFD9AC';
+    ctx.fillRect(CUT_CX + off, topY, 2.5, botY - topY);
+    ctx.restore();
+  } else {
+    drawPastilaHero(ctx, CUT_CX, CUT_CY, CUT_HERO_S, berry);
+  }
+
+  // пунктирный ориентир и пройденный путь
+  if (!cutGame.finishing) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(45,22,6,0.32)';
+    ctx.lineWidth = 5.5;
+    ctx.beginPath();
+    ctx.moveTo(CUT_CX, CUT_DRAG_TOP - 4);
+    ctx.lineTo(CUT_CX, CUT_DRAG_BOT + 4);
+    ctx.stroke();
+    ctx.setLineDash([9, 8]);
+    ctx.lineDashOffset = wet ? -(t * 0.028) % 17 : 0;
+    ctx.strokeStyle = wet ? 'rgba(255,248,228,0.96)' : 'rgba(255,248,228,0.4)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(CUT_CX, CUT_DRAG_TOP);
+    ctx.lineTo(CUT_CX, CUT_DRAG_BOT);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (wet && prog > 0.004) {
+      const py1 = CUT_DRAG_TOP, py2 = CUT_DRAG_TOP + (CUT_DRAG_BOT - CUT_DRAG_TOP) * prog;
+      ctx.strokeStyle = bad ? '#B9532B' : '#1F5B3C';
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(CUT_CX, py1);
+      ctx.lineTo(CUT_CX, py2);
+      ctx.stroke();
+      ctx.strokeStyle = bad ? 'rgba(255,214,170,0.8)' : 'rgba(190,240,205,0.85)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(CUT_CX - 1, py1);
+      ctx.lineTo(CUT_CX - 1, py2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // искры и брызги
+  for (const s of cutGame.sparks) {
+    ctx.save();
+    ctx.globalAlpha = clamp(s.life, 0, 1);
+    drawSparkle(s.x, s.y, s.size, s.color, s.rot);
+    ctx.restore();
+  }
+  for (const d of cutGame.drops) {
+    ctx.save();
+    ctx.globalAlpha = clamp(d.life, 0, 1);
+    drawDrop(d.x, d.y, d.size);
+    ctx.restore();
+  }
+
+  // пульс в точке старта, когда нож уже мокрый
+  if (wet && !cutGame.dragging && !cutGame.finishing) {
+    const p = 0.5 + 0.5 * Math.sin(t * 0.006);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(242,210,122,' + (0.55 + 0.4 * p).toFixed(3) + ')';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(CUT_CX, CUT_DRAG_TOP, 16 + p * 6, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // нож
+  if (!cleanFin) {
+    const kx = cutGame.dragging ? cutGame.x : CUT_CX;
+    const ky = cutGame.dragging ? cutGame.y : CUT_DRAG_TOP;
+    drawCutKnife(kx, ky, cutGame.dragging ? cutGame.tilt : 0, wet, 1);
+  } else {
+    // после ровного среза нож отдыхает внизу
+    const fade = 1 - clamp(split * 1.6, 0, 1) * 0.35;
+    ctx.save();
+    ctx.globalAlpha = fade;
+    drawCutKnife(CUT_CX, CUT_DRAG_BOT, 0, true, 1);
+    ctx.restore();
+  }
+  if (wet && !cutGame.finishing) {
+    const tw = 0.4 + 0.45 * (0.5 + 0.5 * Math.sin(t * 0.006 + 1));
+    ctx.save();
+    ctx.globalAlpha = tw;
+    drawSparkle((cutGame.dragging ? cutGame.x : CUT_CX) + 13, (cutGame.dragging ? cutGame.y : CUT_DRAG_TOP) - 38, 5.5, '#FFFFFF', t * 0.002);
+    ctx.restore();
+  }
+
+  // статус и подсказка внизу панели
+  let status, statusCol;
+  if (cleanFin) {
+    status = 'Ровный срез! +1 ' + (berry ? 'ягодная пастила' : 'пастила');
+    statusCol = '#1F5B3C';
+  } else if (cutGame.finishing) {
+    status = 'Пропускаем нарезку…';
+    statusCol = '#6B4A2E';
+  } else if (cutGame.message) {
+    status = cutGame.message;
+    statusCol = '#A8432C';
+  } else if (!wet) {
+    status = IS_TOUCH ? 'Шаг 1: тапни по миске с водой — обмакни нож' : 'Шаг 1: кликни по миске с водой — обмакни нож';
+    statusCol = '#7A4A22';
+  } else if (cutGame.dragging) {
+    if (cutGame.maxDev > 34) { status = 'Нож ушёл в сторону — верни его на пунктир'; statusCol = '#A8432C'; }
+    else if (cutGame.maxDev > 26) { status = 'Почти по линии — держи ровнее'; statusCol = '#9A5A16'; }
+    else { status = 'Ровно! Веди нож до конца среза'; statusCol = '#1F5B3C'; }
+  } else if (cutGame.attempts > 0) {
+    status = 'Начни сверху и веди нож по пунктиру до самого низа';
+    statusCol = '#7A4A22';
+  } else {
+    status = 'Нож мокрый! Веди его по пунктиру сверху вниз';
+    statusCol = '#1F5B3C';
+  }
+  textAt(status, CUT_PANEL.x + CUT_PANEL.w / 2, 631, 'bold 16px Georgia', statusCol);
+  const sub = 'Ровный срез даёт +1 пастилу · «Пропустить» — без бонуса' + (IS_TOUCH ? '' : ' · Esc — пропустить');
+  textAt(sub, CUT_PANEL.x + CUT_PANEL.w / 2, 653, '12.5px "Segoe UI", sans-serif', 'rgba(74,44,20,0.63)');
+}
+
+function drawWinOverlay(time) {
+  const t = time || 0;
+  ctx.fillStyle = 'rgba(22,14,9,0.64)';
+  ctx.fillRect(0, 0, W, H);
+
+  const P = WIN_PANEL;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.5)';
+  ctx.shadowBlur = 44;
+  ctx.shadowOffsetY = 12;
+  rr(P.x, P.y, P.w, P.h, 26);
+  ctx.fillStyle = '#E9D1A5';
+  ctx.fill();
+  ctx.restore();
+  rr(P.x, P.y, P.w, P.h, 26);
+  const pg = ctx.createLinearGradient(0, P.y, 0, P.y + P.h);
+  pg.addColorStop(0, '#FFF9EA');
+  pg.addColorStop(0.55, '#F7E9CC');
+  pg.addColorStop(1, '#E9D1A5');
+  ctx.fillStyle = pg;
+  ctx.fill();
+  ctx.save();
+  rr(P.x, P.y, P.w, P.h, 26);
+  ctx.clip();
+  drawPlaid(ctx, P.x, P.y, P.w, P.h, 46, 0.05);
+  const glow = ctx.createRadialGradient(405, 300, 30, 405, 300, 430);
+  glow.addColorStop(0, 'rgba(255,253,244,0.6)');
+  glow.addColorStop(1, 'rgba(255,253,244,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(P.x, P.y, P.w, P.h);
+  ctx.restore();
+  drawPanelBorder(P, 26);
+
+  // лёгкие искры по углам
+  for (const sp of [[206, 114, 5], [606, 424, 4], [1086, 168, 4.5], [610, 132, 3.5]]) {
+    const tw = 0.3 + 0.4 * (0.5 + 0.5 * Math.sin(t * 0.0035 + sp[0]));
+    ctx.save();
+    ctx.globalAlpha = tw;
+    drawSparkle(sp[0], sp[1], sp[2], '#E7BE55', t * 0.0008 + sp[0]);
+    ctx.restore();
+  }
+
+  // вертикальный разделитель колонок
+  const vg = ctx.createLinearGradient(0, 96, 0, 624);
+  vg.addColorStop(0, 'rgba(201,154,46,0)');
+  vg.addColorStop(0.5, 'rgba(201,154,46,0.55)');
+  vg.addColorStop(1, 'rgba(201,154,46,0)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(614, 96, 1.6, 528);
+
+  // ЛЕВАЯ КОЛОНКА: эмблема, титул, статистика, продолжение
+  const L = 405;
+  drawEmblem(ctx, L, 122, 318, 66);
+  textAt('ПАСТИЛЬНЫЙ МАГНАТ', L, 190, 'bold 30px Georgia', '#3E2412');
+  textAt('Мечта сбылась: Белёв славится твоей пастилой!', L, 214, 'italic 14px Georgia', '#6B4A2E');
+
+  // разделитель с ромбиком
+  const dl = ctx.createLinearGradient(232, 0, 578, 0);
+  dl.addColorStop(0, 'rgba(201,154,46,0)');
+  dl.addColorStop(0.5, 'rgba(201,154,46,0.85)');
+  dl.addColorStop(1, 'rgba(201,154,46,0)');
+  ctx.fillStyle = dl;
+  ctx.fillRect(232, 232, 346, 1.6);
+  ctx.save();
+  ctx.translate(L, 232.8);
+  ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = BRAND.gold;
+  ctx.fillRect(-4, -4, 8, 8);
+  ctx.restore();
+
+  const stats = [
+    ['Заработано всего', Math.floor(state.totalEarned) + ' ₽'],
+    ['В кошельке сейчас', Math.floor(state.money) + ' ₽'],
+    ['Пастилы приготовлено', (state.totalPastila + state.totalBerryPastila) + ' шт.'],
+    ['Ягодной пастилы', state.totalBerryPastila + ' шт.'],
+    ['Покупателей обслужено', String(state.totalServed)],
+    ['Яблок собрано', state.totalApples + ' шт.'],
+  ];
+  stats.forEach((s, i) => {
+    const sy = 262 + i * 33;
+    if (i % 2 === 0) {
+      ctx.fillStyle = 'rgba(201,154,46,0.1)';
+      rr(220, sy - 21, 370, 29, 8);
+      ctx.fill();
+    }
+    textAt(s[0], 234, sy, '14px "Segoe UI", sans-serif', 'rgba(74,44,20,0.82)', 'left');
+    textAt(s[1], 576, sy, 'bold 16px Georgia', '#3E2412', 'right');
+  });
+
+  textAt('Спасибо, что играешь в «Белёвскую пастилу»!', L, 484, 'italic 14px Georgia', 'rgba(74,44,20,0.78)');
+  textAt('Рецепт 1888 года · Антоновка · берёзовые дрова', L, 506, '13px "Segoe UI", sans-serif', 'rgba(74,44,20,0.62)');
+
+  drawBrandButton(BTN_CONTINUE, 'Продолжить', { variant: 'green', size: 22, radius: 27 });
+  textAt('Enter или клик по кнопке', L, 638, '11.5px "Segoe UI", sans-serif', 'rgba(74,44,20,0.55)');
+
+  // ПРАВАЯ КОЛОНКА: открытка с QR, скачивание и «поделиться»
+  const R = 850;
+  trackedText(ctx, 'ОТКРЫТКА ПОБЕДИТЕЛЯ', R, 102, 'bold 12.5px Georgia', BRAND.goldDark, 2.1, 'center');
+  textAt('Пастильный триумф', R, 134, 'bold 27px Georgia', '#3E2412');
+  textAt('Скачай на память или похвастайся друзьям', R, 156, 'italic 13.5px Georgia', '#6B4A2E');
+
+  const pv = PC_PREVIEW;
+  ctx.save();
+  ctx.shadowColor = 'rgba(40,20,5,0.28)';
+  ctx.shadowBlur = 16;
+  ctx.shadowOffsetY = 6;
+  rr(pv.x - 3, pv.y - 3, pv.w + 6, pv.h + 6, 14);
+  ctx.fillStyle = '#FFF8E8';
+  ctx.fill();
+  ctx.restore();
+  const pc = getPostcard();
+  ctx.save();
+  rr(pv.x, pv.y, pv.w, pv.h, 11);
+  ctx.clip();
+  ctx.drawImage(pc, pv.x, pv.y, pv.w, pv.h);
+  ctx.restore();
+  rr(pv.x - 3, pv.y - 3, pv.w + 6, pv.h + 6, 14);
+  ctx.strokeStyle = BRAND.gold;
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+
+  drawBrandButton(BTN_DOWNLOAD, 'Скачать PNG', { variant: 'green', size: 17 });
+  drawBrandButton(BTN_SHARE, 'Поделиться', { variant: 'gold', size: 17 });
+  drawBrandButton(BTN_STORE, 'Открыть магазин мануфактуры →', { variant: 'cream', size: 14.5 });
+
+  const ib = { x: 630, y: 540, w: 440, h: 88 };
+  rr(ib.x, ib.y, ib.w, ib.h, 14);
+  ctx.fillStyle = 'rgba(31,91,60,0.07)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(31,91,60,0.28)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  const msg = winMsg || 'Открытка с QR-кодом готова';
+  textAt(msg, R, 570, 'bold 15px Georgia', '#1F5B3C');
+  textAt('QR ведёт в официальный магазин мануфактуры', R, 592, '13px "Segoe UI", sans-serif', 'rgba(74,44,20,0.78)');
+  textAt('belevpastila.com', R, 612, 'bold 12.5px "Segoe UI", sans-serif', BRAND.goldDark);
 }
 
 // ============================================================
@@ -4845,6 +6732,7 @@ function render(time) {
   }
   drawTouchControls(time);
 
+  if (cutGame.active) drawCutOverlay(time);
   if (recipeOpen) drawRecipeOverlay(time);
   if (shopOpen) drawShopOverlay(time);
   if (state.paused) drawPauseOverlay(time);
