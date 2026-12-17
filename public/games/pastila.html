@@ -81,6 +81,15 @@ const CUT_DRAG_TOP = 300, CUT_DRAG_BOT = 496;
 const CUT_BOWL = { x: 392, y: 372, rx: 90, ry: 66 };
 const CUT_SKIP = { x: CUT_PANEL.x + CUT_PANEL.w - 154, y: CUT_PANEL.y + 24, w: 128, h: 34 };
 
+// Полный цикл производства после ровного среза: яблоки → пресс → сушка → продажа
+const PROD_PANEL = { x: 240, y: 38, w: 800, h: 644 };
+const PROD_SKIP = { x: 884, y: 62, w: 130, h: 34 };
+const PROD_BTN = { x: 490, y: 598, w: 300, h: 50 };
+const PROD_STEP_LABELS = ['Яблоки', 'Пресс', 'Сушка', 'Продажа'];
+const PROD_DRY_TIME = 5.0;
+const PROD_PRESS_NEED = 4;
+const PROD_BONUS_CLASSIC = 10, PROD_BONUS_BERRY = 15;
+
 // Сенсорное управление
 const IS_TOUCH = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || navigator.maxTouchPoints > 0;
 let showTouchControls = IS_TOUCH;
@@ -1268,6 +1277,12 @@ document.addEventListener('keydown', e => {
   keys[k] = true;
   if (e.repeat) return;
   if (k === 'm') { toggleMute(); return; }
+  if (prod.active) {
+    e.preventDefault();
+    if (k === 'escape') { skipProdCycle(); return; }
+    if (k === 'enter' || k === ' ') { prodPrimaryAction(); return; }
+    return;
+  }
   if (cutGame.active) {
     e.preventDefault();
     if (k === 'escape') { finishCutGame(false); return; }
@@ -1376,6 +1391,13 @@ canvas.addEventListener('pointerdown', e => {
   lastTouchTime = performance.now();
   const p = toCanvas(e);
 
+  if (prod.active) {
+    e.preventDefault();
+    mouse.x = p.x;
+    mouse.y = p.y;
+    handleClick(p.x, p.y);
+    return;
+  }
   if (cutGame.active) {
     e.preventDefault();
     mouse.x = p.x;
@@ -1422,6 +1444,7 @@ canvas.addEventListener('pointerdown', e => {
 });
 
 canvas.addEventListener('pointermove', e => {
+  if (prod.active) return;
   if (cutGame.active) {
     if (cutGame.dragging && cutGame.pointerId === e.pointerId && e.pointerType === 'touch') {
       const p = toCanvas(e);
@@ -1442,6 +1465,7 @@ canvas.addEventListener('pointermove', e => {
 });
 
 function endTouch(e) {
+  if (prod.active) return;
   if (cutGame.active) {
     if (cutGame.pointerId === e.pointerId) {
       cutGame.pointerId = null;
@@ -2270,6 +2294,7 @@ function tryInteract() {
 
 function isPointerTarget(x, y) {
   if (!state.started) return hitRect(x, y, BTN_PLAY);
+  if (prod.active) return prodPointerTarget(x, y);
   if (cutGame.active) {
     if (hitRect(x, y, CUT_SKIP)) return true;
     if (!cutGame.wet) return hitCutBowl(x, y);
@@ -2304,6 +2329,7 @@ function handleClick(x, y) {
     if (hitRect(x, y, BTN_PLAY)) startGame();
     return;
   }
+  if (prod.active) { prodClick(x, y); return; }
   if (cutGame.active) {
     if (cutGame.finishing) return;
     if (hitRect(x, y, CUT_SKIP)) { finishCutGame(false); return; }
@@ -2385,6 +2411,26 @@ const cutGame = {
   tilt: 0, progress: 0, maxDev: 0, attempts: 0,
   message: '', finishTimer: 0, wetAnim: 0, splash: 0, time: 0,
   drops: [], sparks: [], pointerId: null,
+};
+
+// Состояние полного цикла производства (после ровного среза)
+const prod = {
+  active: false,
+  stage: 1,
+  product: 'pastila',
+  items: [],
+  picked: 0,
+  need: 0,
+  press: 0,
+  pressAnim: 0,
+  wheel: 0,
+  wheelVel: 0,
+  dry: 0,
+  pending: 0,
+  pendingStage: 0,
+  time: 0,
+  stageTime: 0,
+  bursts: [],
 };
 
 function hitCutBowl(x, y) {
@@ -2499,13 +2545,9 @@ function finishCutGame(clean) {
   cutGame.pointerId = null;
   cutMouseDown = false;
   cutGame.finishTimer = clean ? 1.35 : 0.25;
-  const key = cutGame.product;
   if (clean) {
     sfx.slice();
-    const cx = CUT_PANEL.x + CUT_PANEL.w / 2;
-    gain(key, 1, cx, 70, key);
-    if (key === 'pastila') state.totalPastila += 1; else state.totalBerryPastila += 1;
-    addToast((key === 'berryPastila' ? 'Ягодная пастила' : 'Классическая пастила') + ': ровный срез! +1 штука');
+    addToast('Ровный срез! Дальше — яблоки, пресс, сушка и продажа');
     for (let i = 0; i < 26; i++) {
       const a = rand(0, TAU), sp = rand(0.6, 3.2);
       cutGame.sparks.push({
@@ -2539,13 +2581,225 @@ function updateCutGame(dt) {
     cutGame.finishTimer -= dt;
     if (cutGame.finishTimer <= 0) {
       const wasClean = cutGame.clean;
+      const cutProduct = cutGame.product;
       cutGame.finishing = false;
       cutGame.active = false;
       cutGame.dragging = false;
       cutGame.pointerId = null;
       cutMouseDown = false;
       canvas.style.cursor = 'default';
-      if (wasClean) sfx.done();
+      if (wasClean) {
+        sfx.done();
+        startProdCycle(cutProduct);
+      }
+    }
+  }
+}
+
+// ============================================================
+// 12в. ПОЛНЫЙ ЦИКЛ ПРОИЗВОДСТВА: ЯБЛОКИ → ПРЕСС → СУШКА → ПРОДАЖА
+// ============================================================
+function startProdCycle(product) {
+  prod.active = true;
+  prod.stage = 1;
+  prod.product = product === 'berryPastila' ? 'berryPastila' : 'pastila';
+  prod.picked = 0;
+  prod.press = 0;
+  prod.pressAnim = 0;
+  prod.wheel = 0;
+  prod.wheelVel = 0;
+  prod.dry = 0;
+  prod.pending = 0;
+  prod.pendingStage = 0;
+  prod.time = 0;
+  prod.stageTime = 0;
+  prod.bursts.length = 0;
+  prod.items = [];
+  if (prod.product === 'berryPastila') {
+    prod.items.push({ type: 'apple', x: 470, y: 352, r: 46, picked: false });
+    prod.items.push({ type: 'apple', x: 638, y: 356, r: 50, picked: false });
+    prod.items.push({ type: 'berry', x: 780, y: 336, r: 27, picked: false });
+    prod.items.push({ type: 'berry', x: 850, y: 402, r: 27, picked: false });
+  } else {
+    prod.items.push({ type: 'apple', x: 466, y: 352, r: 47, picked: false });
+    prod.items.push({ type: 'apple', x: 636, y: 356, r: 51, picked: false });
+    prod.items.push({ type: 'apple', x: 812, y: 350, r: 47, picked: false });
+  }
+  prod.need = prod.items.length;
+  joy.id = null; joy.dx = 0; joy.dy = 0;
+  for (const k in keys) keys[k] = false;
+  canvas.style.cursor = 'default';
+  sfx.pop();
+}
+
+function prodStageTo(n, delay = 0.45) {
+  if (delay <= 0) {
+    prod.stage = n;
+    prod.pending = 0;
+    prod.pendingStage = 0;
+    prod.stageTime = 0;
+    if (n === 3) prod.dry = 0;
+    return;
+  }
+  prod.pendingStage = n;
+  prod.pending = delay;
+  if (n === 3) prod.dry = 0;
+}
+
+function skipProdCycle() {
+  if (!prod.active) return;
+  prod.active = false;
+  prod.pending = 0;
+  prod.pendingStage = 0;
+  canvas.style.cursor = 'default';
+  addToast('Цикл пропущен — пастила осталась на ярмарке');
+  sfx.click();
+}
+
+function prodPriceInfo() {
+  const berry = prod.product === 'berryPastila';
+  const base = berry ? PRICE_BERRY_PASTILA : PRICE_PASTILA;
+  const bonus = berry ? PROD_BONUS_BERRY : PROD_BONUS_CLASSIC;
+  return { berry, base, bonus, total: base + bonus };
+}
+
+function prodHitItem(x, y) {
+  if (prod.stage !== 1) return -1;
+  for (let i = 0; i < prod.items.length; i++) {
+    const it = prod.items[i];
+    if (it.picked) continue;
+    const rad = it.type === 'berry' ? it.r + 20 : it.r + 12;
+    if (Math.hypot(x - it.x, y - it.y) <= rad) return i;
+  }
+  return -1;
+}
+
+function prodPointerTarget(x, y) {
+  if (hitRect(x, y, PROD_SKIP)) return true;
+  if (prod.stage === 1) return prodHitItem(x, y) >= 0;
+  if (prod.stage === 2) return prodPressHit(x, y);
+  if (prod.stage === 3) return prod.dry >= 1 && hitRect(x, y, PROD_BTN);
+  if (prod.stage === 4) return hitRect(x, y, PROD_BTN);
+  return false;
+}
+
+function prodPressHit(x, y) {
+  return x >= 490 && x <= 830 && y >= 232 && y <= 552;
+}
+
+function prodClick(x, y) {
+  if (!prod.active) return;
+  if (prod.pending > 0) return;
+  if (hitRect(x, y, PROD_SKIP)) { skipProdCycle(); return; }
+  if (prod.stage === 1) {
+    const idx = prodHitItem(x, y);
+    if (idx >= 0) pickProdItem(idx);
+    return;
+  }
+  if (prod.stage === 2) {
+    if (prodPressHit(x, y)) pressProd();
+    return;
+  }
+  if (prod.stage === 3) {
+    if (prod.dry >= 1 && hitRect(x, y, PROD_BTN)) prodStageTo(4, 0);
+    return;
+  }
+  if (prod.stage === 4) {
+    if (hitRect(x, y, PROD_BTN)) finishProdSale();
+    return;
+  }
+}
+
+function prodPrimaryAction() {
+  if (!prod.active || prod.pending > 0) return;
+  if (prod.stage === 1) {
+    const idx = prod.items.findIndex(it => !it.picked);
+    if (idx >= 0) pickProdItem(idx);
+  } else if (prod.stage === 2) {
+    pressProd();
+  } else if (prod.stage === 3) {
+    if (prod.dry >= 1) prodStageTo(4, 0);
+  } else if (prod.stage === 4) {
+    finishProdSale();
+  }
+}
+
+function pickProdItem(idx) {
+  const it = prod.items[idx];
+  if (!it || it.picked) return;
+  it.picked = true;
+  prod.picked++;
+  it.type === 'berry' ? sfx.berry() : sfx.pop();
+  prod.bursts.push({ x: it.x, y: it.y, life: 1, color: it.type === 'berry' ? '#F48FB1' : '#FFE082' });
+  if (prod.picked >= prod.need) {
+    sfx.done();
+    addToast(prod.product === 'berryPastila' ? 'Яблоки и земляника собраны — прессуем!' : 'Яблоки собраны — прессуем сок!');
+    prodStageTo(2, 0.5);
+  }
+}
+
+function pressProd() {
+  if (!prod.active || prod.stage !== 2 || prod.pending > 0 || prod.press >= PROD_PRESS_NEED) return;
+  prod.press++;
+  prod.pressAnim = 1;
+  prod.wheelVel += 5.5;
+  sfx.dip();
+  if (prod.press >= PROD_PRESS_NEED) {
+    sfx.done();
+    addToast('Сок выжат! Ставим пастилу сушиться на решётки');
+    prodStageTo(3, 0.55);
+  }
+}
+
+function finishProdSale() {
+  if (!prod.active || prod.stage !== 4) return;
+  const info = prodPriceInfo();
+  prod.active = false;
+  prod.pending = 0;
+  prod.pendingStage = 0;
+  canvas.style.cursor = 'default';
+  state.money += info.total;
+  state.totalEarned += info.total;
+  if (prod.product === 'berryPastila') state.totalBerryPastila += 1;
+  else state.totalPastila += 1;
+  pulseSlot('money', '+' + info.total);
+  spawnFlyItem('💰', W / 2, 400, 'money', 0);
+  spawnCoins(W / 2, 420, 18);
+  spawnSparkles(W / 2, 380, 16, '#FFD54F');
+  spawnText(W / 2, 340, '+' + info.total + ' ₽', '#FFE082');
+  sfx.sell();
+  addToast('Полный цикл завершён: ' + (info.berry ? 'ягодная пастила' : 'пастила') + ' продана за ' + info.total + ' ₽!');
+  checkWin();
+}
+
+function updateProd(dt) {
+  prod.time += dt;
+  prod.stageTime += dt;
+  prod.pressAnim = Math.max(0, prod.pressAnim - dt * 3.4);
+  prod.wheelVel *= Math.pow(0.04, dt);
+  prod.wheel += prod.wheelVel * dt * 3.2;
+  for (let i = prod.bursts.length - 1; i >= 0; i--) {
+    const b = prod.bursts[i];
+    b.life -= dt * 2.4;
+    b.y -= dt * 46;
+    if (b.life <= 0) prod.bursts.splice(i, 1);
+  }
+  if (prod.pending > 0) {
+    prod.pending -= dt;
+    if (prod.pending <= 0) {
+      prod.pending = 0;
+      prod.stage = prod.pendingStage;
+      prod.pendingStage = 0;
+      prod.stageTime = 0;
+      if (prod.stage === 3) prod.dry = 0;
+    }
+    return;
+  }
+  if (prod.stage === 3 && prod.dry < 1) {
+    prod.dry = Math.min(1, prod.dry + dt / PROD_DRY_TIME);
+    if (prod.dry >= 1) {
+      sfx.done();
+      addToast('Пастила высохла — снимай с решётки!');
     }
   }
 }
@@ -2558,6 +2812,11 @@ function update(dt) {
   updateAmbient(dt);
   if (cutGame.active) {
     updateCutGame(dt);
+    updateEffects(dt);
+    return;
+  }
+  if (prod.active) {
+    updateProd(dt);
     updateEffects(dt);
     return;
   }
@@ -5636,7 +5895,7 @@ function hintLabel(hint) {
 }
 
 function drawTouchControls(time) {
-  if (!showTouchControls || !state.started || state.paused || state.showWin || shopOpen || recipeOpen || cutGame.active) return;
+  if (!showTouchControls || !state.started || state.paused || state.showWin || shopOpen || recipeOpen || cutGame.active || prod.active) return;
   ctx.save();
 
   // джойстик
@@ -6547,6 +6806,711 @@ function drawCutOverlay(time) {
   textAt(sub, CUT_PANEL.x + CUT_PANEL.w / 2, 653, '12.5px "Segoe UI", sans-serif', 'rgba(74,44,20,0.63)');
 }
 
+// ============================================================
+// 23б. ОТРИСОВКА ПОЛНОГО ЦИКЛА ПРОИЗВОДСТВА
+// ============================================================
+function prodChipRect(i) {
+  return { x: 294 + i * 176, y: 138, w: 164, h: 34 };
+}
+
+function drawProdChip(i, label) {
+  const r = prodChipRect(i);
+  const active = prod.stage === i + 1 && !(prod.pending > 0 && prod.pendingStage === i + 1);
+  const done = prod.stage > i + 1 || (prod.pending > 0 && prod.pendingStage > i + 1);
+  ctx.save();
+  rr(r.x, r.y, r.w, r.h, 17);
+  if (done) {
+    const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+    g.addColorStop(0, '#2E7D50');
+    g.addColorStop(1, '#184B34');
+    ctx.fillStyle = g;
+  } else {
+    ctx.fillStyle = active ? '#FFF9EC' : 'rgba(255,249,236,0.6)';
+  }
+  ctx.fill();
+  ctx.strokeStyle = done ? BRAND.goldLight : (active ? BRAND.gold : 'rgba(138,97,30,0.38)');
+  ctx.lineWidth = done ? 1.8 : (active ? 2 : 1.3);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(r.x + 20, r.y + r.h / 2, 10, 0, TAU);
+  ctx.fillStyle = done ? BRAND.goldLight : (active ? '#C99A2E' : 'rgba(122,86,56,0.4)');
+  ctx.fill();
+  textAt(done ? '✓' : String(i + 1), r.x + 20, r.y + r.h / 2 + 4.5, 'bold 12px Georgia', done ? '#1F5B3C' : '#FFF8E8');
+  textAt(label, r.x + 37, r.y + r.h / 2 + 4.5, 'bold 13.5px Georgia', done ? '#FFF6E2' : (active ? '#3E2412' : 'rgba(62,36,18,0.58)'), 'left');
+  ctx.restore();
+}
+
+function drawProdProgress(frac, label) {
+  const b = PROD_BTN;
+  rr(b.x, b.y, b.w, b.h, 25);
+  ctx.fillStyle = 'rgba(122,86,44,0.14)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(138,97,30,0.4)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  if (frac > 0.004) {
+    const fw = Math.max(8, (b.w - 4) * clamp(frac, 0, 1));
+    ctx.save();
+    rr(b.x + 2, b.y + 2, fw, b.h - 4, 23);
+    ctx.clip();
+    const fg = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
+    fg.addColorStop(0, '#4CA377');
+    fg.addColorStop(1, '#1F5B3C');
+    ctx.fillStyle = fg;
+    ctx.fillRect(b.x + 2, b.y + 2, fw, b.h - 4);
+    ctx.restore();
+  }
+  textAt(label, b.x + b.w / 2, b.y + 32, 'bold 19px Georgia', '#FFF6E2', 'center', 'rgba(52,30,12,0.85)', 4);
+}
+
+function drawProdBerry(g, cx, cy, r) {
+  g.save();
+  g.translate(cx, cy);
+  g.fillStyle = 'rgba(30,15,5,0.18)';
+  g.beginPath();
+  g.ellipse(0, r * 0.85, r * 0.8, r * 0.2, 0, 0, TAU);
+  g.fill();
+  const bg = g.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r * 1.1);
+  bg.addColorStop(0, '#FF8A9E');
+  bg.addColorStop(0.55, '#D94A66');
+  bg.addColorStop(1, '#9C2B44');
+  g.fillStyle = bg;
+  g.beginPath();
+  g.moveTo(0, -r * 0.85);
+  g.bezierCurveTo(r * 0.95, -r * 0.7, r * 0.95, r * 0.35, 0, r * 0.9);
+  g.bezierCurveTo(-r * 0.95, r * 0.35, -r * 0.95, -r * 0.7, 0, -r * 0.85);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = 'rgba(110,30,50,0.65)';
+  g.lineWidth = Math.max(1.2, r * 0.06);
+  g.stroke();
+  g.fillStyle = 'rgba(255,236,180,0.9)';
+  for (const d of [[-0.32, -0.15], [0.28, -0.2], [0, 0.05], [-0.38, 0.28], [0.36, 0.3], [0.05, 0.5], [-0.15, 0.55]]) {
+    g.beginPath();
+    g.ellipse(d[0] * r, d[1] * r, Math.max(1, r * 0.06), Math.max(1.5, r * 0.09), 0.3, 0, TAU);
+    g.fill();
+  }
+  g.fillStyle = '#6FA83A';
+  for (let k = 0; k < 5; k++) {
+    const a = -Math.PI * 0.9 + k * (Math.PI * 0.8 / 4);
+    g.save();
+    g.translate(0, -r * 0.82);
+    g.rotate(a + Math.PI / 2);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.bezierCurveTo(r * 0.28, -r * 0.25, r * 0.5, -r * 0.1, r * 0.55, 0);
+    g.bezierCurveTo(r * 0.35, r * 0.14, r * 0.15, r * 0.12, 0, 0);
+    g.fill();
+    g.restore();
+  }
+  g.fillStyle = 'rgba(255,255,255,0.35)';
+  g.beginPath();
+  g.ellipse(-r * 0.32, -r * 0.25, r * 0.14, r * 0.24, -0.5, 0, TAU);
+  g.fill();
+  g.restore();
+}
+
+function drawProdBasket(cx, cy) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(30,15,5,0.16)';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 30, 104, 16, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = '#9A6636';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.arc(cx, cy - 2, 84, Math.PI * 1.08, Math.PI * 1.92);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,225,180,0.3)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy - 2, 80, Math.PI * 1.1, Math.PI * 1.9);
+  ctx.stroke();
+  const bodyPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(cx - 96, cy - 12);
+    ctx.lineTo(cx + 96, cy - 12);
+    ctx.quadraticCurveTo(cx + 86, cy + 30, cx + 66, cy + 32);
+    ctx.lineTo(cx - 66, cy + 32);
+    ctx.quadraticCurveTo(cx - 86, cy + 30, cx - 96, cy - 12);
+    ctx.closePath();
+  };
+  bodyPath();
+  const bg = ctx.createLinearGradient(0, cy - 12, 0, cy + 32);
+  bg.addColorStop(0, '#D09A5E');
+  bg.addColorStop(1, '#9A6636');
+  ctx.fillStyle = bg;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(70,38,15,0.7)';
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+  ctx.save();
+  bodyPath();
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(70,38,15,0.28)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 6; i++) {
+    const y = cy - 4 + i * 7;
+    ctx.beginPath();
+    ctx.moveTo(cx - 100, y);
+    ctx.lineTo(cx + 100, y);
+    ctx.stroke();
+  }
+  for (let i = -5; i <= 5; i++) {
+    ctx.beginPath();
+    ctx.moveTo(cx + i * 18, cy - 14);
+    ctx.lineTo(cx + i * 14, cy + 34);
+    ctx.stroke();
+  }
+  ctx.restore();
+  rr(cx - 100, cy - 18, 200, 14, 7);
+  const rg = ctx.createLinearGradient(0, cy - 18, 0, cy - 4);
+  rg.addColorStop(0, '#D8A468');
+  rg.addColorStop(1, '#A8703C');
+  ctx.fillStyle = rg;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(70,38,15,0.7)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawWoodBeam(x, y, w, h) {
+  rr(x, y, w, h, Math.min(7, Math.min(w, h) / 2));
+  const g = ctx.createLinearGradient(x, y, x + w, y + h);
+  g.addColorStop(0, '#B4763E');
+  g.addColorStop(1, '#7A4E2C');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(60,32,12,0.8)';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,220,170,0.25)';
+  ctx.lineWidth = 1.5;
+  rr(x + 3, y + 3, w - 6, h - 6, 3);
+  ctx.stroke();
+}
+
+function drawProdPiece(px, py, seed, dry) {
+  const berry = prod.product === 'berryPastila';
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.fillStyle = 'rgba(40,20,8,0.2)';
+  ctx.beginPath();
+  ctx.ellipse(0, 17, 28, 5, 0, 0, TAU);
+  ctx.fill();
+  const w = 58, h = 30;
+  rr(-w / 2, -h / 2, w, h, 7);
+  const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+  if (berry) { g.addColorStop(0, '#F3A6B5'); g.addColorStop(0.5, '#D5677C'); g.addColorStop(1, '#B14A60'); }
+  else { g.addColorStop(0, '#F2C283'); g.addColorStop(0.5, '#E09A4C'); g.addColorStop(1, '#C27A30'); }
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.save();
+  rr(-w / 2, -h / 2, w, h, 7);
+  ctx.clip();
+  ctx.fillStyle = '#FFF3D8';
+  ctx.fillRect(-w / 2, -h * 0.16, w, h * 0.14);
+  ctx.fillRect(-w / 2, h * 0.1, w, h * 0.14);
+  if (dry < 0.6) {
+    const gl = Math.max(0, 0.3 - dry * 0.35) * (1 + Math.sin(seed * 2.1 + prod.time * 2) * 0.3);
+    ctx.fillStyle = 'rgba(255,255,255,' + gl.toFixed(3) + ')';
+    ctx.fillRect(-w / 2, -h / 2, w, h * 0.3);
+  }
+  if (dry > 0.35) {
+    const pa = (dry - 0.35) / 0.65;
+    ctx.fillStyle = 'rgba(255,255,255,' + (pa * 0.85).toFixed(3) + ')';
+    for (const d of [[-18, -7], [-6, -10], [7, -6], [19, -9], [-12, 2], [4, 3], [16, 1], [-20, 8], [10, 9]]) {
+      ctx.beginPath();
+      ctx.arc(d[0], d[1], 1.6, 0, TAU);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+  ctx.strokeStyle = berry ? 'rgba(110,40,55,0.75)' : 'rgba(92,48,18,0.78)';
+  ctx.lineWidth = 2;
+  rr(-w / 2, -h / 2, w, h, 7);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawProdStagePick(time) {
+  const cx = 640;
+  const berry = prod.product === 'berryPastila';
+  textAt('Шаг 1. Собираем яблоки', cx, 204, 'bold 21px Georgia', '#3E2412');
+  textAt(berry ? 'Собери 2 антоновских яблока и 2 ягоды земляники' : 'Собери 3 антоновских яблока на ветке', cx, 226, 'italic 14px Georgia', 'rgba(74,44,20,0.75)');
+
+  ctx.save();
+  ctx.strokeStyle = '#7A4E2C';
+  ctx.lineWidth = 9;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(372, 318);
+  ctx.bezierCurveTo(470, 268, 610, 292, 700, 282);
+  ctx.bezierCurveTo(780, 272, 860, 292, 906, 318);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,220,170,0.25)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(372, 314);
+  ctx.bezierCurveTo(470, 264, 610, 288, 700, 278);
+  ctx.bezierCurveTo(780, 268, 860, 288, 906, 314);
+  ctx.stroke();
+  const leaves = [[420, 286, -0.6, 30], [520, 282, -0.35, 34], [600, 288, 0.4, 30], [724, 266, -0.4, 32], [806, 280, 0.35, 30], [876, 300, 0.6, 28], [480, 316, 0.5, 26], [840, 330, -0.5, 24]];
+  for (const lf of leaves) {
+    ctx.save();
+    ctx.translate(lf[0], lf[1]);
+    ctx.rotate(lf[2]);
+    const lg = ctx.createLinearGradient(-lf[3], 0, lf[3], 0);
+    lg.addColorStop(0, '#6FA83A');
+    lg.addColorStop(1, '#9CCB5A');
+    ctx.fillStyle = lg;
+    ctx.beginPath();
+    ctx.moveTo(-lf[3], 0);
+    ctx.bezierCurveTo(-lf[3] * 0.3, -lf[3] * 0.42, lf[3] * 0.3, -lf[3] * 0.38, lf[3], 0);
+    ctx.bezierCurveTo(lf[3] * 0.3, lf[3] * 0.36, -lf[3] * 0.3, lf[3] * 0.4, -lf[3], 0);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(60,100,25,0.5)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-lf[3] * 0.8, 0);
+    ctx.lineTo(lf[3] * 0.8, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+
+  for (let i = 0; i < prod.items.length; i++) {
+    const it = prod.items[i];
+    if (it.picked) continue;
+    const bob = Math.sin(time * 0.0026 + i * 1.7) * 3;
+    ctx.strokeStyle = '#6B4A2A';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(it.x, it.y - (it.type === 'berry' ? it.r * 0.7 : it.r * 0.72) + bob);
+    ctx.lineTo(it.x + 4, it.y - it.r * 1.15 + bob);
+    ctx.stroke();
+    const pulse = 0.5 + 0.5 * Math.sin(time * 0.005 + i);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(201,154,46,' + (0.35 + 0.35 * pulse).toFixed(3) + ')';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([7, 6]);
+    ctx.lineDashOffset = -time * 0.02;
+    ctx.beginPath();
+    ctx.arc(it.x, it.y + bob, it.r + 10 + pulse * 4, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
+    if (it.type === 'berry') drawProdBerry(ctx, it.x, it.y + bob, it.r);
+    else drawAntonovka(ctx, it.x, it.y + bob, it.r);
+  }
+
+  drawProdBasket(640, 520);
+  let slot = 0;
+  for (const it of prod.items) {
+    if (!it.picked) continue;
+    const bx = 592 + slot * 34 + (slot % 2) * 8;
+    const by = 490 - (slot % 2) * 12;
+    if (it.type === 'berry') drawProdBerry(ctx, bx, by, 17);
+    else drawAntonovka(ctx, bx, by, 23);
+    slot++;
+  }
+}
+
+function drawProdStagePress(time) {
+  const cx = 640;
+  const berry = prod.product === 'berryPastila';
+  textAt('Шаг 2. Прессуем сок', cx, 204, 'bold 21px Georgia', '#3E2412');
+  textAt(berry ? 'Нажимай на пресс — выжми сок из яблок и земляники' : 'Нажимай на пресс — выжми сок из антоновских яблок', cx, 226, 'italic 14px Georgia', 'rgba(74,44,20,0.75)');
+
+  const comp = prod.press / PROD_PRESS_NEED;
+  const shake = prod.pressAnim * 4;
+  ctx.save();
+  ctx.translate(Math.sin(prod.time * 60) * shake * 0.5, 0);
+
+  ctx.fillStyle = 'rgba(40,22,8,0.18)';
+  ctx.beginPath();
+  ctx.ellipse(cx, 556, 200, 20, 0, 0, TAU);
+  ctx.fill();
+
+  // станина
+  drawWoodBeam(496, 528, 288, 20);
+  drawWoodBeam(530, 332, 20, 198);
+  drawWoodBeam(730, 332, 20, 198);
+  drawWoodBeam(508, 318, 264, 24);
+
+  // винт
+  const plateY = 392 + comp * 40;
+  ctx.strokeStyle = '#8A8F96';
+  ctx.lineWidth = 13;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx, 340);
+  ctx.lineTo(cx, plateY);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx - 3, 344);
+  ctx.lineTo(cx - 3, plateY - 4);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(50,55,62,0.55)';
+  ctx.lineWidth = 2;
+  for (let yy = 350; yy < plateY - 6; yy += 11) {
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, yy);
+    ctx.lineTo(cx + 8, yy + 4);
+    ctx.stroke();
+  }
+
+  // колесо-ручка
+  const wc = { x: cx, y: 288 };
+  ctx.save();
+  ctx.translate(wc.x, wc.y);
+  ctx.rotate(prod.wheel);
+  ctx.strokeStyle = '#7A4E2C';
+  ctx.lineWidth = 9;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-36, 0); ctx.lineTo(36, 0);
+  ctx.moveTo(0, -36); ctx.lineTo(0, 36);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,220,170,0.35)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(-32, -2); ctx.lineTo(32, -2);
+  ctx.stroke();
+  ctx.fillStyle = '#C99A2E';
+  ctx.beginPath();
+  ctx.arc(36, 0, 10, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(90,60,20,0.7)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = '#5A361E';
+  ctx.beginPath();
+  ctx.arc(wc.x, wc.y, 13, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#E8C77A';
+  ctx.beginPath();
+  ctx.arc(wc.x, wc.y, 5, 0, TAU);
+  ctx.fill();
+  if (prod.pending === 0) {
+    const p = 0.5 + 0.5 * Math.sin(time * 0.005);
+    ctx.strokeStyle = 'rgba(201,154,46,' + (0.3 + 0.35 * p).toFixed(3) + ')';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([6, 6]);
+    ctx.lineDashOffset = -time * 0.02;
+    ctx.beginPath();
+    ctx.arc(wc.x, wc.y, 52 + p * 4, 0, TAU);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // чаша-бочка
+  const tubTop = 464;
+  rr(562, tubTop, 156, 66, 12);
+  const tg = ctx.createLinearGradient(0, tubTop, 0, tubTop + 66);
+  tg.addColorStop(0, '#C68A4E');
+  tg.addColorStop(1, '#8A5A32');
+  ctx.fillStyle = tg;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(70,38,15,0.75)';
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(70,38,15,0.25)';
+  ctx.lineWidth = 1.5;
+  for (let i = 1; i < 4; i++) {
+    const xx = 562 + i * 39;
+    ctx.beginPath(); ctx.moveTo(xx, tubTop + 4); ctx.lineTo(xx, tubTop + 62); ctx.stroke();
+  }
+  ctx.fillStyle = '#7D848A';
+  ctx.fillRect(560, tubTop + 12, 160, 6);
+  ctx.fillRect(560, tubTop + 46, 160, 6);
+
+  // сок в чаше
+  if (comp > 0) {
+    ctx.fillStyle = 'rgba(240,170,60,0.5)';
+    ctx.beginPath();
+    ctx.ellipse(cx, tubTop + 3, 66, 9, 0, 0, TAU);
+    ctx.fill();
+  }
+  // яблоки в чаше
+  const applesLeft = Math.max(0, PROD_PRESS_NEED - prod.press);
+  for (let i = 0; i < applesLeft; i++) {
+    const ax = 588 + i * 34 + (i % 2) * 5;
+    const ay = 452 - (i % 2) * 8;
+    if (berry && i === applesLeft - 1) drawProdBerry(ctx, ax + 14, ay + 2, 15);
+    else drawAntonovka(ctx, ax + 13, ay, 18);
+  }
+
+  // пресс-плита
+  const plateW = 150;
+  rr(cx - plateW / 2, plateY, plateW, 20, 8);
+  const pg = ctx.createLinearGradient(0, plateY, 0, plateY + 20);
+  pg.addColorStop(0, '#B4763E');
+  pg.addColorStop(1, '#7A4E2C');
+  ctx.fillStyle = pg;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(60,32,12,0.8)';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+
+  // струйка сока и ведёрко справа
+  const bx = 816, by = 474;
+  if (comp > 0 && comp < 1 && prod.pending === 0) {
+    ctx.strokeStyle = 'rgba(240,170,60,0.9)';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([6, 5]);
+    ctx.lineDashOffset = -time * 0.08;
+    ctx.beginPath();
+    ctx.moveTo(718, 506);
+    ctx.quadraticCurveTo(766, 518, bx - 6, by + 4);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  const bucketPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(bx - 28, by);
+    ctx.lineTo(bx + 28, by);
+    ctx.lineTo(bx + 22, by + 54);
+    ctx.lineTo(bx - 22, by + 54);
+    ctx.closePath();
+  };
+  bucketPath();
+  const bkg = ctx.createLinearGradient(0, by, 0, by + 54);
+  bkg.addColorStop(0, '#D6C6A6');
+  bkg.addColorStop(1, '#9C855F');
+  ctx.fillStyle = bkg;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(70,50,25,0.8)';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+  ctx.strokeStyle = '#7D848A';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(bx, by, 30, Math.PI * 1.08, Math.PI * 1.92);
+  ctx.stroke();
+  const juiceH = Math.max(4, 44 * comp);
+  ctx.save();
+  bucketPath();
+  ctx.clip();
+  ctx.fillStyle = '#E8A13C';
+  ctx.fillRect(bx - 30, by + 54 - juiceH, 60, juiceH);
+  ctx.fillStyle = 'rgba(255,230,150,0.5)';
+  ctx.fillRect(bx - 30, by + 54 - juiceH, 60, 4);
+  ctx.restore();
+
+  if (prod.pressAnim > 0.05) {
+    for (let i = 0; i < 4; i++) {
+      const ph = (1 - prod.pressAnim) * 2.2 + i * 0.24;
+      if (ph < 1) {
+        ctx.save();
+        ctx.globalAlpha = 1 - ph;
+        drawDrop(718 + ph * 82, 506 + Math.sin(ph * Math.PI) * 12 + ph * ph * 18, 4);
+        ctx.restore();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function drawProdStageDry(time) {
+  const cx = 640;
+  const berry = prod.product === 'berryPastila';
+  textAt('Шаг 3. Сушим пастилу', cx, 204, 'bold 21px Georgia', '#3E2412');
+  textAt(berry ? 'Ягодная пастила доходит на дутьевых решётках' : 'Тёплый воздух и берёзовые дрова — пастила доходит на решётках', cx, 226, 'italic 14px Georgia', 'rgba(74,44,20,0.75)');
+  const dry = prod.dry;
+  const rx = 390, ry = 276, rw = 500, rh = 250;
+  const wg = ctx.createLinearGradient(0, ry, 0, ry + rh);
+  wg.addColorStop(0, 'rgba(255,200,110,' + (0.25 - dry * 0.15).toFixed(3) + ')');
+  wg.addColorStop(1, 'rgba(255,200,110,0)');
+  ctx.fillStyle = wg;
+  rr(rx - 10, ry - 10, rw + 20, rh + 30, 16);
+  ctx.fill();
+  drawWoodBeam(rx - 14, ry, 16, rh + 16);
+  drawWoodBeam(rx + rw - 2, ry, 16, rh + 16);
+  const shelves = [ry + 20, ry + 100, ry + 180];
+  for (const sy of shelves) {
+    rr(rx - 4, sy, rw + 8, 12, 5);
+    const sg = ctx.createLinearGradient(0, sy, 0, sy + 12);
+    sg.addColorStop(0, '#C68A4E');
+    sg.addColorStop(1, '#8A5A32');
+    ctx.fillStyle = sg;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(70,38,15,0.65)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    for (let i = 0; i < 5; i++) {
+      const px = rx + 56 + i * 98;
+      const py = sy - 17;
+      const wob = Math.sin(time * 0.002 + i * 1.3 + sy) * 1.2;
+      drawProdPiece(px, py + wob, i + Math.floor(sy), dry);
+    }
+  }
+  // пар / тёплый воздух
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 5; i++) {
+    const ph = time * 0.0016 + i * 1.4;
+    const sx = rx + 70 + i * 90;
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 * (1 - dry) + 0.12).toFixed(3) + ')';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(sx, ry + rh + 4);
+    ctx.bezierCurveTo(sx + Math.sin(ph) * 18, ry + rh - 30, sx - Math.sin(ph + 0.8) * 18, ry + rh - 60, sx + Math.sin(ph + 1.6) * 12, ry + rh - 96);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // тёплое свечение углей под стеллажом
+  const glow = ctx.createRadialGradient(cx, ry + rh + 16, 4, cx, ry + rh + 16, 150);
+  glow.addColorStop(0, 'rgba(255,170,70,' + (0.3 * (1 - dry * 0.5)).toFixed(3) + ')');
+  glow.addColorStop(1, 'rgba(255,170,70,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.ellipse(cx, ry + rh + 16, 150, 24, 0, 0, TAU);
+  ctx.fill();
+}
+
+function drawProdStageSale(time) {
+  const cx = 640;
+  const info = prodPriceInfo();
+  const berry = info.berry;
+  textAt('Шаг 4. Продажа на ярмарке', cx, 204, 'bold 21px Georgia', '#3E2412');
+  textAt('Пастила полного цикла готова — неси на ярмарку!', cx, 226, 'italic 14px Georgia', 'rgba(74,44,20,0.75)');
+
+  drawLaceDoily(ctx, 540, 478, 190, 36);
+  const bob = Math.sin(time * 0.0022) * 3;
+  drawPastilaHero(ctx, 560, 420 + bob, 1.08, berry);
+  drawAntonovka(ctx, 816, 496, 26);
+  drawAntonovka(ctx, 850, 508, 18);
+
+  const card = { x: 784, y: 300, w: 196, h: 170 };
+  ctx.save();
+  ctx.shadowColor = 'rgba(40,20,5,0.25)';
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetY = 5;
+  rr(card.x, card.y, card.w, card.h, 16);
+  ctx.fillStyle = '#FFF8E8';
+  ctx.fill();
+  ctx.restore();
+  rr(card.x, card.y, card.w, card.h, 16);
+  ctx.strokeStyle = BRAND.gold;
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+  rr(card.x + 6, card.y + 6, card.w - 12, card.h - 12, 11);
+  ctx.strokeStyle = 'rgba(31,91,60,0.3)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  const ccx = card.x + card.w / 2;
+  drawPastilaIcon(ctx, ccx, card.y + 32, 44, berry);
+  textAt(berry ? 'Ягодная пастила' : 'Классическая пастила', ccx, card.y + 66, 'bold 15px Georgia', '#3E2412');
+  textAt(info.base + ' ₽', ccx, card.y + 88, '14px "Segoe UI", sans-serif', 'rgba(74,44,20,0.75)');
+  ctx.fillStyle = 'rgba(201,154,46,0.5)';
+  ctx.fillRect(card.x + 22, card.y + 98, card.w - 44, 1.2);
+  textAt('Бонус за полный цикл', ccx, card.y + 116, '12px "Segoe UI", sans-serif', 'rgba(74,44,20,0.7)');
+  textAt('+' + info.bonus + ' ₽', ccx, card.y + 135, 'bold 15px Georgia', '#1F5B3C');
+  rr(card.x + 14, card.y + 144, card.w - 28, 34, 10);
+  ctx.fillStyle = 'rgba(31,91,60,0.1)';
+  ctx.fill();
+  textAt('Итого: ' + info.total + ' ₽', ccx, card.y + 166, 'bold 16px Georgia', '#1F5B3C');
+}
+
+function drawProdBottom(time, cx) {
+  const st = prod.stage;
+  const info = prodPriceInfo();
+  if (prod.pending > 0) {
+    const next = prod.pendingStage;
+    const label = next === 2 ? 'Яблоки собраны!' : (next === 3 ? 'Сок выжат!' : 'Готово!');
+    textAt(label, cx, 586, 'bold 16px Georgia', '#1F5B3C');
+    drawProdProgress(next === 2 ? 1 : (next === 3 ? 1 : 1), label);
+    return;
+  }
+  if (st === 1) {
+    textAt(IS_TOUCH ? 'Тапай по фруктам на ветке' : 'Нажимай на фрукты на ветке', cx, 586, 'bold 14px Georgia', 'rgba(74,44,20,0.72)');
+    drawProdProgress(prod.picked / prod.need, 'Собрано: ' + prod.picked + ' из ' + prod.need);
+    return;
+  }
+  if (st === 2) {
+    textAt(IS_TOUCH ? 'Тапай по прессу, чтобы выжать сок' : 'Нажимай на пресс, чтобы выжать сок', cx, 586, 'bold 14px Georgia', 'rgba(74,44,20,0.72)');
+    drawProdProgress(prod.press / PROD_PRESS_NEED, 'Выжато сока: ' + Math.round(prod.press / PROD_PRESS_NEED * 100) + '%');
+    return;
+  }
+  if (st === 3) {
+    if (prod.dry >= 1) {
+      textAt('Пастила готова — снимай с решётки!', cx, 586, 'bold 16px Georgia', '#1F5B3C');
+      drawBrandButton(PROD_BTN, 'Снять с решётки →', { variant: 'green', size: 21, radius: 25 });
+    } else {
+      textAt('Тёплый воздух и берёзовые дрова делают своё дело', cx, 586, 'italic 14px Georgia', 'rgba(74,44,20,0.72)');
+      drawProdProgress(prod.dry, 'Сушится… ' + Math.round(prod.dry * 100) + '%');
+    }
+    return;
+  }
+  if (st === 4) {
+    textAt('Свежая пастила полного цикла — самый ходкий товар', cx, 586, 'italic 14px Georgia', 'rgba(74,44,20,0.72)');
+    drawBrandButton(PROD_BTN, 'Продать за ' + info.total + ' ₽', { variant: 'gold', size: 22, radius: 25 });
+  }
+}
+
+function drawProdOverlay(time) {
+  const t = time || 0;
+  const P = PROD_PANEL;
+  const cx = P.x + P.w / 2;
+  ctx.fillStyle = 'rgba(22,14,9,0.62)';
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.5)';
+  ctx.shadowBlur = 44;
+  ctx.shadowOffsetY = 12;
+  rr(P.x, P.y, P.w, P.h, 26);
+  ctx.fillStyle = '#E9D1A5';
+  ctx.fill();
+  ctx.restore();
+  rr(P.x, P.y, P.w, P.h, 26);
+  const pg = ctx.createLinearGradient(0, P.y, 0, P.y + P.h);
+  pg.addColorStop(0, '#FFF9EA');
+  pg.addColorStop(0.55, '#F7E9CC');
+  pg.addColorStop(1, '#E9D1A5');
+  ctx.fillStyle = pg;
+  ctx.fill();
+  ctx.save();
+  rr(P.x, P.y, P.w, P.h, 26);
+  ctx.clip();
+  drawPlaid(ctx, P.x, P.y, P.w, P.h, 46, 0.05);
+  const glow = ctx.createRadialGradient(cx, 360, 40, cx, 360, 430);
+  glow.addColorStop(0, 'rgba(255,253,244,0.55)');
+  glow.addColorStop(1, 'rgba(255,253,244,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(P.x, P.y, P.w, P.h);
+  ctx.restore();
+  drawPanelBorder(P, 26);
+
+  const berry = prod.product === 'berryPastila';
+  drawPastilaIcon(ctx, P.x + 48, P.y + 44, 34, berry, -0.08);
+  textAt('От яблока к пастиле', P.x + 74, P.y + 53, 'bold 27px Georgia', '#3E2412', 'left');
+  textAt('Полный цикл мануфактуры: яблоки → пресс → сушка → продажа', P.x + 75, P.y + 77, 'italic 14px Georgia', 'rgba(74,44,20,0.78)', 'left');
+  drawBrandButton(PROD_SKIP, 'Пропустить →', { variant: 'cream', size: 14, radius: 17 });
+
+  for (let i = 0; i < 4; i++) drawProdChip(i, PROD_STEP_LABELS[i]);
+
+  const st = prod.stage;
+  if (st === 1) drawProdStagePick(t);
+  else if (st === 2) drawProdStagePress(t);
+  else if (st === 3) drawProdStageDry(t);
+  else drawProdStageSale(t);
+
+  for (const b of prod.bursts) {
+    ctx.save();
+    ctx.globalAlpha = clamp(b.life, 0, 1);
+    drawSparkle(b.x, b.y, 7, b.color, (1 - b.life) * 3);
+    ctx.restore();
+  }
+
+  drawProdBottom(t, cx);
+}
+
 function drawWinOverlay(time) {
   const t = time || 0;
   ctx.fillStyle = 'rgba(22,14,9,0.64)';
@@ -6728,11 +7692,12 @@ function render(time) {
     drawHUD(time);
     drawToasts();
     drawFlyItems();
-    if (hint && !state.paused && !state.showWin && !shopOpen && !recipeOpen) drawHintBubble(hint, time);
+    if (hint && !state.paused && !state.showWin && !shopOpen && !recipeOpen && !cutGame.active && !prod.active) drawHintBubble(hint, time);
   }
   drawTouchControls(time);
 
   if (cutGame.active) drawCutOverlay(time);
+  if (prod.active) drawProdOverlay(time);
   if (recipeOpen) drawRecipeOverlay(time);
   if (shopOpen) drawShopOverlay(time);
   if (state.paused) drawPauseOverlay(time);
