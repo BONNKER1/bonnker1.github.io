@@ -31,7 +31,7 @@
   .title span{color:var(--acc);}
   .resbar{display:flex; gap:5px; flex-wrap:wrap; flex:1; min-width:220px;}
   .res{background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:3px 7px; min-width:60px;}
-  .res .lbl{font-size:10px; color:var(--dim);}
+  .res .lbl{display:none;}
   .res .val{font-size:13px; font-weight:600; line-height:1.15;}
   .res .val small{font-size:10px; font-weight:400; color:var(--dim);}
   .res .rate{font-size:10px;}
@@ -48,6 +48,8 @@
   .toolbar{display:flex; gap:4px; flex-wrap:wrap; align-items:center; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:4px;}
   .toolbar .iconbtn{border-color:transparent;}
   .toolbar .iconbtn:hover{border-color:var(--acc);}
+  .toolbar .secondary{display:none;}
+  .toolbar.expanded .secondary{display:inline-flex;}
   .pinfo b{color:var(--acc);}
   #expedition-tracker{display:none;max-width:min(100%,380px);font-size:12px;}
   #expedition-tracker:not([hidden]){display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
@@ -57,7 +59,8 @@
   .expedition-entry{border:1px solid var(--line);background:var(--panel2);border-radius:9px;padding:9px;margin:8px 0;}
   .expedition-entry strong{color:var(--txt);font-size:13px;}
 
-  #panel{position:fixed; right:8px; top:70px; bottom:60px; width:270px; z-index:5; overflow-y:auto; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:10px; scrollbar-width:thin;}
+  #panel{position:fixed; right:8px; top:70px; bottom:60px; width:270px; z-index:7; overflow-y:auto; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:10px; scrollbar-width:thin; transform:translateX(112%); transition:transform .18s ease-out;}
+  body.panel-open #panel{transform:none;}
   #panel h3{font-size:11px; color:var(--acc2); text-transform:uppercase; letter-spacing:1px; margin:16px 0 6px;}
   #panel h3:first-of-type{margin-top:10px;}
   .btn{display:flex; align-items:center; gap:6px; width:100%; text-align:left; background:var(--panel2); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:7px 9px; margin:3px 0; cursor:pointer; font-size:12px; transition:filter .15s, border-color .15s;}
@@ -99,7 +102,7 @@
   @media(max-width:640px){ .bookgrid{grid-template-columns:1fr;} }
   body.photo-mode #photo-tools{display:flex;}
 
-  #minimap{position:fixed; left:8px; top:70px; z-index:4; border:1px solid var(--line); border-radius:10px; background:rgba(10,16,32,.72); cursor:crosshair;}
+  #minimap{position:fixed; left:8px; top:70px; z-index:4; border:1px solid var(--line); border-radius:10px; background:rgba(10,16,32,.72); cursor:crosshair; width:120px; height:auto;}
   body.expedition-ready #minimap{top:var(--map-top,140px);}
 
   .overlay{position:fixed; inset:0; background:rgba(4,8,16,.82); display:none; align-items:center; justify-content:center; z-index:40; padding:14px;}
@@ -131,7 +134,7 @@
   .win h2{color:#4ade80;} .lose h2{color:#f87171;}
   @keyframes rock{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 
-  .only-mobile{display:none;}
+  .only-mobile{display:inline-flex;}
   @media(max-width:1200px){
     .only-mobile{display:inline-flex;}
     .hud{padding:8px; gap:6px;}
@@ -3555,7 +3558,7 @@ function ensureThree(){
       more.onclick=()=>tb.classList.toggle('expanded');
       tb.appendChild(more);
     }
-    if(window.innerWidth<1200) document.getElementById('logbox').classList.add('collapsed');
+    document.getElementById('logbox').classList.add('collapsed');
     updateThemeBtn();
     const s=loadGame();
     document.getElementById('start-btn-continue').style.display=s?'flex':'none';
