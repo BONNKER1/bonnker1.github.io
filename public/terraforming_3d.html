@@ -2163,6 +2163,9 @@ function buildBiomeLifeAndOrbit(random){
   const bm=BIOMES[p.id]||BIOMES.home;
   // живые деревья и флора (прорастают с ростом пригодности)
   const trunkMat=mat(0x5c4028);
+  const trunkGeo=new THREE.CylinderGeometry(0.14,0.22,2,6);
+  const coneGeo=new THREE.ConeGeometry(0.9,1.6,7), coneGeo2=new THREE.ConeGeometry(0.65,1.2,7);
+  const capGeo=new THREE.SphereGeometry(0.85,8,6);
   const leafMat=mat(bm.flora);
   const altLeafMat=mat(0x4ade80,{emissive:0x0b3318});
   for(let i=0;i<36;i++){
@@ -2170,13 +2173,13 @@ function buildBiomeLifeAndOrbit(random){
     const x=Math.cos(a)*r, z=Math.sin(a)*r;
     const g=new THREE.Group();
     const h=1.2+random()*1.4;
-    const trunk=cyl(0.14,0.22,h,6,trunkMat); trunk.position.y=h/2; g.add(trunk);
+    const trunk=new THREE.Mesh(trunkGeo,trunkMat); trunk.scale.y=h/2; trunk.position.y=h/2; trunk.castShadow=true; g.add(trunk);
     if(p.id==='kser'||i%4===0){
-      const cap=new THREE.Mesh(new THREE.SphereGeometry(0.7+random()*0.4,8,6),altLeafMat);
+      const cap=new THREE.Mesh(capGeo,altLeafMat);
       cap.position.y=h+0.4; cap.castShadow=true; g.add(cap);
     } else {
-      const c1=new THREE.Mesh(new THREE.ConeGeometry(0.9,1.6,7),leafMat); c1.position.y=h+0.6; c1.castShadow=true; g.add(c1);
-      const c2=new THREE.Mesh(new THREE.ConeGeometry(0.65,1.2,7),leafMat); c2.position.y=h+1.35; c2.castShadow=true; g.add(c2);
+      const c1=new THREE.Mesh(coneGeo,leafMat); c1.position.y=h+0.6; c1.castShadow=true; g.add(c1);
+      const c2=new THREE.Mesh(coneGeo2,leafMat); c2.position.y=h+1.35; c2.castShadow=true; g.add(c2);
     }
     g.position.set(x,groundH(x,z),z);
     g.scale.setScalar(0.001); g.visible=false;
