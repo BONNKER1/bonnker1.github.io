@@ -1861,7 +1861,15 @@ function makeBuildingModel(type){
     const tower=box(0.5,2.0,0.5,light); tower.position.y=1.5; grp.add(tower);
     const drill=cyl(0.28,0.28,2.2,8,glowOrange); drill.position.y=1.2; grp.add(drill);
     const tip=new THREE.Mesh(new THREE.ConeGeometry(0.3,0.5,8),glowOrange); tip.position.y=0.1; tip.rotation.x=Math.PI; grp.add(tip);
-    update=(dt)=>{ drill.rotation.y+=dt*4; };
+    for(let i=0;i<4;i++){
+      const a=i*Math.PI/2+Math.PI/4;
+      const cable=cyl(0.03,0.03,2.4,4,mat(0x2b333d));
+      cable.position.set(Math.cos(a)*1.05,1.35,Math.sin(a)*1.05);
+      cable.rotation.z=Math.cos(a)*0.42; cable.rotation.x=-Math.sin(a)*0.42;
+      grp.add(cable);
+    }
+    const pulley=cyl(0.32,0.32,0.12,10,light); pulley.rotation.x=Math.PI/2; pulley.position.set(0,2.55,0); grp.add(pulley);
+    update=(dt)=>{ drill.rotation.y+=dt*4; pulley.rotation.z+=dt*2.6; };
   } else if(type==='plant'){
     grp.add(box(2.8,1.2,2.4,base));
     const ch=cyl(0.4,0.5,2.4,10,light); ch.position.set(0,2.0,0); grp.add(ch);
@@ -1871,7 +1879,13 @@ function makeBuildingModel(type){
     grp.add(box(2.6,1.2,2.6,base));
     const ant=cyl(0.08,0.08,2.0,6,light); ant.position.y=2.2; grp.add(ant);
     const dish=new THREE.Mesh(new THREE.SphereGeometry(0.5,10,8),glowCyan); dish.position.y=3.2; grp.add(dish);
-    update=(dt)=>{ const s=1+Math.sin(clock.elapsedTime*2)*0.2; dish.scale.set(s,s,s); };
+    for(const side of [-1,1]){
+      const panel=box(0.9,0.06,1.6,mat(0x1b4f6b,{emissive:0x0a2433}));
+      panel.position.set(side*2.0,1.05,0); panel.rotation.z=side*0.3; grp.add(panel);
+    }
+    const beacon=new THREE.Mesh(new THREE.SphereGeometry(0.12,8,8),mat(0xff4d4d,{emissive:0x661111}));
+    beacon.position.y=3.75; grp.add(beacon);
+    update=(dt)=>{ const s=1+Math.sin(clock.elapsedTime*2)*0.2; dish.scale.set(s,s,s); beacon.material.emissiveIntensity=Math.sin(clock.elapsedTime*5)>0?1.6:0.4; };
   } else if(type==='cleaner'){
     grp.add(box(2.6,1.0,2.6,base));
     const fan=cyl(0.9,0.9,0.2,12,light); fan.position.y=1.6; grp.add(fan);
