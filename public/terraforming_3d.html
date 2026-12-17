@@ -739,7 +739,7 @@ let gameStarted=false;
 /* доп. визуал */
 let stars=null, weather=null, meteors=[], meteorTimer=12, dayPhase=0.35, mmFrame=0;
 let keys={};
-let skyDome=null, sunDisc=null, moonDisc=null, particleTex=null;
+let skyDome=null, sunDisc=null, moonDisc=null, sunGlint=null, particleTex=null;
 /* фишки v2 */
 let glowMats=new Set(), clouds=[], caches=[], drones=[], droneMode='follow';
 let buildGhost=null, shipFlying=false, shipFlyT=0, shipFlyTarget=null, jetY=0, scanWaves=[], scanCooldown=0;
@@ -1095,6 +1095,10 @@ function initSky(){
   sunDisc.scale.set(90,90,1); scene.add(sunDisc);
   moonDisc=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color:0xdfe9ff,transparent:true,depthWrite:false,fog:false}));
   moonDisc.scale.set(55,55,1); scene.add(moonDisc);
+  const glintMat=new THREE.MeshBasicMaterial({map:glow,color:0xfff1c4,transparent:true,opacity:0,depthWrite:false,fog:false});
+  sunGlint=new THREE.Mesh(new THREE.PlaneGeometry(14,70),glintMat);
+  sunGlint.rotation.x=-Math.PI/2; sunGlint.visible=false; sunGlint.raycast=()=>{};
+  scene.add(sunGlint);
 }
 function refreshSkyDome(){
   if(!skyDome) return;
@@ -1112,6 +1116,15 @@ function updateSky(){
   sunDisc.material.opacity=clamp(Math.sin(a)*2,0,0.9);
   moonDisc.material.opacity=clamp(-Math.sin(a)*1.6,0,0.7);
   skyDome.material.opacity=0.30+0.55*daylight;
+  const el=Math.sin(a);
+  const waterOn=waterMesh&&waterMesh.material.opacity>0.05;
+  sunGlint.visible=el>0.06&&!!waterOn;
+  if(sunGlint.visible){
+    sunGlint.position.set(Math.cos(a)*95,waterMesh.position.y+0.09,-75);
+    sunGlint.rotation.z=Math.cos(a)*0.5;
+    const shimmer=0.85+0.15*Math.sin(clock.elapsedTime*3.1);
+    sunGlint.material.opacity=clamp(el,0,1)*0.5*waterMesh.material.opacity*shimmer;
+  }
 }
 /* ---------- МОДЕЛИ ---------- */
 function mat(color,opts){ const m=new THREE.MeshLambertMaterial(Object.assign({color},opts||{})); return m; }
