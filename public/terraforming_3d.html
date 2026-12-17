@@ -788,7 +788,7 @@ const EXPEDITION_REWARDS={
 };
 const ROVER_RANGE=4.5, SIGNAL_RANGE=5.5;
 const skyDry=C(0xb06a3a), skyHab=C(0x6fb0e8), skyNight=C(0x0a0f22), gndDry=C(0x8a5a33), gndGreen=C(0x3f7d3a), watCold=C(0x2a6bd8), watWarm=C(0x1f8a5a);
-const tmpSky=new THREE.Color(), tmpGnd=new THREE.Color(), tmpWat=new THREE.Color();
+const tmpSky=new THREE.Color(), tmpGnd=new THREE.Color(), tmpWat=new THREE.Color(), tmpSnow=new THREE.Color(0xeaf4ff);
 let floraItems=[], wildlife=[], orbitalGroup=null, radRing=null, coolMirrors=[], atmoSats=[];
 let lasers=[], supplyPods=[], synergyLines=[], monoliths=[], buriedSites=[], podTimer=40;
 let scanTarget=null, biomeEffects=[];
@@ -2080,6 +2080,7 @@ function applyPlanetVisuals(){
   gndDry.setHex(bm.gndDry);
   tmpSky.copy(skyDry).lerp(skyHab,t).lerp(skyNight,night);
   tmpGnd.copy(gndDry).lerp(gndGreen,t);
+  if(p.id==='europa') tmpGnd.lerp(tmpSnow,clamp(p.snow||0,0,1)*0.55);
   tmpWat.copy(watCold).lerp(watWarm,t);
   scene.background=tmpSky; scene.fog.color.copy(tmpSky);
   if(terrain) terrain.material.color.copy(tmpGnd);
@@ -3398,6 +3399,7 @@ function tick(){
   for(const k of Object.keys(RI)) r[k]=clamp(r[k]+rates[k],0,cap);
   r.food=clamp(r.food+rates.food-G.res.population*FOOD_COST_PER_POP,0,cap);
   r.water=clamp((r.water||0)+rates.water,0,cap);
+  if(P().id==='europa') P().snow=clamp((P().snow||0)+(P().temp<10?0.004:-0.003),0,1);
   r.pollution=clamp(r.pollution+rates.pollution,0,100);
   const popCap=120+rates.popCapBonus;
   const h=habitability(P());
@@ -3644,6 +3646,7 @@ function applySave(s){
     const p=planets.find(x=>x.id===sp.id);
     if(p){p.temp=sp.temp;p.atmo=sp.atmo;p.water=sp.water;p.rad=sp.rad;p.colonized=sp.colonized;
        if(sp.mega)p.mega=sp.mega;
+      if(sp.snow!==undefined)p.snow=sp.snow;
        p.arrivalBonus=sp.arrivalBonus??(p.id==='home'||!!G.worldData[p.id]);
       if(sp.discovered!==undefined)p.discovered=sp.discovered;
       if(sp.scanning!==undefined){p.scanning=sp.scanning;p.scanProgress=sp.scanProgress!==undefined?sp.scanProgress:(p.discovered?1:0);}
