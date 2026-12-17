@@ -91,6 +91,7 @@
 
   #toast{position:fixed; top:52px; left:50%; transform:translateX(-50%); z-index:30; background:rgba(0,0,0,.75); color:#fff; padding:8px 16px; border-radius:10px; font-size:13px; opacity:0; transition:opacity .3s; pointer-events:none; white-space:nowrap;}
   #toast.show{opacity:1;}
+  #flash{position:fixed; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:2;}
   body.photo-mode :is(.hud,#panel,#logbox,#minimap,#ctrlhint,#cursor-hint,#toast){display:none;}
   #photo-tools{position:fixed;right:12px;bottom:12px;z-index:6;display:none;gap:6px;}
   #medal-screen{z-index:41;}
@@ -213,6 +214,7 @@
 
 <div id="logbox"><div class="logtitle" onclick="this.parentElement.classList.toggle('collapsed')" style="cursor:pointer" title="Свернуть/развернуть">📜 Журнал событий</div><div id="log"></div></div>
 <div id="toast"></div>
+<div id="flash"></div>
 <canvas id="minimap" width="170" height="170" aria-label="Мини-карта. Клик задаёт точку назначения" title="Клик — проложить маршрут"></canvas>
 <div id="photo-tools">
   <button class="iconbtn" onclick="takePhoto()">Скачать PNG</button>
@@ -794,6 +796,7 @@ let rover=null, roverMounted=false, roverSpeed=0, expeditionSites=[], trackedSig
 let expeditionDialog=null, expeditionReturnFocus=null;
 let cannon=null, cannonMode=false, aimRing=null, shots=[], craters=[];
 let mobs=[], mobTimer=60, visFrame=0, tracks=[];
+let lightning=null, lightningFlash=0, lightningTimer=6;
 
 function initThree(){
   const canvas=document.getElementById('gl');
@@ -1758,6 +1761,39 @@ function updateRover(dt){
   }
   if(moving&&!charging) rover.charge=Math.max(0,rover.charge-dist*0.26);
 }
+function spawnLightning(){
+  if(!worldGroup) return;
+  let x=(Math.random()-0.5)*120, y=75, z=(Math.random()-0.5)*120;
+  const pts=[new THREE.Vector3(x,y,z)];
+  while(y>2){
+    y-=8+Math.random()*10;
+    x+=(Math.random()-0.5)*14; z+=(Math.random()-0.5)*14;
+    pts.push(new THREE.Vector3(x,y,z));
+  }
+  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xeaf6ff,transparent:true,opacity:1}));
+  worldGroup.add(line);
+  lightning={mesh:line,life:0.35};
+  lightningFlash=1;
+  tone(90,0.5,'sawtooth',0.05);
+  setTimeout(()=>tone(60,0.4,'sawtooth',0.04),180);
+}
+function updateLightning(dt){
+  if(!gameStarted) return;
+  if(G.weather.type!=='clear'){
+    lightningTimer-=dt;
+    if(lightningTimer<=0){
+      if(Math.random()<0.7) spawnLightning();
+      lightningTimer=5+Math.random()*8;
+    }
+  }
+  if(lightningFlash>0) lightningFlash=Math.max(0,lightningFlash-dt*2.2);
+  document.getElementById('flash').style.opacity=(lightningFlash*0.45).toFixed(2);
+  if(lightning){
+    lightning.life-=dt;
+    lightning.mesh.material.opacity=clamp(lightning.life/0.35,0,1);
+    if(lightning.life<=0){ removeWorldObject(lightning.mesh); lightning=null; }
+  }
+}
 function updateTracks(dt){
   for(let i=tracks.length-1;i>=0;i--){
     const t=tracks[i]; t.life-=dt;
@@ -2030,7 +2066,7 @@ function clearWorld(){
   scanTarget=null; biomeEffects=[];
   buildMode=null; activeBuildingRef=null;
   rover=null; roverMounted=false; roverSpeed=0; waypoint=null; expeditionSites=[];
-  cannon=null; cannonMode=false; aimRing=null; shots=[]; craters=[]; mobs=[]; mobTimer=60; tracks=[];
+  cannon=null; cannonMode=false; aimRing=null; shots=[]; craters=[]; mobs=[]; mobTimer=60; tracks=[]; lightning=null; lightningFlash=0; lightningTimer=6;
   glowMats=new Set();
 }
 function surfaceWaterHeight(p){ return -1.9+clamp(p.water,0,100)*0.0175; }
@@ -3291,7 +3327,7 @@ function animate(){
           if(!roverMounted) updateAstronaut(dt);
         }
         updateMeteors(dt); updateSupplyPods(dt); updateMonoliths(dt);
-        updateScanWaves(dt); updateDrones(dt); updateCaches(dt); updateCannon(dt); updateMobs(dt); updateTracks(dt);
+        updateScanWaves(dt); updateDrones(dt); updateCaches(dt); updateCannon(dt); updateMobs(dt); updateTracks(dt); updateLightning(dt);
       }
       updateBuildings(dt); updateParticles(dt); updateLasers(dt); updateClouds(dt); updateBiomeLife(dt);
       updateExpeditionSites();
