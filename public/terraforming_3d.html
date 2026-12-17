@@ -793,12 +793,12 @@ let scanTarget=null, biomeEffects=[];
 let rover=null, roverMounted=false, roverSpeed=0, expeditionSites=[], trackedSignal=0, waypoint=null;
 let expeditionDialog=null, expeditionReturnFocus=null;
 let cannon=null, cannonMode=false, aimRing=null, shots=[], craters=[];
-let mobs=[], mobTimer=60;
+let mobs=[], mobTimer=60, visFrame=0;
 
 function initThree(){
   const canvas=document.getElementById('gl');
   renderer=new THREE.WebGLRenderer({canvas,antialias:true});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
   renderer.setSize(window.innerWidth,window.innerHeight,false);
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -812,7 +812,7 @@ function initThree(){
   const hemi=new THREE.HemisphereLight(0xbfd8ff,0x3a2a1a,0.7); scene.add(hemi);
   const sun=new THREE.DirectionalLight(0xffffff,1.0);
   sun.position.set(60,90,40); sun.castShadow=true;
-  sun.shadow.mapSize.set(2048,2048);
+  sun.shadow.mapSize.set(1024,1024);
   sun.shadow.camera.left=-80; sun.shadow.camera.right=80; sun.shadow.camera.top=80; sun.shadow.camera.bottom=-80;
   sun.shadow.camera.far=300;
   scene.add(sun);
@@ -1679,13 +1679,11 @@ function makeBuildingModel(type){
     grp.add(box(2.8,1.2,2.4,base));
     const ch=cyl(0.4,0.5,2.4,10,light); ch.position.set(0,2.0,0); grp.add(ch);
     const glow=new THREE.Mesh(new THREE.SphereGeometry(0.35,10,8),glowYellow); glow.position.y=3.3; grp.add(glow);
-    const pl=new THREE.PointLight(0xffd75e,0.8,10); pl.position.y=3.3; grp.add(pl);
     update=(dt)=>{ const s=1+Math.sin(clock.elapsedTime*4)*0.15; glow.scale.set(s,s,s); };
   } else if(type==='lab'){
     grp.add(box(2.6,1.2,2.6,base));
     const ant=cyl(0.08,0.08,2.0,6,light); ant.position.y=2.2; grp.add(ant);
     const dish=new THREE.Mesh(new THREE.SphereGeometry(0.5,10,8),glowCyan); dish.position.y=3.2; grp.add(dish);
-    const pl=new THREE.PointLight(0x4fd1c5,0.7,10); pl.position.y=3.2; grp.add(pl);
     update=(dt)=>{ const s=1+Math.sin(clock.elapsedTime*2)*0.2; dish.scale.set(s,s,s); };
   } else if(type==='cleaner'){
     grp.add(box(2.6,1.0,2.6,base));
@@ -1700,7 +1698,6 @@ function makeBuildingModel(type){
     grp.add(box(3.0,1.4,2.8,base));
     const roof=box(3.2,0.3,3.0,light); roof.position.y=1.6; grp.add(roof);
     const gear=cyl(0.7,0.7,0.3,8,glowOrange); gear.position.set(0,2.0,0); grp.add(gear);
-    const pl=new THREE.PointLight(0xff9a3c,0.6,9); pl.position.y=2.2; grp.add(pl);
     update=(dt)=>{ gear.rotation.z+=dt*3; };
   } else if(type==='storage'){
     grp.add(box(3.0,1.2,2.6,base));
@@ -2758,7 +2755,7 @@ function updateCursorHint(e){
 function onUp(e){
   if(canvasPointer!==e.pointerId) return;
   canvasPointer=null;
-  if(dragging||!gameStarted||G.over||photoMode||shipFlyTarget||e.target!==renderer.domElement) return;
+  if(dragging||!gameStarted||G.over||photoMode||shipFlyTarget) return;
   handleClick(e);
 }
 function onWheel(e){
@@ -3133,7 +3130,8 @@ function animate(){
       }
       updateBuildings(dt); updateParticles(dt); updateLasers(dt); updateClouds(dt); updateBiomeLife(dt);
       updateExpeditionSites();
-      updateWeather(dt); applyPlanetVisuals();
+      updateWeather(dt);
+      if((visFrame++%6)===0) applyPlanetVisuals();
       if((mmFrame++%4)===0){ renderMinimap(); refreshExpeditionTracker(); }
     }
     updateCamera(dt);
