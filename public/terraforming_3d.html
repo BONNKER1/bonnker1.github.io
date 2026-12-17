@@ -2331,7 +2331,7 @@ function updateBiomeLife(dt){
   for(const f of floraItems){
     const target=hab>=f.req?1:0.001;
     f.cur+=(target-f.cur)*Math.min(1,dt*2.5);
-    f.mesh.visible=f.cur>0.03;
+    f.mesh.visible=f.cur>0.03&&(!camera||camera.position.distanceTo(f.mesh.position)<140);
     if(f.mesh.visible){
       const stage=f.cur<0.33?0:f.cur<0.66?1:2;
       const goal=STAGES[stage];
@@ -2343,7 +2343,7 @@ function updateBiomeLife(dt){
     }
   }
   for(const w of wildlife){
-    w.m.visible=hab>=w.req;
+    w.m.visible=hab>=w.req&&(!camera||camera.position.distanceTo(w.m.position)<160);
     if(!w.m.visible) continue;
     w.ang+=w.spd*dt;
     w.m.position.set(Math.cos(w.ang)*w.rad,w.y+Math.sin(clock.elapsedTime*3+w.ang)*0.8,Math.sin(w.ang)*w.rad);
@@ -2353,7 +2353,7 @@ function updateBiomeLife(dt){
     w.m.scale.setScalar(isNight?0.7+0.3*Math.sin(clock.elapsedTime*6+w.ang):1);
   }
   for(const an of biomeAnimals){
-    an.m.visible=hab>=an.req;
+    an.m.visible=hab>=an.req&&(!camera||camera.position.distanceTo(an.m.position)<150);
     if(!an.m.visible) continue;
     an.timer-=dt;
     if(an.timer<=0){ an.timer=2+Math.random()*4; an.dir+=(Math.random()-0.5)*2; }
