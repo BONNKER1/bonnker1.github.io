@@ -257,12 +257,23 @@ const player = {
 // ============================================================
 // 7. САД, ПОЛЕ, СТАНЦИИ, ЯРМАРКА
 // ============================================================
+// Сад: 6 грядок для яблонь (видимая грядка = область нажатия)
+const TREE_COLS = [84, 189, 294];
+const TREE_ROWS = [300, 388];
+const TREE_BED_W = 80, TREE_BED_H = 64, TREE_BED_UP = 50;
+function treeBedRect(t) {
+  return { x: t.x - TREE_BED_W / 2, y: t.y - TREE_BED_UP, w: TREE_BED_W, h: TREE_BED_H };
+}
+function treeHitRect(t) {
+  if (t.stage === 0) return treeBedRect(t);
+  return { x: t.x - 36, y: t.y - 74, w: 72, h: 88 };
+}
 const trees = [];
-for (let row = 0; row < 2; row++) {
-  for (let col = 0; col < 3; col++) {
+for (const ty of TREE_ROWS) {
+  for (const tx of TREE_COLS) {
     trees.push({
-      x: 78 + col * 92,
-      y: 300 + row * 96,
+      x: tx,
+      y: ty,
       stage: 0,
       timer: 0,
       fruits: 0,
@@ -276,12 +287,19 @@ for (let row = 0; row < 2; row++) {
   }
 }
 
+// Поле: 6 отдельных грядок пшеницы (2 ряда по 3)
+const WHEAT_COLS = [88, 190, 292];
+const WHEAT_ROWS = [576, 654];
+const WHEAT_BED_W = 92, WHEAT_BED_H = 72;
+function wheatBedRect(w) {
+  return { x: w.x - WHEAT_BED_W / 2, y: w.y - WHEAT_BED_H / 2, w: WHEAT_BED_W, h: WHEAT_BED_H };
+}
 const wheatPlots = [];
-for (let row = 0; row < 2; row++) {
-  for (let col = 0; col < 3; col++) {
+for (const wy of WHEAT_ROWS) {
+  for (const wx of WHEAT_COLS) {
     wheatPlots.push({
-      x: 78 + col * 92,
-      y: 530 + row * 92,
+      x: wx,
+      y: wy,
       stage: 0,
       timer: 0,
       moisture: 1,
@@ -317,6 +335,7 @@ const stations = {
 
 const market = { x: 390, y: 320, w: 820, h: 370 };
 const well = { x: 362, y: 505 };
+const WELL_HIT = { x: well.x - 34, y: well.y - 70, w: 68, h: 92 };
 
 // Бабочки над садом и полем
 const butterflies = [];
@@ -376,14 +395,19 @@ function recipeCardRect(i) {
   return { x: RECIPE_PANEL.x + 30 + i * 310, y: RECIPE_PANEL.y + 96, w: 290, h: 220 };
 }
 
-// Дикая земляника на поляне
-const BERRY_SPOTS = [
-  { x: 58, y: 664 }, { x: 146, y: 678 }, { x: 236, y: 668 }, { x: 312, y: 648 },
-  { x: 60, y: 464 }, { x: 126, y: 458 }, { x: 318, y: 566 },
-  { x: 374, y: 438 }, { x: 372, y: 612 }, { x: 322, y: 236 }, { x: 322, y: 310 },
-];
-const wildBerries = [];
-let berrySpawnTimer = 7;
+// Грядка земляники: 3 куста, каждый созревает заново
+const BERRY_BED = { x: 42, y: 472, w: 284, h: 60 };
+const BERRY_BUSH_X = [204, 254, 304];
+const BERRY_BUSH_Y = BERRY_BED.y + 43;
+const BERRY_REGROW = 9;
+const BERRY_YIELD = 2;
+const berryBushes = BERRY_BUSH_X.map(x => ({
+  x, y: BERRY_BUSH_Y,
+  ripe: true,
+  timer: 0,
+  ph: rand(0, TAU),
+  sx: 0, sy: 0, svx: 0, svy: 0,
+}));
 
 function maxWater() {
   return upgrades.bucket ? 9 : MAX_WATER;
@@ -546,7 +570,11 @@ canvas.addEventListener('pointerdown', e => {
   if (Math.hypot(p.x - PAUSE_BTN.x, p.y - PAUSE_BTN.y) < 34) { state.paused = true; sfx.click(); return; }
   if (Math.hypot(p.x - MUTE_BTN.x, p.y - MUTE_BTN.y) < 34) { toggleMute(); return; }
   if (Math.hypot(p.x - ACTION_BTN.x, p.y - ACTION_BTN.y) < ACTION_BTN.r + 18) { tryInteract(); return; }
-  if (Math.hypot(p.x - JOY.x, p.y - JOY.y) < JOY.r + 40) {
+  const joyDist = Math.hypot(p.x - JOY.x, p.y - JOY.y);
+  // джойстик нарисован поверх левых грядок: тап по грядке — это действие,
+  // а управление начинается только с видимого ползунка (или со свободного места)
+  const touchTarget = objectAt(p.x, p.y);
+  if (joyDist < JOY.r + 40 && (!touchTarget || joyDist <= 42)) {
     joy.id = e.pointerId;
     joy.dx = 0;
     joy.dy = 0;
@@ -687,7 +715,7 @@ function gain(key, amount, x, y, icon) {
   spawnFlyItem(icon, x, y, slotKey);
   pulseSlot(slotKey, '+' + amount);
   if (key === 'berries' && state.totalBerries === amount) {
-    addToast('🍓 Земляника! Ягодная пастила дороже — загляни в пастильню');
+    addToast('🍓 Земляника собрана! Ягодная пастила дороже — загляни в пастильню');
   }
 }
 
@@ -1111,17 +1139,24 @@ function findNearest() {
   let bestDist = Infinity;
 
   for (const t of trees) {
-    const d = Math.hypot(player.x - t.x, player.y - (t.y - 10));
-    if (d < 74 && d < bestDist) {
+    const d = Math.hypot(player.x - t.x, player.y - (t.y - 18));
+    if (d < 64 && d < bestDist) {
       bestDist = d;
-      best = { kind: 'tree', obj: t, glowX: t.x, glowY: t.y - 44, glowR: 58, hx: t.x, hy: t.y - 96 };
+      best = { kind: 'tree', obj: t, glowX: t.x, glowY: t.y - 28, glowR: 54, hx: t.x, hy: t.y - 86 };
     }
   }
   for (const w of wheatPlots) {
     const d = Math.hypot(player.x - w.x, player.y - w.y);
-    if (d < 66 && d < bestDist) {
+    if (d < 58 && d < bestDist) {
       bestDist = d;
-      best = { kind: 'wheat', obj: w, glowX: w.x, glowY: w.y - 20, glowR: 46, hx: w.x, hy: w.y - 84 };
+      best = { kind: 'wheat', obj: w, glowX: w.x, glowY: w.y, glowR: 52, hx: w.x, hy: w.y - 54 };
+    }
+  }
+  for (const b of berryBushes) {
+    const d = Math.hypot(player.x - b.x, player.y - (b.y - 12));
+    if (d < 50 && d < bestDist) {
+      bestDist = d;
+      best = { kind: 'berryBush', obj: b, glowX: b.x, glowY: b.y - 16, glowR: 40, hx: b.x, hy: b.y - 56 };
     }
   }
   for (const key in stations) {
@@ -1151,10 +1186,10 @@ function findNearest() {
     bestDist = dCat;
     best = { kind: 'cat', obj: cat, glowX: cat.x, glowY: cat.y - 8, glowR: 48, hx: cat.x, hy: cat.y - 52 };
   }
-  const dw = Math.hypot(player.x - well.x, player.y - well.y);
-  if (dw < 82 && dw < bestDist) {
+  const dw = Math.hypot(player.x - well.x, player.y - (well.y - 8));
+  if (dw < 66 && dw < bestDist) {
     bestDist = dw;
-    best = { kind: 'well', obj: well, glowX: well.x, glowY: well.y - 22, glowR: 62, hx: well.x, hy: well.y - 100 };
+    best = { kind: 'well', obj: well, glowX: well.x, glowY: well.y - 24, glowR: 54, hx: well.x, hy: well.y - 98 };
   }
   if (player.x > market.x && player.x < market.x + market.w &&
       player.y > market.y && player.y < market.y + market.h &&
@@ -1169,10 +1204,10 @@ function findNearest() {
 }
 
 function objectAt(x, y) {
-  if (Math.hypot(x - well.x, y - (well.y - 20)) < 62) return { kind: 'well', obj: well };
+  if (hitRect(x, y, WELL_HIT)) return { kind: 'well', obj: well };
   if (hitRect(x, y, ORDER_BOARD)) return { kind: 'order', obj: ORDER_BOARD };
   if (hitRect(x, y, UPGRADE_BOARD)) return { kind: 'shop', obj: UPGRADE_BOARD };
-  if (Math.hypot(x - cat.x, y - (cat.y - 10)) < 52) return { kind: 'cat', obj: cat };
+  if (Math.hypot(x - cat.x, y - (cat.y - 10)) < 42) return { kind: 'cat', obj: cat };
   for (const key in stations) {
     const st = stations[key];
     if (x >= st.x && x <= st.x + st.w && y >= st.y && y <= st.y + st.h) {
@@ -1182,23 +1217,41 @@ function objectAt(x, y) {
   if (x >= market.x && x <= market.x + market.w && y >= market.y && y <= market.y + market.h) {
     return { kind: 'market', obj: market };
   }
-  let best = null;
-  let bestDist = 50;
+  // грядки: кликабельна ровно видимая грядка (у пустой — только её прямоугольник)
+  let bestTree = null;
+  let bestTreeDist = Infinity;
   for (const t of trees) {
-    const d = Math.hypot(x - t.x, y - (t.y - 36));
-    if (d < bestDist) { bestDist = d; best = { kind: 'tree', obj: t }; }
+    const r = treeHitRect(t);
+    if (hitRect(x, y, r)) {
+      const d = Math.hypot(x - (r.x + r.w / 2), y - (r.y + r.h / 2));
+      if (d < bestTreeDist) { bestTreeDist = d; bestTree = t; }
+    }
   }
+  if (bestTree) return { kind: 'tree', obj: bestTree };
+
   for (const w of wheatPlots) {
-    const d = Math.hypot(x - w.x, y - (w.y - 16));
-    if (d < bestDist) { bestDist = d; best = { kind: 'wheat', obj: w }; }
+    if (hitRect(x, y, wheatBedRect(w))) return { kind: 'wheat', obj: w };
   }
-  return best;
+
+  if (hitRect(x, y, BERRY_BED)) {
+    const ripe = berryBushes.filter(b => b.ripe);
+    const pool = ripe.length ? ripe : berryBushes;
+    let bestBush = pool[0];
+    let bestBushDist = Infinity;
+    for (const b of pool) {
+      const d = Math.hypot(x - b.x, y - (b.y - 12));
+      if (d < bestBushDist) { bestBushDist = d; bestBush = b; }
+    }
+    return { kind: 'berryBush', obj: bestBush };
+  }
+  return null;
 }
 
 function interactObject(target, viaClick) {
   if (!target) return;
   if (target.kind === 'tree') interactTree(target.obj);
   else if (target.kind === 'wheat') interactWheat(target.obj);
+  else if (target.kind === 'berryBush') harvestBerryBush(target.obj);
   else if (target.kind === 'station') {
     const st = target.obj;
     const cur = recipeById(recipeMode);
@@ -1310,40 +1363,39 @@ function update(dt) {
   updatePlayer(dt);
   updateTrees(dt);
   updateWheat(dt);
-  updateWildBerries(dt);
+  updateBerryBushes(dt);
   updateStations(dt);
   updateRain(dt);
   updateCat(dt);
   updateEffects(dt);
 }
 
-function spawnWildBerry() {
-  const free = BERRY_SPOTS.filter(s =>
-    Math.hypot(player.x - s.x, player.y - s.y) > 90 &&
-    !wildBerries.some(b => Math.hypot(b.x - s.x, b.y - s.y) < 46));
-  if (!free.length) return;
-  const s = pick(free);
-  wildBerries.push({ x: s.x, y: s.y, life: rand(42, 58), age: 0, ph: rand(0, TAU) });
-  spawnSparkles(s.x, s.y - 8, 5, '#F8BBD0');
+function harvestBerryBush(b) {
+  if (!b.ripe) {
+    sfx.click();
+    addToast('🍓 Кустик отдыхает — ягоды созреют через ' + Math.ceil(b.timer) + ' с');
+    return;
+  }
+  b.ripe = false;
+  b.timer = BERRY_REGROW;
+  squash(b, 0.22);
+  gain('berries', BERRY_YIELD, b.x, b.y - 30, '🍓');
+  spawnText(b.x, b.y - 48, '+' + BERRY_YIELD + ' 🍓', '#FFD1DC');
+  spawnSparkles(b.x, b.y - 18, 10, '#FF8FA3');
+  sfx.berry();
 }
 
-function updateWildBerries(dt) {
-  berrySpawnTimer -= dt;
-  if (berrySpawnTimer <= 0) {
-    berrySpawnTimer = rand(8, 13);
-    if (wildBerries.length < 3) spawnWildBerry();
-  }
-  for (let i = wildBerries.length - 1; i >= 0; i--) {
-    const b = wildBerries[i];
-    b.life -= dt;
-    b.age += dt;
-    if (b.life <= 0) { wildBerries.splice(i, 1); continue; }
-    if (Math.hypot(player.x - b.x, player.y - b.y) < 26) {
-      wildBerries.splice(i, 1);
-      gain('berries', 1, b.x, b.y - 14, '🍓');
-      spawnText(b.x, b.y - 26, '+1 🍓', '#F8BBD0');
-      spawnSparkles(b.x, b.y - 10, 8, '#F48FB1');
-      sfx.berry();
+function updateBerryBushes(dt) {
+  for (const b of berryBushes) {
+    updateSpring(b, dt);
+    if (!b.ripe) {
+      b.timer -= dt;
+      if (b.timer <= 0) {
+        b.ripe = true;
+        b.timer = 0;
+        squash(b, 0.16);
+        spawnSparkles(b.x, b.y - 20, 6, '#FF8FA3');
+      }
     }
   }
 }
@@ -1949,49 +2001,211 @@ function drawButterflies(time) {
   ctx.globalAlpha = 1;
 }
 
-function drawWildBerries(time) {
-  for (const b of wildBerries) {
-    const a = Math.min(clamp(b.age / 0.6, 0, 1), clamp(b.life / 1.5, 0, 1));
-    const bob = Math.sin(time * 0.003 + b.ph) * 1.6;
-    ctx.save();
-    ctx.translate(b.x, b.y + bob);
-    ctx.globalAlpha = a;
+// Общая земляная грядка: тень, рыхлая земля, бортик, борозды
+function drawSoilBed(bx, by, bw, bh, radius = 9, dark = false) {
+  ctx.fillStyle = 'rgba(30,22,10,0.25)';
+  rr(bx + 2, by + 4, bw, bh, radius);
+  ctx.fill();
 
-    // тень
-    ctx.fillStyle = 'rgba(30,20,10,0.2)';
-    ctx.beginPath();
-    ctx.ellipse(0, 8 - bob, 15, 4.5, 0, 0, TAU);
-    ctx.fill();
-
-    // листики
-    ctx.fillStyle = '#3E7A3A';
-    ctx.beginPath(); ctx.ellipse(-9, 2, 7, 3.6, -0.55, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(9, 2, 7, 3.6, 0.55, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(0, -2, 6, 5, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#5CA84E';
-    ctx.beginPath(); ctx.ellipse(-4, 0, 5, 3.2, -0.5, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(4, -1, 4, 2.8, 0.5, 0, TAU); ctx.fill();
-
-    // ягодки
-    const pts = [[-7, -3], [7, -4], [0, -8]];
-    for (const pt of pts) {
-      ctx.fillStyle = '#B71C3A';
-      ctx.beginPath(); ctx.arc(pt[0], pt[1] + 0.8, 4.4, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#E53950';
-      ctx.beginPath(); ctx.arc(pt[0], pt[1], 4, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#FF9AAE';
-      ctx.beginPath(); ctx.arc(pt[0] - 1.3, pt[1] - 1.4, 1.3, 0, TAU); ctx.fill();
-    }
-    ctx.restore();
-
-    // блёстка
-    if (a > 0.5) {
-      const tw = 0.5 + 0.5 * Math.sin(time * 0.005 + b.ph * 2);
-      ctx.globalAlpha = 0.35 + tw * 0.55;
-      drawSparkle(b.x + 13, b.y - 14 + bob, 4 + tw * 1.5, '#FFF3D6', time * 0.002 + b.ph);
-      ctx.globalAlpha = 1;
-    }
+  const g = ctx.createLinearGradient(0, by, 0, by + bh);
+  if (dark) {
+    g.addColorStop(0, '#7A4E2E');
+    g.addColorStop(0.55, '#663E24');
+    g.addColorStop(1, '#4F2F1A');
+  } else {
+    g.addColorStop(0, '#97643E');
+    g.addColorStop(0.5, '#7C5030');
+    g.addColorStop(1, '#5F3B22');
   }
+  ctx.fillStyle = g;
+  rr(bx, by, bw, bh, radius);
+  ctx.fill();
+
+  ctx.strokeStyle = '#4A2B16';
+  ctx.lineWidth = 2.5;
+  rr(bx, by, bw, bh, radius);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,220,170,0.18)';
+  ctx.lineWidth = 1.5;
+  rr(bx + 4, by + 4, bw - 8, bh - 8, Math.max(2, radius - 3));
+  ctx.stroke();
+
+  // борозды и комочки земли
+  ctx.save();
+  rr(bx + 2, by + 2, bw - 4, bh - 4, Math.max(2, radius - 2));
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(45,25,12,0.34)';
+  ctx.lineWidth = 1.5;
+  for (let i = 1; i <= 4; i++) {
+    const ly = by + bh * i / 5;
+    ctx.beginPath();
+    ctx.moveTo(bx + 8, ly);
+    ctx.quadraticCurveTo(bx + bw / 2, ly + 2.5, bx + bw - 8, ly);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(255,220,170,0.10)';
+  for (let i = 0; i < 6; i++) {
+    const px = bx + 12 + (i * 37 + 11) % Math.max(12, bw - 24);
+    const py = by + 10 + (i * 23 + 7) % Math.max(10, bh - 20);
+    ctx.beginPath();
+    ctx.ellipse(px, py, 3.5, 1.8, i, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// Табличка на пустой грядке: цена и действие
+function drawBedPriceTag(cx, cy, icon, cost, action) {
+  const tw = 74, th = 40;
+  const x = cx - tw / 2, y = cy - th / 2;
+  ctx.save();
+  ctx.shadowColor = 'rgba(20,10,4,0.35)';
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetY = 2;
+  rr(x, y, tw, th, 6);
+  const g = ctx.createLinearGradient(0, y, 0, y + th);
+  g.addColorStop(0, '#FFF8E7');
+  g.addColorStop(1, '#F0D8A8');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = '#6D4424';
+  ctx.lineWidth = 2;
+  rr(x, y, tw, th, 6);
+  ctx.stroke();
+  ctx.fillStyle = '#6D4424';
+  ctx.beginPath(); ctx.arc(x + 7, y + 8, 1.6, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + tw - 7, y + 8, 1.6, 0, TAU); ctx.fill();
+  textAt(icon + ' ' + cost + ' ₽', cx, y + 19, 'bold 14px Georgia', '#4A2C14');
+  textAt(action, cx, y + 33, '600 10px "Segoe UI", sans-serif', '#7A5638');
+}
+
+function drawBerryFruit(fx, fy, r) {
+  ctx.fillStyle = '#9C1533';
+  ctx.beginPath(); ctx.ellipse(fx + 0.5, fy + 1.2, r, r * 1.12, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#E53950';
+  ctx.beginPath(); ctx.ellipse(fx, fy, r * 0.94, r * 1.05, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#FF7A8F';
+  ctx.beginPath(); ctx.ellipse(fx - r * 0.32, fy - r * 0.3, r * 0.36, r * 0.3, -0.4, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#FFE082';
+  for (const s of [[-0.15, 0.25], [0.3, 0.05], [0.05, 0.55], [-0.35, 0.5]]) {
+    ctx.beginPath();
+    ctx.arc(fx + s[0] * r, fy + s[1] * r, Math.max(0.8, r * 0.12), 0, TAU);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#2E7D32';
+  ctx.beginPath(); ctx.ellipse(fx, fy - r * 0.95, r * 0.55, r * 0.24, 0, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(fx - r * 0.3, fy - r * 0.88, r * 0.32, r * 0.16, -0.5, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(fx + r * 0.3, fy - r * 0.88, r * 0.32, r * 0.16, 0.5, 0, TAU); ctx.fill();
+}
+
+function drawBerryBush(b, time) {
+  const bob = b.ripe ? Math.sin(time * 0.004 + b.ph) * 1.1 : 0;
+  ctx.save();
+  ctx.translate(b.x, b.y + bob);
+  ctx.scale(1 + b.sx, 1 + b.sy);
+
+  // тень
+  ctx.fillStyle = 'rgba(30,18,8,0.28)';
+  ctx.beginPath();
+  ctx.ellipse(0, 5, 21, 6, 0, 0, TAU);
+  ctx.fill();
+
+  // пышный кустик
+  ctx.fillStyle = '#2F6B36';
+  ctx.beginPath(); ctx.arc(-11, -12, 11, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(11, -12, 11, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -18, 13, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#3F8A42';
+  ctx.beginPath(); ctx.arc(-11, -14, 9, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(10, -14, 9, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -20, 10, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#5CA84E';
+  ctx.beginPath(); ctx.ellipse(-12, -18, 6, 4, -0.5, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(8, -23, 6, 4, 0.3, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#7BC46A';
+  ctx.beginPath(); ctx.arc(-9, -21, 3, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(11, -19, 2.5, 0, TAU); ctx.fill();
+
+  if (b.ripe) {
+    // крупные спелые ягоды
+    drawBerryFruit(-12, -13, 5.4);
+    drawBerryFruit(1, -18, 5.8);
+    drawBerryFruit(12, -11, 5.2);
+    drawBerryFruit(-1, -5, 5.0);
+    const tw = 0.5 + 0.5 * Math.sin(time * 0.006 + b.ph * 2);
+    ctx.globalAlpha = 0.35 + tw * 0.55;
+    drawSparkle(17, -25, 3.5 + tw * 1.5, '#FFF6D8', time * 0.003 + b.ph);
+    ctx.globalAlpha = 1;
+  } else {
+    // цветочки и полоска созревания
+    const fl = [[-10, -16], [3, -21], [12, -13], [-2, -7]];
+    for (const f of fl) {
+      ctx.fillStyle = '#FBEFE0';
+      for (let k = 0; k < 5; k++) {
+        const a = k * TAU / 5;
+        ctx.beginPath();
+        ctx.arc(f[0] + Math.cos(a) * 2.4, f[1] + Math.sin(a) * 2.4, 1.8, 0, TAU);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#FFD54F';
+      ctx.beginPath(); ctx.arc(f[0], f[1], 1.4, 0, TAU); ctx.fill();
+    }
+    const p = 1 - clamp(b.timer / BERRY_REGROW, 0, 1);
+    rr(-18, 9, 36, 5, 2.5);
+    ctx.fillStyle = 'rgba(25,15,8,0.55)';
+    ctx.fill();
+    if (p > 0.02) {
+      rr(-18, 9, 36 * p, 5, 2.5);
+      ctx.fillStyle = '#FFCA45';
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(255,235,200,0.4)';
+    ctx.lineWidth = 1;
+    rr(-18, 9, 36, 5, 2.5);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawBerryBed(time) {
+  const bed = BERRY_BED;
+  const ripeCount = berryBushes.filter(b => b.ripe).length;
+
+  drawSoilBed(bed.x, bed.y, bed.w, bed.h, 10, false);
+  if (ripeCount > 0) {
+    const a = 0.3 + 0.22 * Math.sin(time * 0.004);
+    ctx.strokeStyle = 'rgba(255,213,79,' + a.toFixed(3) + ')';
+    ctx.lineWidth = 2;
+    rr(bed.x - 3, bed.y - 3, bed.w + 6, bed.h + 6, 12);
+    ctx.stroke();
+  }
+
+  // подпись и статус слева
+  textAt('🍓 Земляника', bed.x + 10, bed.y + 24, 'bold 15px Georgia', '#FFF3D9', 'left', 'rgba(45,24,10,0.9)', 3);
+  let status, statusColor;
+  if (ripeCount === berryBushes.length) {
+    status = 'созрела — собирай!';
+    statusColor = '#FFE082';
+  } else if (ripeCount > 0) {
+    status = 'созрела: ' + ripeCount + ' из ' + berryBushes.length;
+    statusColor = '#FFE082';
+  } else {
+    let next = Infinity;
+    for (const b of berryBushes) next = Math.min(next, b.timer);
+    status = 'созревает… ' + Math.ceil(next) + ' с';
+    statusColor = 'rgba(255,240,220,0.88)';
+  }
+  textAt(status, bed.x + 10, bed.y + 43, '600 11px "Segoe UI", sans-serif', statusColor, 'left', 'rgba(40,22,10,0.85)', 3);
+
+  ctx.strokeStyle = 'rgba(255,225,180,0.16)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(bed.x + 140, bed.y + 10);
+  ctx.lineTo(bed.x + 140, bed.y + bed.h - 10);
+  ctx.stroke();
+
+  for (const b of berryBushes) drawBerryBush(b, time);
 }
 
 function drawHintGlow(hint, time) {
@@ -2030,34 +2244,25 @@ function drawTree(t, time) {
   const sway = Math.sin(time * 0.0018 + t.sway) * 2.6;
   const bob = Math.sin(time * 0.0014 + t.sway * 1.7) * 1.2;
 
-  // тень
-  ctx.fillStyle = 'rgba(30,50,20,0.22)';
-  ctx.beginPath();
-  ctx.ellipse(t.x, t.y + 6, 26, 8, 0, 0, TAU);
-  ctx.fill();
-
   ctx.save();
   ctx.translate(t.x, t.y);
   ctx.scale(1 + t.sx, 1 + t.sy);
 
+  // грядка под яблоней
+  drawSoilBed(-TREE_BED_W / 2, -TREE_BED_UP, TREE_BED_W, TREE_BED_H, 9, t.stage > 0);
+
   if (t.stage === 0) {
-    // пустая грядка
-    ctx.fillStyle = '#6D4C41';
-    ctx.beginPath(); ctx.ellipse(0, 2, 24, 9, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#8D6E63';
-    ctx.beginPath(); ctx.ellipse(0, -1, 20, 7, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#5D4037';
-    ctx.fillRect(-2, -26, 4, 24);
-    rr(-19, -44, 38, 19, 4);
-    ctx.fillStyle = '#D7B98A';
-    ctx.fill();
-    ctx.strokeStyle = '#6D4C41';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    textAt(COST_TREE + ' ₽', 0, -30, 'bold 11px Georgia', '#4A2C14');
+    // пустая грядка с табличкой «посадить»
+    drawBedPriceTag(0, -19, '🍎', COST_TREE, 'посадить');
     ctx.restore();
     return;
   }
+
+  // тень дерева
+  ctx.fillStyle = 'rgba(30,20,10,0.24)';
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 26, 7, 0, 0, TAU);
+  ctx.fill();
 
   const trunkH = t.stage === 1 ? 10 : t.stage === 2 ? 20 : 30;
   const trunkW = t.stage === 1 ? 4 : t.stage === 2 ? 6 : 9;
@@ -2119,10 +2324,10 @@ function drawTree(t, time) {
       }
     } else {
       const p = 1 - t.resting / 5;
-      ctx.fillStyle = 'rgba(30,20,10,0.3)';
-      rr(-22, 18, 44, 5, 2.5); ctx.fill();
+      ctx.fillStyle = 'rgba(20,12,6,0.45)';
+      rr(-22, 8, 44, 5, 2.5); ctx.fill();
       ctx.fillStyle = '#FFA726';
-      rr(-22, 18, 44 * p, 5, 2.5); ctx.fill();
+      rr(-22, 8, 44 * p, 5, 2.5); ctx.fill();
     }
   }
 
@@ -2159,122 +2364,150 @@ function drawTrees(time) {
 // ============================================================
 // 17. РИСОВАНИЕ: ПШЕНИЦА
 // ============================================================
-function drawWheat(w, time) {
-  const sway = Math.sin(time * 0.0028 + w.sway) * 2.6;
+function drawWheats(time) {
+  for (const w of wheatPlots) drawWheat(w, time);
+}
 
-  // тень
-  ctx.fillStyle = 'rgba(30,50,20,0.16)';
-  ctx.beginPath();
-  ctx.ellipse(w.x, w.y + 8, 24, 7, 0, 0, TAU);
-  ctx.fill();
+function drawWheat(w, time) {
+  const sway = Math.sin(time * 0.0028 + w.sway) * 2.4;
+  const bx = -WHEAT_BED_W / 2, by = -WHEAT_BED_H / 2;
 
   ctx.save();
   ctx.translate(w.x, w.y);
   ctx.scale(1 + w.sx, 1 + w.sy);
 
+  drawSoilBed(bx, by, WHEAT_BED_W, WHEAT_BED_H, 9, w.stage > 0 && w.moisture > 0.5);
+
   if (w.stage === 0) {
-    // вспаханная грядка
-    rr(-27, -17, 54, 34, 5);
-    ctx.fillStyle = '#7A5638';
-    ctx.fill();
-    ctx.strokeStyle = '#5D4037';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(50,32,18,0.55)';
-    ctx.lineWidth = 1.5;
-    for (let i = -2; i <= 2; i++) {
-      ctx.beginPath();
-      ctx.moveTo(i * 9, -13);
-      ctx.quadraticCurveTo(i * 9 + 2, 0, i * 9, 13);
-      ctx.stroke();
+    // семена-точки в верхней части грядки
+    ctx.fillStyle = 'rgba(255,225,175,0.24)';
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        ctx.beginPath();
+        ctx.ellipse(i * 16 + j * 3, -30 + j * 1.5, 2, 1.2, 0.4, 0, TAU);
+        ctx.fill();
+      }
     }
-    // колышек с ценой
-    ctx.fillStyle = '#5D4037';
-    ctx.fillRect(-2, -42, 4, 26);
-    rr(-18, -58, 36, 18, 4);
-    ctx.fillStyle = '#D7B98A';
-    ctx.fill();
-    ctx.strokeStyle = '#6D4C41';
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-    textAt(COST_WHEAT + ' ₽', 0, -45, 'bold 11px Georgia', '#4A2C14');
+    drawBedPriceTag(0, 0, '🌾', COST_WHEAT, 'посеять');
     ctx.restore();
     return;
   }
 
-  const heights = [0, 15, 25, 35];
+  const heights = [0, 18, 28, 37];
   const h = heights[w.stage];
-  const stalks = 5;
+  const baseY = 23;
+  const stalks = 6;
   const stemColor = w.stage === 1 ? '#8BC34A' : w.stage === 2 ? '#7CB342' : '#C9A544';
+  const ready = w.stage === 3;
+
+  // мягкое золотое свечение готовой грядки
+  if (ready) {
+    const gl = 0.16 + 0.1 * Math.sin(time * 0.005 + w.sway);
+    rr(bx - 4, by - 4, WHEAT_BED_W + 8, WHEAT_BED_H + 8, 12);
+    ctx.fillStyle = 'rgba(255,208,90,' + gl.toFixed(3) + ')';
+    ctx.fill();
+  }
 
   for (let i = 0; i < stalks; i++) {
-    const ox = (i - (stalks - 1) / 2) * 9;
-    const bend = sway * (0.5 + i * 0.16);
+    const ox = (i - (stalks - 1) / 2) * 13;
+    const bend = sway * (0.45 + i * 0.12);
     const tipX = ox + bend;
-    const tipY = -h;
+    const tipY = baseY - h;
 
     // стебель
     ctx.strokeStyle = stemColor;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(ox, 6);
-    ctx.quadraticCurveTo(ox + bend * 0.35, -h * 0.5, tipX, tipY);
+    ctx.moveTo(ox, baseY);
+    ctx.quadraticCurveTo(ox + bend * 0.35, baseY - h * 0.55, tipX, tipY);
     ctx.stroke();
 
     // листики
-    ctx.fillStyle = w.stage === 3 ? '#B59A3E' : stemColor;
-    ctx.save();
-    ctx.translate(ox + bend * 0.25, -h * 0.45);
-    ctx.rotate(-0.6);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 5.5, 1.8, 0, 0, TAU);
-    ctx.fill();
-    ctx.restore();
+    ctx.fillStyle = ready ? '#B59A3E' : stemColor;
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(ox + bend * 0.25 + side * 2, baseY - h * (side < 0 ? 0.38 : 0.58));
+      ctx.rotate(side * -0.6);
+      ctx.beginPath();
+      ctx.ellipse(side * 4, 0, 5.5, 1.9, 0, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
 
-    if (w.stage === 2) {
+    if (w.stage === 1) {
+      // нежные ростки
+      ctx.fillStyle = '#AED581';
+      ctx.beginPath(); ctx.ellipse(tipX, tipY - 2, 2.2, 3.8, 0.2, 0, TAU); ctx.fill();
+    } else if (w.stage === 2) {
       // зелёный колосок
       ctx.fillStyle = '#9CCC65';
-      ctx.beginPath();
-      ctx.ellipse(tipX, tipY - 3, 2.4, 5, 0, 0, TAU);
-      ctx.fill();
+      ctx.beginPath(); ctx.ellipse(tipX, tipY - 4, 2.6, 5.6, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#C5E1A5';
+      ctx.beginPath(); ctx.ellipse(tipX - 0.8, tipY - 5, 1.3, 2.6, 0, 0, TAU); ctx.fill();
     } else if (w.stage === 3) {
       // золотой колос
       ctx.fillStyle = '#E0A93C';
-      ctx.beginPath();
-      ctx.ellipse(tipX, tipY - 5, 3.6, 8, 0, 0, TAU);
-      ctx.fill();
+      ctx.beginPath(); ctx.ellipse(tipX, tipY - 5, 3.8, 8.4, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#F6C85A';
       for (let j = 0; j < 3; j++) {
-        ctx.beginPath();
-        ctx.ellipse(tipX - 1.2, tipY - 2 - j * 3, 1.5, 2.2, 0, 0, TAU);
-        ctx.fill();
+        ctx.beginPath(); ctx.ellipse(tipX - 1.2, tipY - 1 - j * 3.1, 1.6, 2.3, 0, 0, TAU); ctx.fill();
       }
       // ости
       ctx.strokeStyle = '#DDB04A';
       ctx.lineWidth = 1;
       for (let j = -1; j <= 1; j++) {
         ctx.beginPath();
-        ctx.moveTo(tipX + j * 2, tipY - 10);
-        ctx.lineTo(tipX + j * 3.5, tipY - 17);
+        ctx.moveTo(tipX + j * 2, tipY - 11);
+        ctx.lineTo(tipX + j * 3.5, tipY - 18);
         ctx.stroke();
       }
     }
   }
 
-  // капля над засохшей пшеницей
-  if (w.moisture < 0.35) {
-    ctx.globalAlpha = 0.55 + 0.35 * Math.sin(time * 0.006 + w.sway);
-    drawDrop(sway, -h - 22, 4);
+  // готовая грядка: золотая рамка, искорка и галочка у угла
+  if (ready) {
+    const pulse = 0.55 + 0.35 * Math.sin(time * 0.005 + w.sway);
+    ctx.strokeStyle = 'rgba(255,214,90,' + pulse.toFixed(3) + ')';
+    ctx.lineWidth = 2.5;
+    rr(bx - 2.5, by - 2.5, WHEAT_BED_W + 5, WHEAT_BED_H + 5, 11);
+    ctx.stroke();
+
+    const gx = bx + WHEAT_BED_W - 2, gy = by - 4;
+    ctx.fillStyle = '#FFE082';
+    ctx.beginPath(); ctx.arc(gx, gy, 9.5, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#6D4424';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.strokeStyle = '#4A2C14';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(gx - 4, gy);
+    ctx.lineTo(gx - 1, gy + 3.5);
+    ctx.lineTo(gx + 4.5, gy - 3.5);
+    ctx.stroke();
+
+    const tw = 0.5 + 0.5 * Math.sin(time * 0.007 + w.sway * 2);
+    ctx.globalAlpha = 0.35 + tw * 0.55;
+    drawSparkle(bx + 11, by + 11, 3.5 + tw * 1.5, '#FFF6D8', time * 0.003 + w.sway);
     ctx.globalAlpha = 1;
   }
 
-  // прогресс роста
+  // капля над засохшей пшеницей
+  if (w.moisture < 0.35) {
+    ctx.globalAlpha = 0.55 + 0.35 * Math.sin(time * 0.006 + w.sway);
+    drawDrop(bx + WHEAT_BED_W - 14, by + 4, 4);
+    ctx.globalAlpha = 1;
+  }
+
+  // прогресс роста при приближении
   const near = activeHint && activeHint.kind === 'wheat' && activeHint.obj === w;
   if (near && w.stage > 0 && w.stage < 3) {
-    ctx.fillStyle = 'rgba(30,20,10,0.3)';
-    rr(-22, -h - 32, 44, 5, 2.5); ctx.fill();
-    ctx.fillStyle = '#8BC34A';
-    rr(-22, -h - 32, 44 * clamp(w.timer / 4, 0, 1), 5, 2.5); ctx.fill();
+    ctx.fillStyle = 'rgba(25,15,8,0.5)';
+    rr(-22, by + WHEAT_BED_H - 9, 44, 5, 2.5); ctx.fill();
+    ctx.fillStyle = '#9CCC65';
+    rr(-22, by + WHEAT_BED_H - 9, 44 * clamp(w.timer / 4, 0, 1), 5, 2.5); ctx.fill();
   }
 
   ctx.restore();
@@ -3686,47 +3919,54 @@ function drawFlyItems() {
 
 function hintLabel(hint) {
   if (!hint) return '';
+  const A = showTouchControls ? '✋' : 'E';
+  const T = showTouchControls ? 'тап' : 'клик';
   if (hint.kind === 'tree') {
     const t = hint.obj;
-    if (t.stage === 0) return 'E · посадить яблоню (' + COST_TREE + ' ₽)';
+    if (t.stage === 0) return A + ' · посадить яблоню (' + COST_TREE + ' ₽)';
     if (t.stage < 3) {
       if (t.moisture > 0.95) return 'Растёт… ещё ' + Math.ceil(6 - t.timer) + ' с';
-      return state.water > 0 ? 'E · полить яблоню 💧' : 'Сохнет… нужна вода';
+      return state.water > 0 ? A + ' · полить яблоню 💧' : 'Сохнет… нужна вода';
     }
     if (t.resting > 0) {
-      if (t.moisture < 0.95) return state.water > 0 ? 'E · полить яблоню 💧' : 'Сохнет… нужна вода';
+      if (t.moisture < 0.95) return state.water > 0 ? A + ' · полить яблоню 💧' : 'Сохнет… нужна вода';
       return 'Яблоня отдыхает…';
     }
     if (t.fruits <= 0) {
-      if (t.moisture < 0.95) return state.water > 0 ? 'E · полить яблоню 💧' : 'Сохнет… нужна вода';
+      if (t.moisture < 0.95) return state.water > 0 ? A + ' · полить яблоню 💧' : 'Сохнет… нужна вода';
       return 'Ждём яблоки…';
     }
-    return 'E · собрать ' + t.fruits + ' 🍎';
+    return A + ' · собрать ' + t.fruits + ' 🍎';
   }
   if (hint.kind === 'wheat') {
     const w = hint.obj;
-    if (w.stage === 0) return 'E · посеять пшеницу (' + COST_WHEAT + ' ₽)';
+    if (w.stage === 0) return A + ' · посеять пшеницу (' + COST_WHEAT + ' ₽)';
     if (w.stage < 3) {
       if (w.moisture > 0.95) return 'Пшеница растёт…';
-      return state.water > 0 ? 'E · полить пшеницу 💧' : 'Сохнет… нужна вода';
+      return state.water > 0 ? A + ' · полить пшеницу 💧' : 'Сохнет… нужна вода';
     }
-    return 'E · собрать пшеницу';
+    return A + ' · собрать пшеницу (+4 🌾)';
+  }
+  if (hint.kind === 'berryBush') {
+    const b = hint.obj;
+    if (b.ripe) return A + ' · собрать землянику (+' + BERRY_YIELD + ' 🍓)';
+    return 'Земляника созревает… ' + Math.ceil(b.timer) + ' с';
   }
   if (hint.kind === 'well') {
     return state.water >= maxWater()
       ? 'Ведро полно (' + state.water + '/' + maxWater() + ')'
-      : 'E · набрать воды (' + state.water + '/' + maxWater() + ')';
+      : A + ' · набрать воды (' + state.water + '/' + maxWater() + ')';
   }
   if (hint.kind === 'order') {
     let can = true;
     for (const k in order.needs) if (orderHave(k) < order.needs[k]) can = false;
-    return can ? 'E · выполнить заказ (+' + order.reward + ' ₽)' : 'Заказ: ' + orderLabel();
+    return can ? A + ' · выполнить заказ (+' + order.reward + ' ₽)' : 'Заказ: ' + orderLabel();
   }
   if (hint.kind === 'cat') {
-    return cat.friend ? 'E · погладить кота 🐾' : 'E · разбудить кота 🐈';
+    return cat.friend ? A + ' · погладить кота 🐾' : A + ' · разбудить кота 🐈';
   }
   if (hint.kind === 'shop') {
-    return 'E · лавка улучшений 🔨';
+    return A + ' · лавка улучшений 🔨';
   }
   if (hint.kind === 'station') {
     const st = hint.obj;
@@ -3735,19 +3975,19 @@ function hintLabel(hint) {
       const r = recipeById(recipeMode);
       if (!canMakeRecipe(r)) {
         const other = RECIPES.find(x => x.id !== r.id);
-        if (other && canMakeRecipe(other)) return 'Нужно: ' + missingText(r) + ' · клик: рецепт';
+        if (other && canMakeRecipe(other)) return 'Нужно: ' + missingText(r) + ' · ' + T + ': рецепт';
         return (r.id === 'berry' ? '🍓 ягодная' : '🍬 классическая') + ': нужно ' + needsLabel(r.needs);
       }
-      const base = 'E · ' + (r.id === 'berry' ? '🍓 ягодная' : '🍬 классическая') + ': ' + needsLabel(r.needs) + ' → ' + PRODUCE_ICON[r.produce];
+      const base = A + ' · ' + (r.id === 'berry' ? '🍓 ягодная' : '🍬 классическая') + ': ' + needsLabel(r.needs) + ' → ' + PRODUCE_ICON[r.produce];
       return r.id === 'classic' && state.berries >= 2 ? base + ' · 🍓 рецепт' : base;
     }
-    return 'E · ' + needsLabel(st.needs) + ' → ' + PRODUCE_ICON[st.produces];
+    return A + ' · ' + needsLabel(st.needs) + ' → ' + PRODUCE_ICON[st.produces];
   }
   if (hint.kind === 'market') {
     const mult = upgrades.scales ? 1.2 : 1;
     const base = Math.round((state.pastila * PRICE_PASTILA + state.berryPastila * PRICE_BERRY_PASTILA + state.bread * PRICE_BREAD) * mult);
     const earn = base > 0 ? base + (isNight() ? Math.round(base * 0.25) : 0) : 0;
-    return earn > 0 ? 'E · продать всё (+' + earn + ' ₽)' : 'Пока нечего продавать';
+    return earn > 0 ? A + ' · продать всё (+' + earn + ' ₽)' : 'Пока нечего продавать';
   }
   return '';
 }
@@ -4043,8 +4283,8 @@ function render(time) {
   else drawCat(cat.x, cat.y, time);
   drawWell(time);
   drawTrees(time);
-  drawWheat(time);
-  drawWildBerries(time);
+  drawBerryBed(time);
+  drawWheats(time);
   drawButterflies(time);
   drawPlayer(time);
 
