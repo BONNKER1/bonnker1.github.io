@@ -96,6 +96,18 @@ function hitRect(px, py, r) {
 const easeOut = t => 1 - Math.pow(1 - t, 3);
 const easeInOut = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
+function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [n >> 16 & 255, n >> 8 & 255, n & 255];
+}
+
+function mixColor(a, b, t) {
+  const A = hexToRgb(a), B = hexToRgb(b);
+  return 'rgb(' + Math.round(lerp(A[0], B[0], t)) + ',' +
+    Math.round(lerp(A[1], B[1], t)) + ',' +
+    Math.round(lerp(A[2], B[2], t)) + ')';
+}
+
 // ============================================================
 // 3. ЗВУК (Web Audio, синтез без файлов)
 // ============================================================
@@ -348,6 +360,26 @@ for (let i = 0; i < 46; i++) {
     speed: rand(5, 16),
     size: rand(1, 2.4),
   });
+}
+
+// Время суток: 0 — полдень, 0.5 — полночь
+const DAY_LENGTH = 240;
+let dayPhase = 0.17;
+const stars = [];
+for (let i = 0; i < 70; i++) {
+  stars.push({ x: Math.random() * W, y: 18 + Math.random() * 200, s: rand(0.6, 1.8), ph: Math.random() * TAU });
+}
+const fireflies = [];
+for (let i = 0; i < 26; i++) {
+  fireflies.push({ x: rand(30, 700), y: rand(230, 690), ph: Math.random() * TAU });
+}
+
+function nightAmount() {
+  return (1 - Math.cos(dayPhase * TAU)) / 2;
+}
+
+function isNight() {
+  return nightAmount() > 0.6;
 }
 
 const particles = [];
@@ -858,20 +890,22 @@ function sellGoods() {
   const soldBread = state.bread;
   state.pastila = 0;
   state.bread = 0;
-  state.money += earn;
-  state.totalEarned += earn;
-  pulseSlot('money', '+' + earn);
+  const nightBonus = isNight() ? Math.round(earn * 0.25) : 0;
+  const total = earn + nightBonus;
+  state.money += total;
+  state.totalEarned += total;
+  pulseSlot('money', '+' + total);
   for (let i = 0; i < 5; i++) {
     spawnFlyItem('💰', player.x + rand(-24, 24), player.y - 24, 'money', i * 0.06);
   }
   spawnCoins(player.x, player.y - 26, 16);
-  spawnText(player.x, player.y - 84, '+' + earn + ' ₽', '#FFE082');
+  spawnText(player.x, player.y - 84, '+' + total + ' ₽', '#FFE082');
   sfx.sell();
   shake = Math.max(shake, 2);
   const sold = [];
   if (soldPastila) sold.push('🍬×' + soldPastila);
   if (soldBread) sold.push('🍞×' + soldBread);
-  addToast('💰 ' + sold.join(' ') + ' → ' + earn + ' ₽');
+  addToast('💰 ' + sold.join(' ') + ' → ' + total + ' ₽' + (nightBonus ? ' (🌙 +' + nightBonus + ')' : ''));
   checkWin();
 }
 
@@ -1251,6 +1285,7 @@ function updateEffects(dt) {
 }
 
 function updateAmbient(dt) {
+  dayPhase = (dayPhase + dt / DAY_LENGTH) % 1;
   for (const c of clouds) {
     c.x -= c.speed * dt;
     if (c.x + c.size < -80) c.x = W + c.size;
@@ -1400,20 +1435,69 @@ function drawFarTree(x, y, s) {
   ctx.restore();
 }
 
+const SKY_KEYS = [
+  { t: 0.0, top: '#6FA8C9', mid: '#BFD8D2', low: '#FFE9B8' },
+  { t: 0.22, top: '#8E7BA6', mid: '#E8A98C', low: '#FFC98F' },
+  { t: 0.5, top: '#232347', mid: '#353A63', low: '#55557A' },
+  { t: 0.78, top: '#7A6A9A', mid: '#D89A8A', low: '#FFD0A0' },
+  { t: 1.0, top: '#6FA8C9', mid: '#BFD8D2', low: '#FFE9B8' },
+];
+
+function skyColors(phase) {
+  let i = 0;
+  while (i < SKY_KEYS.length - 2 && phase > SKY_KEYS[i + 1].t) i++;
+  const a = SKY_KEYS[i], b = SKY_KEYS[i + 1];
+  const t = clamp((phase - a.t) / ((b.t - a.t) || 1), 0, 1);
+  return { top: mixColor(a.top, b.top, t), mid: mixColor(a.mid, b.mid, t), low: mixColor(a.low, b.low, t) };
+}
+
+function drawMoon(x, y, alpha) {
+  if (alpha <= 0.02) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const glow = ctx.createRadialGradient(x, y, 4, x, y, 74);
+  glow.addColorStop(0, 'rgba(230,235,255,0.45)');
+  glow.addColorStop(1, 'rgba(200,210,255,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(x, y, 74, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#F4F1DC';
+  ctx.beginPath(); ctx.arc(x, y, 24, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(210,205,180,0.5)';
+  ctx.beginPath(); ctx.arc(x - 8, y - 6, 5, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + 7, y + 8, 4, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+
 function drawSky(time) {
   const pxFar = -(player.x - W / 2) * 0.02;
   const pxMid = -(player.x - W / 2) * 0.05;
+  const night = nightAmount();
+  const sky = skyColors(dayPhase);
 
   const g = ctx.createLinearGradient(0, 0, 0, 250);
-  g.addColorStop(0, '#8E7BA6');
-  g.addColorStop(0.45, '#E8A98C');
-  g.addColorStop(0.8, '#FFC98F');
-  g.addColorStop(1, '#FFE0A8');
+  g.addColorStop(0, sky.top);
+  g.addColorStop(0.55, sky.mid);
+  g.addColorStop(1, sky.low);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, 260);
 
+  // звёзды
+  if (night > 0.08) {
+    for (const s of stars) {
+      const tw = 0.5 + 0.5 * Math.sin(time * 0.003 + s.ph);
+      ctx.globalAlpha = night * (0.35 + tw * 0.6);
+      ctx.fillStyle = '#FFF6D8';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.s, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
   // солнце
   const sunX = 240, sunY = 152;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, 1 - night * 1.15);
   const sg = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 160);
   sg.addColorStop(0, 'rgba(255,240,190,0.95)');
   sg.addColorStop(0.35, 'rgba(255,214,150,0.45)');
@@ -1424,6 +1508,10 @@ function drawSky(time) {
   ctx.beginPath();
   ctx.arc(sunX, sunY, 30, 0, TAU);
   ctx.fill();
+  ctx.restore();
+
+  // луна
+  drawMoon(1012, 126, night);
 
   drawClouds(pxFar * 0.6);
 
@@ -1894,7 +1982,7 @@ function chimneyPos(st) {
 
 function drawWarmWindow(x, y, w, h) {
   const glow = ctx.createRadialGradient(x + w / 2, y + h / 2, 2, x + w / 2, y + h / 2, 46);
-  glow.addColorStop(0, 'rgba(255,210,120,0.5)');
+  glow.addColorStop(0, 'rgba(255,210,120,' + (0.5 + nightAmount() * 0.3).toFixed(3) + ')');
   glow.addColorStop(1, 'rgba(255,210,120,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(x - 26, y - 26, w + 52, h + 52);
@@ -2139,7 +2227,7 @@ function drawBunting(x1, y1, x2, y2, count, time) {
 }
 
 function drawLantern(x, y, time) {
-  const flicker = 0.32 + Math.sin(time * 0.006 + x) * 0.06;
+  const flicker = 0.32 + nightAmount() * 0.3 + Math.sin(time * 0.006 + x) * 0.06;
   const glow = ctx.createRadialGradient(x, y, 2, x, y, 36);
   glow.addColorStop(0, 'rgba(255,190,90,' + flicker.toFixed(3) + ')');
   glow.addColorStop(1, 'rgba(255,190,90,0)');
@@ -2540,6 +2628,9 @@ function drawMarket(time) {
   rr(signX, signY, signW, signH, 8);
   ctx.stroke();
   textAt('🍎 ЯРМАРКА 🍬', x + w / 2, signY + 29, 'bold 20px Georgia', '#FFF1D0');
+  if (isNight()) {
+    textAt('🌙 ночная наценка +25%', x + w / 2, signY - 12, 'bold 13px Georgia', '#FFE082');
+  }
 
   // кот рисуется отдельно поверх ярмарки
 }
@@ -2810,6 +2901,30 @@ function drawFloatingTexts() {
   ctx.globalAlpha = 1;
 }
 
+function drawNightTint() {
+  const n = nightAmount();
+  if (n <= 0.02) return;
+  ctx.fillStyle = 'rgba(18,22,52,' + (n * 0.33).toFixed(3) + ')';
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawFireflies(time) {
+  const n = nightAmount();
+  if (n < 0.15) return;
+  for (const f of fireflies) {
+    const a = n * (0.3 + 0.35 * (0.5 + 0.5 * Math.sin(time * 0.004 + f.ph)));
+    const x = f.x + Math.sin(time * 0.001 + f.ph) * 16;
+    const y = f.y + Math.cos(time * 0.0013 + f.ph) * 12;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 9);
+    g.addColorStop(0, 'rgba(255,240,150,' + a.toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(255,220,120,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,250,190,' + a.toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(x, y, 1.7, 0, TAU); ctx.fill();
+  }
+}
+
 function drawWeather(time) {
   if (rain.time <= 0) return;
   const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -2939,6 +3054,12 @@ function drawHUD(time) {
     ctx.fillStyle = pg;
     ctx.fill();
   }
+
+  // индикатор времени суток
+  ctx.font = '17px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(isNight() ? '🌙' : '☀️', 1112, 49);
 
   // пауза
   drawHudButton(PAUSE_BTN.x, PAUSE_BTN.y, () => {
@@ -3367,6 +3488,8 @@ function render(time) {
   drawFloatingTexts();
   ctx.restore();
 
+  drawNightTint();
+  drawFireflies(time);
   drawWeather(time);
   drawVignette();
 
