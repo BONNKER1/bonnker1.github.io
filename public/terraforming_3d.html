@@ -402,7 +402,11 @@ let G = makeState('normal');
 let selectedDiff = 'normal';
 function P(){ return planets.find(p=>p.id===G.planetId); }
 function diff(){ return DIFFS[G.diff]; }
-function resCap(){ return 2000 + G.buildings.storage * Math.round(500 * bl('storage')); }
+function resCap(kind){
+  const base=2000 + G.buildings.storage * Math.round(500 * bl('storage'));
+  if(kind==='food'||kind==='water') return Math.round(base*0.4);
+  return base;
+}
 
 const BUILD = {
   mine:    {icon:'⛏️', label:'Буровая',           cost:{minerals:40, energy:10}, desc:'+4 мин/тик'},
@@ -730,7 +734,7 @@ function costStr(c){ return Object.keys(c).map(k=>c[k]+RI[k]).join(' '); }
 function techCost(t){ return Math.round(t.cost*diff().techMult); }
 function fuelCost(){ return Math.max(20,FUEL_BASE-G.ship.engine*20); }
 function fmtTime(ms){ const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor((s%3600)/60),ss=s%60; return (h>0?h+':'+String(m).padStart(2,'0'):m)+':'+String(ss).padStart(2,'0'); }
-function applyEffect(eff){ const cap=resCap(); for(const k in eff){ if(k==='pollution')G.res.pollution=clamp(G.res.pollution+eff[k],0,100); else if(k==='population')G.res.population=clamp(G.res.population+eff[k],0,120); else G.res[k]=clamp(G.res[k]+eff[k],0,cap);} }
+function applyEffect(eff){ const cap=resCap(); for(const k in eff){ if(k==='pollution')G.res.pollution=clamp(G.res.pollution+eff[k],0,100); else if(k==='population')G.res.population=clamp(G.res.population+eff[k],0,120); else G.res[k]=clamp(G.res[k]+eff[k],0,(k==='food'||k==='water')?resCap(k):cap);} }
 const C=(hex)=>new THREE.Color(hex);
 
 /* ================= THREE: СЦЕНА ================= */
@@ -3595,8 +3599,8 @@ function tick(){
     toast('⚠ '+labels[G.weather.type]);
   }
   for(const k of Object.keys(RI)) r[k]=clamp(r[k]+rates[k],0,cap);
-  r.food=clamp(r.food+rates.food-G.res.population*FOOD_COST_PER_POP,0,cap);
-  r.water=clamp((r.water||0)+rates.water,0,cap);
+  r.food=clamp(r.food+rates.food-G.res.population*FOOD_COST_PER_POP,0,resCap('food'));
+  r.water=clamp((r.water||0)+rates.water,0,resCap('water'));
   if(P().id==='europa') P().snow=clamp((P().snow||0)+(P().temp<10?0.004:-0.003),0,1);
   r.pollution=clamp(r.pollution+rates.pollution,0,100);
   const popCap=120+rates.popCapBonus;
@@ -3865,8 +3869,8 @@ function renderHUD(){
     resChip('energy','Энергия',r.energy,(enRate>=0?'+':'')+enRate.toFixed(1),enCls,cap)+
     resChip('minerals','Минералы',r.minerals,'+'+rates.minerals.toFixed(1),'pos',cap)+
     resChip('science','Наука',r.science,'+'+rates.science.toFixed(1),'pos',cap)+
-    resChip('food','Еда',r.food,(rates.food-G.res.population*FOOD_COST_PER_POP).toFixed(1),rates.food-G.res.population*FOOD_COST_PER_POP>=0?'pos':'neg',cap)+
-    resChip('water','Вода',r.water,(rates.water>=0?'+':'')+rates.water.toFixed(1),rates.water>=0?'pos':'neg',cap)+
+    resChip('food','Еда',r.food,(rates.food-G.res.population*FOOD_COST_PER_POP).toFixed(1),rates.food-G.res.population*FOOD_COST_PER_POP>=0?'pos':'neg',resCap('food'))+
+    resChip('water','Вода',r.water,(rates.water>=0?'+':'')+rates.water.toFixed(1),rates.water>=0?'pos':'neg',resCap('water'))+
     resChip('pop','Население',r.population,'/'+(120+rates.popCapBonus),'zero')+
     resChip('poll','Загрязнение',r.pollution,'',(r.pollution>50?'neg':'zero'));
   const s=G.stats;
