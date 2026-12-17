@@ -130,6 +130,29 @@
   .win h2{color:#4ade80;} .lose h2{color:#f87171;}
   @keyframes rock{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 
+  .only-mobile{display:none;}
+  @media(max-width:900px){
+    .only-mobile{display:inline-flex;}
+    .hud{padding:8px; gap:6px;}
+    .title{display:none;}
+    .res{min-width:50px; padding:2px 6px;}
+    .res .lbl{font-size:9px;}
+    .res .val{font-size:12px;}
+    .res .rate{font-size:9px;}
+    .iconbtn{padding:4px 6px; font-size:12px;}
+    .toolbar{padding:2px; gap:2px;}
+    .statsbar{font-size:9px; gap:6px 8px; max-width:100%;}
+    .pinfo{font-size:10px; max-width:100%; padding:4px 8px;}
+    #panel{width:min(74vw,260px); top:8px; bottom:8px; transform:translateX(112%); transition:transform .18s ease-out; z-index:7;}
+    body.panel-open #panel{transform:none;}
+    #logbox{width:min(320px,64vw);}
+    #log{max-height:72px;}
+    #minimap{width:min(30vw,120px); height:auto;}
+    body.expedition-ready #minimap{top:var(--map-top,120px);}
+    #toast{white-space:normal; max-width:92vw; font-size:12px;}
+    #ctrlhint{display:none;}
+    #expedition-tracker{font-size:10px;}
+  }
   @media(max-width:640px){
     #panel{width:200px; top:96px; font-size:11px;}
     body.expedition-ready #panel{top:var(--map-top,145px);width:min(53vw,200px);}
@@ -160,6 +183,9 @@
       <button class="iconbtn" onclick="openMedals()" title="Достижения (H)">🏅</button>
       <button class="iconbtn" id="theme-btn" onclick="toggleTheme()">🌙</button>
       <button class="iconbtn" id="mute-btn" onclick="toggleMute()">🔊</button>
+      <button class="iconbtn only-mobile" onclick="togglePanel()" title="Панель строительства" aria-label="Панель">☰</button>
+      <button class="iconbtn only-mobile" onclick="zoomCamera(10)" title="Приблизить" aria-label="Приблизить">➕</button>
+      <button class="iconbtn only-mobile" onclick="zoomCamera(-10)" title="Отдалить" aria-label="Отдалить">➖</button>
       <button class="iconbtn" onclick="confirmReset()">🗑️</button>
     </div>
   </div>
@@ -480,6 +506,7 @@ function openMarket(){
   document.getElementById('market-screen').style.display='flex';
 }
 function closeMarket(){ document.getElementById('market-screen').style.display='none'; }
+function togglePanel(){ document.body.classList.toggle('panel-open'); }
 function renderMarket(){
   const rows=G.market.offers.map((o,i)=>{
     const can=G.res[o.give]>=o.giveAmt&&o.stock>0;
