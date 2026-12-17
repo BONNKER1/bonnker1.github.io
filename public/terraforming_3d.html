@@ -45,7 +45,11 @@
   .statsbar{display:flex; gap:10px 14px; flex-wrap:wrap; font-size:10px; color:var(--dim); pointer-events:none; text-shadow:0 1px 4px #000; max-width:calc(100vw - 320px);}
   .statsbar b{color:var(--txt);}
   .pinfo{background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:5px 10px; font-size:11px; color:var(--dim); max-width:460px; pointer-events:auto;}
-  .toolbar{display:flex; gap:4px; flex-wrap:wrap; align-items:center; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:4px;}
+  .toolbar{position:fixed; bottom:14px; left:50%; transform:translateX(-50%); z-index:6; display:flex; gap:4px; flex-wrap:nowrap; align-items:center; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:5px 7px; box-shadow:0 10px 30px rgba(0,0,0,.45); max-width:calc(100vw - 16px); overflow-x:auto;}
+  .toolbar .iconbtn{width:36px; height:36px; display:inline-flex; align-items:center; justify-content:center; border-radius:9px; border:1px solid transparent; background:transparent; padding:0; flex:none;}
+  .toolbar .iconbtn:hover{background:rgba(79,209,197,.1); border-color:var(--acc);}
+  .toolbar .iconbtn[aria-pressed="true"]{border-color:var(--acc); color:var(--acc);}
+  .toolbar svg{width:19px; height:19px;}
   .toolbar .iconbtn{border-color:transparent;}
   .toolbar .iconbtn:hover{border-color:var(--acc);}
   .toolbar .secondary{display:none;}
@@ -179,21 +183,21 @@
   <div class="row">
     <div class="title">🌍 <span>ТЕРРАФОРМЕР</span> 3D</div>
     <div class="resbar" id="resbar"></div>
-    <div class="toolbar">
-      <button class="iconbtn" onclick="triggerPulseScan()" title="Импульсный сканер (Tab)">📡</button>
-      <button class="iconbtn" onclick="openBook()" title="Книга развития (B)" aria-label="Книга развития">📖</button>
-      <button class="iconbtn" onclick="openMarket()" title="Торговый караван" aria-label="Торговля">🛒</button>
-      <button class="iconbtn" onclick="openExpeditions()" title="Журнал экспедиций (J)" aria-label="Журнал экспедиций">🧭</button>
-      <button class="iconbtn" onclick="toggleDrone()" title="Режим дронов (G)">🤖</button>
-      <button class="iconbtn" id="camera-btn" onclick="toggleCamera()" title="Камера от третьего лица (C)" aria-pressed="false">🎥</button>
-      <button class="iconbtn" onclick="togglePhoto()" title="Фоторежим (P)">📷</button>
-      <button class="iconbtn" onclick="openMedals()" title="Достижения (H)">🏅</button>
-      <button class="iconbtn" id="theme-btn" onclick="toggleTheme()">🌙</button>
-      <button class="iconbtn" id="mute-btn" onclick="toggleMute()">🔊</button>
-      <button class="iconbtn only-mobile" onclick="togglePanel()" title="Панель строительства" aria-label="Панель">☰</button>
-      <button class="iconbtn only-mobile" onclick="zoomCamera(10)" title="Приблизить" aria-label="Приблизить">➕</button>
-      <button class="iconbtn only-mobile" onclick="zoomCamera(-10)" title="Отдалить" aria-label="Отдалить">➖</button>
-      <button class="iconbtn" onclick="confirmReset()">🗑️</button>
+    <div class="toolbar" role="toolbar" aria-label="Панель действий">
+      <button class="iconbtn" onclick="triggerPulseScan()" title="Импульсный сканер (Tab)" aria-label="Сканер"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M19.1 4.9a10 10 0 0 1 0 14.2M7.8 16.2a6 6 0 0 1 0-8.4M4.9 19.1a10 10 0 0 1 0-14.2"/></svg></button>
+      <button class="iconbtn" onclick="toggleDrone()" title="Режим дронов (G)" aria-label="Дроны"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="10" y="10" width="4" height="4" rx="1"/><path d="M10 10 6.5 6.5M14 10l3.5-3.5M10 14l-3.5 3.5M14 14l3.5 3.5"/><circle cx="5" cy="5" r="1.8"/><circle cx="19" cy="5" r="1.8"/><circle cx="5" cy="19" r="1.8"/><circle cx="19" cy="19" r="1.8"/></svg></button>
+      <button class="iconbtn" onclick="openBook()" title="Книга развития (B)" aria-label="Книга развития"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 6c-2-1.5-4.5-2-8-2v14c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4c-3.5 0-6 .5-8 2Z"/><path d="M12 6v14"/></svg></button>
+      <button class="iconbtn" onclick="togglePanel()" title="Панель строительства" aria-label="Панель"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <button class="iconbtn" onclick="openMarket()" title="Торговый караван" aria-label="Торговля"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/><path d="M3 4h2l2.4 11h10.2L20 8H6"/></svg></button>
+      <button class="iconbtn" onclick="openExpeditions()" title="Журнал экспедиций (J)" aria-label="Экспедиции"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></button>
+      <button class="iconbtn" id="camera-btn" onclick="toggleCamera()" title="Камера от третьего лица (C)" aria-pressed="false" aria-label="Камера"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="m15 10 6-3v10l-6-3"/></svg></button>
+      <button class="iconbtn" onclick="togglePhoto()" title="Фоторежим (P)" aria-label="Фото"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+      <button class="iconbtn" onclick="openMedals()" title="Достижения (H)" aria-label="Достижения"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="9" r="5"/><path d="m9 13-2 8 5-3 5 3-2-8"/></svg></button>
+      <button class="iconbtn" id="theme-btn" onclick="toggleTheme()" aria-label="Тема">🌙</button>
+      <button class="iconbtn" id="mute-btn" onclick="toggleMute()" aria-label="Звук">🔊</button>
+      <button class="iconbtn" onclick="zoomCamera(10)" title="Приблизить" aria-label="Приблизить"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button class="iconbtn" onclick="zoomCamera(-10)" title="Отдалить" aria-label="Отдалить"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button class="iconbtn" onclick="confirmReset()" aria-label="Сбросить прогресс"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13"/></svg></button>
     </div>
   </div>
   <div class="statsbar" id="statsbar"></div>
