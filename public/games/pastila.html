@@ -340,6 +340,38 @@ const ORDER_PEOPLE = [
 const order = { needs: {}, reward: 0, who: '', icon: '' };
 newOrder();
 
+// Лавка улучшений
+const UPGRADE_BOARD = { x: market.x + 15, y: market.y + 220, w: 130, h: 92 };
+const UPGRADES = [
+  { id: 'bucket', icon: '🪣', name: 'Большое ведро', desc: 'Запас воды 5 → 9', price: 100 },
+  { id: 'garden', icon: '✂️', name: 'Садовые ножницы', desc: 'Яблони растут на 35% быстрее', price: 120 },
+  { id: 'field', icon: '🌱', name: 'Чудо-удобрение', desc: 'Пшеница растёт на 35% быстрее', price: 90 },
+  { id: 'scales', icon: '⚖️', name: 'Весы купца', desc: 'Ярмарка платит на 20% больше', price: 150 },
+  { id: 'oven', icon: '🔥', name: 'Медный котёл', desc: 'Станции работают на 25% быстрее', price: 130 },
+  { id: 'cat', icon: '🐈', name: 'Подушка для кота', desc: 'Кот собирает яблоки вдвое чаще', price: 80 },
+];
+const upgrades = {};
+for (const u of UPGRADES) upgrades[u.id] = false;
+
+const SHOP_PANEL = { x: W / 2 - 380, y: H / 2 - 215, w: 760, h: 430 };
+const SHOP_CLOSE = { x: SHOP_PANEL.x + SHOP_PANEL.w - 52, y: SHOP_PANEL.y + 14, w: 36, h: 36 };
+let shopOpen = false;
+
+function maxWater() {
+  return upgrades.bucket ? 9 : MAX_WATER;
+}
+
+function upgradeCardRect(i) {
+  const col = i % 2;
+  const row = Math.floor(i / 2);
+  return {
+    x: SHOP_PANEL.x + 35 + col * 355,
+    y: SHOP_PANEL.y + 88 + row * 110,
+    w: 330,
+    h: 96,
+  };
+}
+
 // ============================================================
 // 8. ФОН И ЭФФЕКТЫ (данные)
 // ============================================================
@@ -419,11 +451,12 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (k === 'escape') {
+    if (shopOpen) { shopOpen = false; sfx.click(); return; }
     state.paused = !state.paused;
     sfx.click();
     return;
   }
-  if (state.paused) return;
+  if (state.paused || shopOpen) return;
   if (k === 'e') tryInteract();
 });
 
@@ -474,6 +507,7 @@ canvas.addEventListener('pointerdown', e => {
     if (hitRect(p.x, p.y, BTN_RESUME)) { state.paused = false; sfx.click(); }
     return;
   }
+  if (shopOpen) { handleClick(p.x, p.y); e.preventDefault(); return; }
   if (Math.hypot(p.x - PAUSE_BTN.x, p.y - PAUSE_BTN.y) < 34) { state.paused = true; sfx.click(); return; }
   if (Math.hypot(p.x - MUTE_BTN.x, p.y - MUTE_BTN.y) < 34) { toggleMute(); return; }
   if (Math.hypot(p.x - ACTION_BTN.x, p.y - ACTION_BTN.y) < ACTION_BTN.r + 18) { tryInteract(); return; }
@@ -657,9 +691,9 @@ function waterPlant(plant, x, y, label) {
 }
 
 function collectWater() {
-  if (state.water >= MAX_WATER) {
+  if (state.water >= maxWater()) {
     sfx.error();
-    addToast('Ведро уже полно (' + state.water + '/' + MAX_WATER + ')');
+    addToast('Ведро уже полно (' + state.water + '/' + maxWater() + ')');
     return;
   }
   state.water++;
@@ -667,7 +701,7 @@ function collectWater() {
   spawnFlyItem('💧', well.x, well.y - 40, 'water');
   spawnSplash(well.x, well.y - 6, 10);
   sfx.water();
-  addToast('💧 Вода: ' + state.water + ' / ' + MAX_WATER);
+  addToast('💧 Вода: ' + state.water + ' / ' + maxWater());
 }
 
 function newOrder() {
@@ -716,6 +750,22 @@ function interactOrder() {
   addToast('📋 Заказ выполнен: +' + order.reward + ' ₽');
   checkWin();
   newOrder();
+}
+
+function buyUpgrade(id) {
+  const u = UPGRADES.find(u => u.id === id);
+  if (!u || upgrades[id]) return;
+  if (state.money < u.price) {
+    sfx.error();
+    addToast('Не хватает монет: нужно ' + u.price + ' ₽');
+    return;
+  }
+  state.money -= u.price;
+  upgrades[id] = true;
+  pulseSlot('money', '−' + u.price);
+  spawnSparkles(SHOP_PANEL.x + SHOP_PANEL.w / 2, SHOP_PANEL.y + SHOP_PANEL.h / 2, 18, '#FFD54F');
+  sfx.coin();
+  addToast(u.icon + ' Куплено: ' + u.name);
 }
 
 function interactCat() {
@@ -880,7 +930,8 @@ function completeStation(st) {
 }
 
 function sellGoods() {
-  const earn = state.pastila * PRICE_PASTILA + state.bread * PRICE_BREAD;
+  const mult = upgrades.scales ? 1.2 : 1;
+  const earn = Math.round((state.pastila * PRICE_PASTILA + state.bread * PRICE_BREAD) * mult);
   if (earn <= 0) {
     sfx.error();
     addToast('Нечего продавать: сначала сделай пастилу или хлеб');
@@ -966,6 +1017,11 @@ function findNearest() {
     bestDist = dOrd;
     best = { kind: 'order', obj: ORDER_BOARD, glowX: ORDER_BOARD.x + ORDER_BOARD.w / 2, glowY: ORDER_BOARD.y + ORDER_BOARD.h / 2, glowR: 64, hx: ORDER_BOARD.x + ORDER_BOARD.w / 2, hy: ORDER_BOARD.y - 12 };
   }
+  const dShop = Math.hypot(player.x - (UPGRADE_BOARD.x + UPGRADE_BOARD.w / 2), player.y - (UPGRADE_BOARD.y + UPGRADE_BOARD.h / 2));
+  if (dShop < 92 && dShop < bestDist) {
+    bestDist = dShop;
+    best = { kind: 'shop', obj: UPGRADE_BOARD, glowX: UPGRADE_BOARD.x + UPGRADE_BOARD.w / 2, glowY: UPGRADE_BOARD.y + UPGRADE_BOARD.h / 2, glowR: 62, hx: UPGRADE_BOARD.x + UPGRADE_BOARD.w / 2, hy: UPGRADE_BOARD.y - 12 };
+  }
   const dCat = Math.hypot(player.x - cat.x, player.y - (cat.y - 6));
   // подсказку показываем только пока кот спит: потом он ходит рядом и не должен мешать
   if (!cat.friend && dCat < 74 && dCat < bestDist) {
@@ -992,6 +1048,7 @@ function findNearest() {
 function objectAt(x, y) {
   if (Math.hypot(x - well.x, y - (well.y - 20)) < 62) return { kind: 'well', obj: well };
   if (hitRect(x, y, ORDER_BOARD)) return { kind: 'order', obj: ORDER_BOARD };
+  if (hitRect(x, y, UPGRADE_BOARD)) return { kind: 'shop', obj: UPGRADE_BOARD };
   if (Math.hypot(x - cat.x, y - (cat.y - 10)) < 52) return { kind: 'cat', obj: cat };
   for (const key in stations) {
     const st = stations[key];
@@ -1024,6 +1081,7 @@ function interactObject(target) {
   else if (target.kind === 'well') collectWater();
   else if (target.kind === 'order') interactOrder();
   else if (target.kind === 'cat') interactCat();
+  else if (target.kind === 'shop') { shopOpen = true; sfx.click(); }
 }
 
 function tryInteract() {
@@ -1037,6 +1095,13 @@ function isPointerTarget(x, y) {
   if (!state.started) return hitRect(x, y, BTN_PLAY);
   if (state.showWin) return hitRect(x, y, BTN_CONTINUE);
   if (state.paused) return hitRect(x, y, BTN_RESUME);
+  if (shopOpen) {
+    if (hitRect(x, y, SHOP_CLOSE)) return true;
+    for (let i = 0; i < UPGRADES.length; i++) {
+      if (hitRect(x, y, upgradeCardRect(i)) && !upgrades[UPGRADES[i].id]) return true;
+    }
+    return false;
+  }
   if (Math.hypot(x - MUTE_BTN.x, y - MUTE_BTN.y) < MUTE_BTN.r + 4) return true;
   if (Math.hypot(x - PAUSE_BTN.x, y - PAUSE_BTN.y) < PAUSE_BTN.r + 4) return true;
   return !!objectAt(x, y);
@@ -1055,6 +1120,20 @@ function handleClick(x, y) {
     if (hitRect(x, y, BTN_RESUME)) { state.paused = false; sfx.click(); }
     return;
   }
+  if (shopOpen) {
+    if (hitRect(x, y, SHOP_CLOSE) || !hitRect(x, y, SHOP_PANEL)) {
+      shopOpen = false;
+      sfx.click();
+      return;
+    }
+    for (let i = 0; i < UPGRADES.length; i++) {
+      if (hitRect(x, y, upgradeCardRect(i))) {
+        buyUpgrade(UPGRADES[i].id);
+        return;
+      }
+    }
+    return;
+  }
   if (Math.hypot(x - MUTE_BTN.x, y - MUTE_BTN.y) < MUTE_BTN.r + 4) { toggleMute(); return; }
   if (Math.hypot(x - PAUSE_BTN.x, y - PAUSE_BTN.y) < PAUSE_BTN.r + 4) { state.paused = true; sfx.click(); return; }
   const target = objectAt(x, y);
@@ -1068,6 +1147,10 @@ function update(dt) {
   if (state.paused) return;
   updateAmbient(dt);
   if (state.showWin || !state.started) {
+    updateEffects(dt);
+    return;
+  }
+  if (shopOpen) {
     updateEffects(dt);
     return;
   }
@@ -1100,7 +1183,7 @@ function updateCat(dt) {
   cat.hop = Math.max(0, cat.hop - dt * 2.6);
   cat.collectTimer -= dt;
   if (cat.collectTimer <= 0) {
-    cat.collectTimer = cat.petBoost > 0 ? 2.6 : 5.5;
+    cat.collectTimer = (cat.petBoost > 0 ? 2.6 : 5.5) / (upgrades.cat ? 2 : 1);
     const t = trees.find(t => t.stage === 3 && t.resting <= 0 && t.fruits > 0);
     if (t) {
       t.fruits--;
@@ -1164,7 +1247,7 @@ function updateTrees(dt) {
   for (const t of trees) {
     updateSpring(t, dt);
     if (t.stage > 0) t.moisture = Math.max(0, t.moisture - dt / 45);
-    const rate = 0.7 + t.moisture * 0.8;
+    const rate = (0.7 + t.moisture * 0.8) * (upgrades.garden ? 1.35 : 1);
     if (t.stage === 1 || t.stage === 2) {
       t.timer += dt * rate;
       if (t.timer >= 6) {
@@ -1194,7 +1277,7 @@ function updateWheat(dt) {
   for (const w of wheatPlots) {
     updateSpring(w, dt);
     if (w.stage > 0) w.moisture = Math.max(0, w.moisture - dt / 45);
-    const rate = 0.7 + w.moisture * 0.8;
+    const rate = (0.7 + w.moisture * 0.8) * (upgrades.field ? 1.35 : 1);
     if (w.stage > 0 && w.stage < 3) {
       w.timer += dt * rate;
       if (w.timer >= 4) {
@@ -1212,7 +1295,7 @@ function updateStations(dt) {
     const st = stations[key];
     updateSpring(st, dt);
     if (st.inProgress) {
-      st.progress += dt;
+      st.progress += dt * (upgrades.oven ? 1.25 : 1);
       st.wheel += dt * (key === 'mill' ? 11 : 2.2);
       st.emit += dt;
       if (st.emit > 0.13) {
@@ -2467,6 +2550,124 @@ function drawOrderBoard(time) {
   textAt('💰 ' + order.reward + ' ₽', x + w / 2, y + 75, 'bold 12px Georgia', '#8A5A00');
 }
 
+function drawUpgradeBoard(time) {
+  const { x, y, w, h } = UPGRADE_BOARD;
+
+  ctx.fillStyle = 'rgba(30,20,10,0.22)';
+  ctx.beginPath();
+  ctx.ellipse(x + w / 2, y + h + 4, w * 0.45, 9, 0, 0, TAU);
+  ctx.fill();
+
+  ctx.fillStyle = '#5D4037';
+  ctx.fillRect(x + 14, y + h - 4, 7, 18);
+  ctx.fillRect(x + w - 21, y + h - 4, 7, 18);
+
+  rr(x, y, w, h, 7);
+  const fg = ctx.createLinearGradient(0, y, 0, y + h);
+  fg.addColorStop(0, '#7A5A3A');
+  fg.addColorStop(1, '#4A2F1C');
+  ctx.fillStyle = fg;
+  ctx.fill();
+  ctx.strokeStyle = '#3A2412';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  rr(x + 7, y + 7, w - 14, h - 14, 4);
+  const bg = ctx.createLinearGradient(0, y, 0, y + h);
+  bg.addColorStop(0, '#3E4A3A');
+  bg.addColorStop(1, '#283225');
+  ctx.fillStyle = bg;
+  ctx.fill();
+
+  const bob = Math.sin(time * 0.003) * 1.5;
+  ctx.font = '20px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('🔨', x + w / 2, y + 34 + bob);
+
+  textAt('ЛАВКА', x + w / 2, y + 58, 'bold 12px Georgia', '#F4E6C8');
+  textAt('улучшений', x + w / 2, y + 72, '11px Georgia', 'rgba(244,230,200,0.75)');
+  textAt('монеты → польза', x + w / 2, y + 84, '9px "Segoe UI", sans-serif', 'rgba(244,230,200,0.45)');
+}
+
+function drawShopOverlay(time) {
+  ctx.fillStyle = 'rgba(28,14,8,0.58)';
+  ctx.fillRect(0, 0, W, H);
+
+  const { x, y, w, h } = SHOP_PANEL;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.5)';
+  ctx.shadowBlur = 34;
+  ctx.shadowOffsetY = 8;
+  rr(x, y, w, h, 20);
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, '#FCF2DC');
+  g.addColorStop(1, '#E6C99A');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.restore();
+  rr(x, y, w, h, 20);
+  ctx.strokeStyle = '#7A4E2C';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  textAt('🔨 Лавка улучшений', W / 2, y + 50, 'bold 30px Georgia', '#4A2C14');
+  textAt('Вложи монеты в хозяйство — они вернутся с лихвой', W / 2, y + 74, 'italic 14px Georgia', 'rgba(74,44,20,0.7)');
+
+  for (let i = 0; i < UPGRADES.length; i++) {
+    const u = UPGRADES[i];
+    const r = upgradeCardRect(i);
+    const owned = upgrades[u.id];
+    const can = !owned && state.money >= u.price;
+    const hover = hitRect(mouse.x, mouse.y, r);
+
+    rr(r.x, r.y, r.w, r.h, 10);
+    const cg = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+    if (owned) {
+      cg.addColorStop(0, '#E4D6B8');
+      cg.addColorStop(1, '#D2BE96');
+    } else {
+      cg.addColorStop(0, '#FFF9EC');
+      cg.addColorStop(1, '#F0DFBD');
+    }
+    ctx.fillStyle = cg;
+    ctx.fill();
+    ctx.strokeStyle = owned ? 'rgba(110,90,55,0.45)' : 'rgba(122,78,44,0.65)';
+    ctx.lineWidth = hover && !owned ? 2.5 : 1.5;
+    ctx.stroke();
+
+    // иконка
+    ctx.beginPath();
+    ctx.arc(r.x + 34, r.y + r.h / 2, 22, 0, TAU);
+    ctx.fillStyle = owned ? 'rgba(120,100,65,0.25)' : 'rgba(180,140,80,0.22)';
+    ctx.fill();
+    ctx.font = '22px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(u.icon, r.x + 34, r.y + r.h / 2 + 1);
+
+    textAt(u.name, r.x + 66, r.y + 34, 'bold 16px Georgia', owned ? '#6B5A3A' : '#4A2C14', 'left');
+    textAt(u.desc, r.x + 66, r.y + 56, '12px "Segoe UI", sans-serif', 'rgba(74,44,20,0.7)', 'left');
+
+    if (owned) {
+      textAt('✓ Куплено', r.x + r.w - 16, r.y + r.h - 16, 'bold 12px "Segoe UI", sans-serif', '#4E7A3E', 'right');
+    } else {
+      const pillW = 78, pillH = 24;
+      rr(r.x + r.w - 16 - pillW, r.y + r.h - 16 - pillH, pillW, pillH, 12);
+      ctx.fillStyle = can ? '#8A5A34' : 'rgba(120,80,50,0.25)';
+      ctx.fill();
+      textAt('💰 ' + u.price, r.x + r.w - 16 - pillW / 2, r.y + r.h - 16 - pillH / 2 + 5, 'bold 12px Georgia', can ? '#FFF1D0' : 'rgba(74,44,20,0.55)');
+    }
+  }
+
+  // закрыть
+  const hoverClose = hitRect(mouse.x, mouse.y, SHOP_CLOSE);
+  rr(SHOP_CLOSE.x, SHOP_CLOSE.y, SHOP_CLOSE.w, SHOP_CLOSE.h, 8);
+  ctx.fillStyle = hoverClose ? '#B65A3C' : '#8A5A34';
+  ctx.fill();
+  textAt('✕', SHOP_CLOSE.x + SHOP_CLOSE.w / 2, SHOP_CLOSE.y + 25, 'bold 18px Georgia', '#FFF1D0');
+}
+
 function drawStall(s, time) {
   const cw = 200, aw = 48;
 
@@ -3168,9 +3369,9 @@ function hintLabel(hint) {
     return 'E · собрать пшеницу';
   }
   if (hint.kind === 'well') {
-    return state.water >= MAX_WATER
-      ? 'Ведро полно (' + state.water + '/' + MAX_WATER + ')'
-      : 'E · набрать воды (' + state.water + '/' + MAX_WATER + ')';
+    return state.water >= maxWater()
+      ? 'Ведро полно (' + state.water + '/' + maxWater() + ')'
+      : 'E · набрать воды (' + state.water + '/' + maxWater() + ')';
   }
   if (hint.kind === 'order') {
     let can = true;
@@ -3179,6 +3380,9 @@ function hintLabel(hint) {
   }
   if (hint.kind === 'cat') {
     return cat.friend ? 'E · погладить кота 🐾' : 'E · разбудить кота 🐈';
+  }
+  if (hint.kind === 'shop') {
+    return 'E · лавка улучшений 🔨';
   }
   if (hint.kind === 'station') {
     const st = hint.obj;
@@ -3193,7 +3397,7 @@ function hintLabel(hint) {
 }
 
 function drawTouchControls(time) {
-  if (!showTouchControls || !state.started || state.paused || state.showWin) return;
+  if (!showTouchControls || !state.started || state.paused || state.showWin || shopOpen) return;
   ctx.save();
 
   // джойстик
@@ -3476,6 +3680,7 @@ function render(time) {
   drawStations(time);
   drawMarket(time);
   drawOrderBoard(time);
+  drawUpgradeBoard(time);
   if (cat.friend) drawAwakeCat(cat.x, cat.y, time);
   else drawCat(cat.x, cat.y, time);
   drawWell(time);
@@ -3497,10 +3702,11 @@ function render(time) {
     drawHUD(time);
     drawToasts();
     drawFlyItems();
-    if (hint && !state.paused && !state.showWin) drawHintBubble(hint, time);
+    if (hint && !state.paused && !state.showWin && !shopOpen) drawHintBubble(hint, time);
   }
   drawTouchControls(time);
 
+  if (shopOpen) drawShopOverlay(time);
   if (state.paused) drawPauseOverlay(time);
   if (state.showWin) drawWinOverlay(time);
   if (!state.started) drawStartOverlay(time);
