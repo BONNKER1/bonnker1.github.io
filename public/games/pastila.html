@@ -353,17 +353,30 @@ const rain = { time: 0, next: rand(24, 42), spawn: 0, soundTimer: 0 };
 // Кот-помощник
 const cat = { x: 510, y: 658, friend: false, collectTimer: 5, petBoost: 0, hop: 0, dir: 1, walk: 0 };
 
-// Доска заказов на ярмарке
-const ORDER_BOARD = { x: market.x + market.w - 280, y: market.y + market.h - 140, w: 150, h: 90 };
-const ORDER_PEOPLE = [
-  { who: 'Бабушка Агафья', icon: '👵' },
-  { who: 'Купец Фрол', icon: '🎩' },
-  { who: 'Пекарь Никита', icon: '👨‍🍳' },
-  { who: 'Барышня Лиза', icon: '🎀' },
-  { who: 'Странник Мирон', icon: '🎒' },
+// Покупатели на ярмарке: приходят с пожеланием, что и сколько купить
+const GOODS = {
+  pastila: { icon: '🍬', name: 'пастила' },
+  berryPastila: { icon: '🍓🍬', name: 'ягодная пастила' },
+  bread: { icon: '🍞', name: 'хлеб' },
+};
+const CUSTOMER_SPOTS = [
+  { x: 1090, y: 652 },
+  { x: 966, y: 655 },
+  { x: 842, y: 657 },
 ];
-const order = { needs: {}, reward: 0, who: '', icon: '' };
-newOrder();
+const CUSTOMER_WALK_Y = 686;
+const CUSTOMER_ENTER = { x: 1326, y: 672 };
+const CUSTOMER_PEOPLE = [
+  { who: 'Бабушка Агафья', short: 'Агафья', icon: '👵', coat: '#8E6E9E', accent: '#F3E5F5', hair: '#D7CCC8', hat: 'shawl', skin: '#F1C79B' },
+  { who: 'Купец Фрол', short: 'Фрол', icon: '🎩', coat: '#3E6B8C', accent: '#FFD54F', hair: '#4E342E', hat: 'tophat', skin: '#E8B98A' },
+  { who: 'Пекарь Никита', short: 'Никита', icon: '👨‍🍳', coat: '#F5F0E1', accent: '#C62828', hair: '#5D4037', hat: 'chef', skin: '#F1C79B' },
+  { who: 'Барышня Лиза', short: 'Лиза', icon: '🎀', coat: '#D96C8E', accent: '#FFF0F5', hair: '#8D6E63', hat: 'bow', skin: '#F6D2AE' },
+  { who: 'Странник Мирон', short: 'Мирон', icon: '🎒', coat: '#6D8B5A', accent: '#D7CCC8', hair: '#3E2723', hat: 'hood', skin: '#D9A06B' },
+  { who: 'Мальчуган Петя', short: 'Петя', icon: '🧢', coat: '#E0A24A', accent: '#42A5F5', hair: '#6D4C41', hat: 'cap', skin: '#F1C79B' },
+  { who: 'Кума Аксинья', short: 'Аксинья', icon: '🧣', coat: '#B85C4A', accent: '#FFE082', hair: '#A1887F', hat: 'scarf', skin: '#E8B98A' },
+];
+const customers = [];
+let customerSpawnTimer = 3.6;
 
 // Лавка улучшений
 const UPGRADE_BOARD = { x: market.x + 15, y: market.y + 220, w: 130, h: 92 };
@@ -772,64 +785,179 @@ function collectWater() {
   addToast('💧 Вода: ' + state.water + ' / ' + maxWater());
 }
 
-function newOrder() {
-  const needs = {};
-  const count = 1 + (Math.random() < 0.5 ? 1 : 0);
-  for (let i = 0; i < count; i++) {
-    const k = Math.random() < 0.6 ? 'pastila' : 'bread';
-    needs[k] = (needs[k] || 0) + 1;
-  }
-  let base = 0;
-  for (const k in needs) base += needs[k] * (k === 'pastila' ? 30 : PRICE_BREAD);
-  order.needs = needs;
-  order.reward = Math.round((base * 1.45 + 12) / 5) * 5;
-  const person = pick(ORDER_PEOPLE);
-  order.who = person.who;
-  order.icon = person.icon;
-}
-
-function orderLabel() {
+// ---------- Покупатели и их пожелания ----------
+function wishText(needs) {
   const parts = [];
-  for (const k in order.needs) parts.push(order.needs[k] + ' ' + (PRODUCE_ICON[k] || RES_ICON[k] || ''));
+  for (const k in needs) parts.push(needs[k] + ' ' + (GOODS[k] ? GOODS[k].icon : ''));
   return parts.join(' + ');
 }
 
-function orderHave(k) {
-  return k === 'pastila' ? state.pastila + state.berryPastila : state[k];
+function missingWishText(needs) {
+  const parts = [];
+  for (const k in needs) {
+    const lack = needs[k] - state[k];
+    if (lack > 0) parts.push(lack + ' ' + (GOODS[k] ? GOODS[k].icon : ''));
+  }
+  return parts.join(', ');
 }
 
-function orderTake(k, n) {
-  if (k !== 'pastila') { state[k] -= n; return; }
-  const fromClassic = Math.min(state.pastila, n);
-  state.pastila -= fromClassic;
-  state.berryPastila -= n - fromClassic;
+function canServeCustomer(c) {
+  if (!c) return false;
+  for (const k in c.needs) if (state[k] < c.needs[k]) return false;
+  return true;
 }
 
-function interactOrder() {
-  for (const k in order.needs) {
-    if (orderHave(k) < order.needs[k]) {
-      sfx.error();
-      addToast('Для заказа нужно: ' + orderLabel());
-      return;
+function makeWish() {
+  const keys = ['pastila', 'berryPastila', 'bread'];
+  const needs = {};
+  const primary = pick(keys);
+  if (Math.random() < 0.45) {
+    // комбо из двух товаров
+    needs[primary] = Math.random() < 0.6 ? 1 : 2;
+    const second = pick(keys.filter(k => k !== primary));
+    needs[second] = Math.random() < 0.6 ? 1 : 2;
+  } else {
+    // один товар, 1–3 штуки
+    const r = Math.random();
+    needs[primary] = r < 0.42 ? 1 : r < 0.8 ? 2 : 3;
+  }
+  let base = 0;
+  for (const k in needs) {
+    const price = k === 'pastila' ? PRICE_PASTILA : k === 'berryPastila' ? PRICE_BERRY_PASTILA : PRICE_BREAD;
+    base += needs[k] * price;
+  }
+  return { needs, reward: Math.round((base * 1.4 + 10) / 5) * 5 };
+}
+
+function measureCustomerBubble(c) {
+  ctx.save();
+  ctx.font = 'bold 14px Georgia';
+  const w1 = ctx.measureText(wishText(c.needs)).width;
+  ctx.font = 'bold 11px "Segoe UI", sans-serif';
+  const w2 = ctx.measureText(c.icon + ' ' + c.short).width + 10;
+  ctx.font = 'bold 12px Georgia';
+  const w3 = ctx.measureText('✓ 💰 ' + c.reward + ' ₽').width + 8;
+  ctx.restore();
+  c.bubbleW = clamp(Math.ceil(Math.max(w1, w2, w3) + 26), 106, 152);
+  c.bubbleH = 64;
+}
+
+function customerBubbleRect(c) {
+  const w = c.bubbleW || 112, h = c.bubbleH || 64;
+  return { x: clamp(c.x - w / 2, 8, W - w - 8), y: c.y - 138, w, h };
+}
+
+function newCustomer() {
+  const busy = new Set();
+  for (const c of customers) {
+    if (c.state !== 'out') busy.add(c.who);
+  }
+  let slot = -1;
+  for (let i = 0; i < CUSTOMER_SPOTS.length; i++) {
+    if (!customers.some(c => c.state !== 'out' && c.slot === i)) { slot = i; break; }
+  }
+  if (slot < 0) return null;
+  const free = CUSTOMER_PEOPLE.filter(p => !busy.has(p.who));
+  const p = pick(free.length ? free : CUSTOMER_PEOPLE);
+  const wish = makeWish();
+  const c = Object.assign({}, p, {
+    needs: wish.needs,
+    reward: wish.reward,
+    slot,
+    x: CUSTOMER_ENTER.x + rand(0, 18),
+    y: CUSTOMER_ENTER.y,
+    state: 'in',
+    phase: 'toWalk',
+    speed: rand(92, 108),
+    walk: rand(0, 6),
+    seed: rand(0, TAU),
+    thank: 0,
+  });
+  measureCustomerBubble(c);
+  customers.push(c);
+  return c;
+}
+
+function updateCustomers(dt) {
+  for (let i = customers.length - 1; i >= 0; i--) {
+    const c = customers[i];
+    if (c.thank > 0) c.thank -= dt;
+    if (c.state === 'in') {
+      const spot = CUSTOMER_SPOTS[c.slot];
+      if (c.phase === 'toWalk') {
+        const dx = spot.x - c.x, dy = CUSTOMER_WALK_Y - c.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const step = c.speed * dt;
+        c.walk += dt * 11;
+        if (d <= step) { c.x = spot.x; c.y = CUSTOMER_WALK_Y; c.phase = 'toSpot'; }
+        else { c.x += dx / d * step; c.y += dy / d * step; }
+      } else {
+        const dy = spot.y - c.y;
+        const step = c.speed * 0.8 * dt;
+        c.walk += dt * 9;
+        if (Math.abs(dy) <= step) {
+          c.y = spot.y;
+          c.state = 'waiting';
+        } else {
+          c.y += Math.sign(dy) * step;
+        }
+      }
+    } else if (c.state === 'out') {
+      c.walk += dt * 11;
+      if (c.phase === 'toWalk') {
+        const dy = CUSTOMER_WALK_Y - c.y;
+        const step = c.speed * dt;
+        if (Math.abs(dy) <= step) { c.y = CUSTOMER_WALK_Y; c.phase = 'toExit'; }
+        else c.y += Math.sign(dy) * step;
+      } else {
+        c.x += c.speed * dt;
+        if (c.x > 1350) customers.splice(i, 1);
+      }
     }
   }
-  for (const k in order.needs) {
-    orderTake(k, order.needs[k]);
-    pulseSlot(k, '−' + order.needs[k]);
+  const active = customers.filter(c => c.state !== 'out').length;
+  if (active < CUSTOMER_SPOTS.length) {
+    customerSpawnTimer -= dt;
+    if (customerSpawnTimer <= 0) {
+      const spawned = newCustomer();
+      const nowActive = active + (spawned ? 1 : 0);
+      customerSpawnTimer = nowActive < CUSTOMER_SPOTS.length ? rand(5.5, 8.5) : rand(2.2, 3.2);
+    }
   }
-  state.money += order.reward;
-  state.totalEarned += order.reward;
-  pulseSlot('money', '+' + order.reward);
-  spawnFlyItem('💰', ORDER_BOARD.x + ORDER_BOARD.w / 2, ORDER_BOARD.y, 'money');
-  spawnCoins(ORDER_BOARD.x + ORDER_BOARD.w / 2, ORDER_BOARD.y - 10, 12);
-  spawnText(ORDER_BOARD.x + ORDER_BOARD.w / 2, ORDER_BOARD.y - 28, '+' + order.reward + ' ₽', '#FFE082');
-  spawnSparkles(ORDER_BOARD.x + ORDER_BOARD.w / 2, ORDER_BOARD.y + ORDER_BOARD.h / 2, 14, '#FFD54F');
-  sfx.coin();
-  shake = Math.max(shake, 1.8);
-  addToast('📋 Заказ выполнен: +' + order.reward + ' ₽');
-  checkWin();
-  newOrder();
 }
+
+function serveCustomer(c) {
+  if (!c || c.state !== 'waiting') return;
+  const miss = missingWishText(c.needs);
+  if (miss) {
+    sfx.error();
+    addToast(c.icon + ' ' + c.short + ' просит ' + wishText(c.needs) + ' — не хватает ' + miss);
+    return;
+  }
+  for (const k in c.needs) {
+    state[k] -= c.needs[k];
+    pulseSlot(k === 'berryPastila' ? 'pastila' : k, '−' + c.needs[k]);
+  }
+  state.money += c.reward;
+  state.totalEarned += c.reward;
+  pulseSlot('money', '+' + c.reward);
+  spawnFlyItem('💰', c.x, c.y - 74, 'money');
+  spawnCoins(c.x, c.y - 52, 12);
+  spawnText(c.x, c.y - 104, '+' + c.reward + ' ₽', '#FFE082');
+  spawnSparkles(c.x, c.y - 44, 14, '#FFD54F');
+  spawnHearts(c.x, c.y - 56, 4);
+  sfx.coin();
+  shake = Math.max(shake, 1.2);
+  addToast(c.icon + ' ' + c.who + ': спасибо! +' + c.reward + ' ₽');
+  c.state = 'out';
+  c.phase = 'toWalk';
+  c.slot = -1;
+  c.thank = 1.5;
+  customerSpawnTimer = Math.min(customerSpawnTimer > 0 ? customerSpawnTimer : 2, rand(1.5, 2.4));
+  checkWin();
+}
+
+newCustomer();
 
 function buyUpgrade(id) {
   const u = UPGRADES.find(u => u.id === id);
@@ -1170,10 +1298,13 @@ function findNearest() {
       }
     }
   }
-  const dOrd = Math.hypot(player.x - (ORDER_BOARD.x + ORDER_BOARD.w / 2), player.y - (ORDER_BOARD.y + ORDER_BOARD.h / 2));
-  if (dOrd < 94 && dOrd < bestDist) {
-    bestDist = dOrd;
-    best = { kind: 'order', obj: ORDER_BOARD, glowX: ORDER_BOARD.x + ORDER_BOARD.w / 2, glowY: ORDER_BOARD.y + ORDER_BOARD.h / 2, glowR: 64, hx: ORDER_BOARD.x + ORDER_BOARD.w / 2, hy: ORDER_BOARD.y - 12 };
+  for (const c of customers) {
+    if (c.state !== 'waiting') continue;
+    const d = Math.hypot(player.x - c.x, player.y - (c.y - 10));
+    if (d < 90 && d < bestDist) {
+      bestDist = d;
+      best = { kind: 'customer', obj: c, glowX: c.x, glowY: c.y - 24, glowR: 54, hx: c.x, hy: c.y - 142 };
+    }
   }
   const dShop = Math.hypot(player.x - (UPGRADE_BOARD.x + UPGRADE_BOARD.w / 2), player.y - (UPGRADE_BOARD.y + UPGRADE_BOARD.h / 2));
   if (dShop < 92 && dShop < bestDist) {
@@ -1205,8 +1336,13 @@ function findNearest() {
 
 function objectAt(x, y) {
   if (hitRect(x, y, WELL_HIT)) return { kind: 'well', obj: well };
-  if (hitRect(x, y, ORDER_BOARD)) return { kind: 'order', obj: ORDER_BOARD };
   if (hitRect(x, y, UPGRADE_BOARD)) return { kind: 'shop', obj: UPGRADE_BOARD };
+  for (const c of customers) {
+    if (c.state !== 'waiting') continue;
+    if (hitRect(x, y, customerBubbleRect(c)) || Math.hypot(x - c.x, y - (c.y - 30)) < 30) {
+      return { kind: 'customer', obj: c };
+    }
+  }
   if (Math.hypot(x - cat.x, y - (cat.y - 10)) < 42) return { kind: 'cat', obj: cat };
   for (const key in stations) {
     const st = stations[key];
@@ -1264,7 +1400,7 @@ function interactObject(target, viaClick) {
   }
   else if (target.kind === 'market') sellGoods();
   else if (target.kind === 'well') collectWater();
-  else if (target.kind === 'order') interactOrder();
+  else if (target.kind === 'customer') serveCustomer(target.obj);
   else if (target.kind === 'cat') interactCat();
   else if (target.kind === 'shop') { shopOpen = true; sfx.click(); }
 }
@@ -1365,6 +1501,7 @@ function update(dt) {
   updateWheat(dt);
   updateBerryBushes(dt);
   updateStations(dt);
+  updateCustomers(dt);
   updateRain(dt);
   updateCat(dt);
   updateEffects(dt);
@@ -1533,7 +1670,8 @@ function updateStations(dt) {
     updateSpring(st, dt);
     if (st.inProgress) {
       st.progress += dt * (upgrades.oven ? 1.25 : 1);
-      st.wheel += dt * (key === 'mill' ? 11 : 2.2);
+      // колесо мельницы крутит течение реки (в рабочем режиме — быстрее)
+      st.wheel += dt * (key === 'mill' ? -11 : 2.2);
       st.emit += dt;
       if (st.emit > 0.13) {
         st.emit = 0;
@@ -1541,7 +1679,7 @@ function updateStations(dt) {
       }
       if (st.progress >= st.duration) completeStation(st);
     } else {
-      st.wheel += dt * 1.3;
+      st.wheel += dt * (key === 'mill' ? -0.9 : 1.3);
     }
   }
 }
@@ -1972,6 +2110,174 @@ function drawGround(time) {
   drawZone(28, 440, 322, 258, 'rgba(139,104,64,0.34)', 'rgba(94,66,38,0.55)');
   drawSign(189, 196, '🌳 Сад');
   drawSign(189, 426, '🌾 Поле');
+}
+
+// ============================================================
+// Река у мельницы: вода выходит из-за мельницы, крутит колесо и убегает вправо
+// ============================================================
+const RIVER_PTS = [
+  { x: 846, y: 170, w: 6 },
+  { x: 902, y: 202, w: 9 },
+  { x: 930, y: 224, w: 15 },
+  { x: 917, y: 253, w: 34 },
+  { x: 927, y: 283, w: 36 },
+  { x: 972, y: 307, w: 27 },
+  { x: 1055, y: 313, w: 23 },
+  { x: 1140, y: 315, w: 24 },
+  { x: 1218, y: 313, w: 28 },
+  { x: 1306, y: 312, w: 34 },
+];
+const riverSamples = [];
+(function buildRiver() {
+  const pts = RIVER_PTS;
+  const cr = (a, b, c, d, t, k) => {
+    const t2 = t * t, t3 = t2 * t;
+    const p0 = a[k], p1 = b[k], p2 = c[k], p3 = d[k];
+    return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+  };
+  const raw = [];
+  const steps = 10;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps;
+      raw.push({
+        x: cr(p0, p1, p2, p3, t, 'x'),
+        y: cr(p0, p1, p2, p3, t, 'y'),
+        w: Math.max(4, cr(p0, p1, p2, p3, t, 'w')),
+      });
+    }
+  }
+  raw.push({ x: pts[pts.length - 1].x, y: pts[pts.length - 1].y, w: pts[pts.length - 1].w });
+  for (let i = 0; i < raw.length; i++) {
+    const a = raw[Math.max(0, i - 1)], b = raw[Math.min(raw.length - 1, i + 1)];
+    let tx = b.x - a.x, ty = b.y - a.y;
+    const l = Math.hypot(tx, ty) || 1;
+    tx /= l; ty /= l;
+    riverSamples.push({ x: raw[i].x, y: raw[i].y, w: raw[i].w, tx, ty, nx: -ty, ny: tx });
+  }
+})();
+
+function riverOutline(bank) {
+  ctx.beginPath();
+  for (let i = 0; i < riverSamples.length; i++) {
+    const s = riverSamples[i], off = s.w / 2 + bank;
+    const px = s.x + s.nx * off, py = s.y + s.ny * off;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  for (let i = riverSamples.length - 1; i >= 0; i--) {
+    const s = riverSamples[i], off = s.w / 2 + bank;
+    ctx.lineTo(s.x - s.nx * off, s.y - s.ny * off);
+  }
+  ctx.closePath();
+}
+
+function riverPointAt(prog) {
+  const n = riverSamples.length - 1;
+  const f = clamp(prog, 0, 1) * n;
+  const i = Math.min(n - 1, Math.floor(f));
+  const a = riverSamples[i], b = riverSamples[i + 1];
+  const t = f - i;
+  return {
+    x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), w: lerp(a.w, b.w, t),
+    tx: lerp(a.tx, b.tx, t), ty: lerp(a.ty, b.ty, t),
+    nx: lerp(a.nx, b.nx, t), ny: lerp(a.ny, b.ny, t),
+  };
+}
+
+function drawRiverDecor(time) {
+  // камыши на дальнем берегу у правого края
+  const reeds = [[1232, 295, 0.9, 0.4], [1245, 292, 1.05, 1.7], [1259, 292, 0.95, 3.1], [1270, 295, 1.1, 4.2]];
+  for (const [rx, ry, sc, ph] of reeds) {
+    const sway = Math.sin(time * 0.002 + ph) * 3;
+    ctx.strokeStyle = '#3F7A3A';
+    ctx.lineWidth = 2.2 * sc;
+    ctx.beginPath();
+    ctx.moveTo(rx, ry + 4);
+    ctx.quadraticCurveTo(rx + sway * 0.4, ry - 10 * sc, rx + sway, ry - 24 * sc);
+    ctx.stroke();
+    if (ph > 1) {
+      ctx.fillStyle = '#6D4C2E';
+      ctx.beginPath();
+      ctx.ellipse(rx + sway * 0.85, ry - 21 * sc, 2.6, 6, sway * 0.02, 0, TAU);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(rx + 3, ry);
+    ctx.quadraticCurveTo(rx + 7 + sway, ry - 8, rx + 9 + sway, ry - 13);
+    ctx.stroke();
+  }
+  // камешки на ближнем берегу
+  const stones = [[1224, 338, 7, 4], [1238, 342, 5, 3], [1260, 339, 8, 4.5], [1275, 337, 5, 3]];
+  for (const [sx, sy, rw, rh] of stones) {
+    ctx.fillStyle = '#9C9484';
+    ctx.beginPath(); ctx.ellipse(sx, sy, rw, rh, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.beginPath(); ctx.ellipse(sx - rw * 0.25, sy - rh * 0.3, rw * 0.45, rh * 0.35, 0, 0, TAU); ctx.fill();
+  }
+}
+
+function drawRiver(time) {
+  // берег: тень на траве и песчаная кромка
+  ctx.fillStyle = 'rgba(40,60,25,0.25)';
+  riverOutline(10); ctx.fill();
+  ctx.fillStyle = '#C8B077';
+  riverOutline(6); ctx.fill();
+  ctx.strokeStyle = 'rgba(80,60,30,0.35)';
+  ctx.lineWidth = 1.5;
+  riverOutline(6); ctx.stroke();
+
+  // вода
+  const wg = ctx.createLinearGradient(0, 200, 0, 335);
+  wg.addColorStop(0, '#7CC0DE');
+  wg.addColorStop(0.5, '#59A6CF');
+  wg.addColorStop(1, '#4288B8');
+  riverOutline(0);
+  ctx.fillStyle = wg;
+  ctx.fill();
+
+  // блики и рябь, бегущие по течению
+  ctx.save();
+  riverOutline(0);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(35,95,140,0.32)';
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let i = 2; i < riverSamples.length - 2; i += 2) {
+    const s = riverSamples[i];
+    if (i === 2) ctx.moveTo(s.x, s.y); else ctx.lineTo(s.x, s.y);
+  }
+  ctx.stroke();
+
+  const N = 34;
+  for (let k = 0; k < N; k++) {
+    const speed = 0.000035 + (k % 4) * 0.000008;
+    const prog = ((time * speed + k / N + 0.13 * ((k * 7) % 5)) % 1 + 1) % 1;
+    const p = riverPointAt(prog);
+    const lat = (((k * 37) % 100) / 100 - 0.5) * p.w * 0.68;
+    const px = p.x + p.nx * lat, py = p.y + p.ny * lat;
+    const ang = Math.atan2(p.ty, p.tx);
+    const pulse = 0.5 + 0.5 * Math.sin(time * 0.004 + k * 1.9);
+    ctx.fillStyle = 'rgba(225,247,255,' + (0.22 + pulse * 0.38).toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.ellipse(px, py, Math.min(9, p.w * 0.22) + (k % 3) * 2, 1.5 + (k % 2) * 0.6, ang, 0, TAU);
+    ctx.fill();
+  }
+  // пенные завихрения у колеса
+  for (let i = 0; i < 3; i++) {
+    const p = (time * 0.0005 + i / 3) % 1;
+    ctx.strokeStyle = 'rgba(240,252,255,' + (0.55 * (1 - p)).toFixed(3) + ')';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(922 + p * 20, 274 + p * 12, 9 + p * 13, 4 + p * 5, 0.35, 0, TAU);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  drawRiverDecor(time);
 }
 
 function drawPollen(time) {
@@ -2553,7 +2859,7 @@ function drawWarmWindow(x, y, w, h) {
   ctx.stroke();
 }
 
-function drawMillWheel(st) {
+function drawMillWheel(st, time) {
   const cx = st.x + st.w - 16;
   const cy = st.y + 148;
   const r = 32;
@@ -2586,6 +2892,29 @@ function drawMillWheel(st) {
   ctx.beginPath(); ctx.arc(0, 0, r * 0.55, 0, TAU); ctx.stroke();
   ctx.fillStyle = '#4E342E';
   ctx.beginPath(); ctx.arc(0, 0, 6, 0, TAU); ctx.fill();
+  ctx.restore();
+
+  // нижняя часть колеса в воде: синий отлив и пенные барашки
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx + 2, cy + 25, 36, 11.5, 0, 0, TAU);
+  ctx.fillStyle = 'rgba(70,140,185,0.4)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(215,242,255,0.55)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.ellipse(cx + 2, cy + 24, 32, 8, 0, Math.PI * 0.08, Math.PI * 0.92);
+  ctx.stroke();
+  const foamRate = st.inProgress ? 0.0022 : 0.0011;
+  for (let i = 0; i < 3; i++) {
+    const p = (time * foamRate + i / 3) % 1;
+    const a = (st.inProgress ? 0.75 : 0.5) * (1 - p);
+    ctx.strokeStyle = 'rgba(240,250,255,' + a.toFixed(3) + ')';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx + 2, cy + 27, 14 + p * 24, Math.PI * 0.12, Math.PI * 0.88);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -2718,7 +3047,7 @@ function drawStation(st, time) {
   ctx.stroke();
   textAt(st.icon + ' ' + st.label + (st.name === 'pastila' && recipeMode === 'berry' ? ' 🍓' : ''), x + w / 2, by + 25, 'bold 13px Georgia', '#FFF3DC');
 
-  if (st.name === 'mill') drawMillWheel(st);
+  if (st.name === 'mill') drawMillWheel(st, time);
 
   // прогресс
   if (st.inProgress) {
@@ -2958,59 +3287,268 @@ function drawAwakeCat(x, y, time) {
   ctx.restore();
 }
 
-function drawOrderBoard(time) {
-  const { x, y, w, h } = ORDER_BOARD;
+// ---------- Покупатели: фигурки и облачка с пожеланиями ----------
+function drawCustomer(c, time) {
+  const moving = c.state !== 'waiting';
+  const happy = c.state === 'out';
+  const bob = moving ? Math.abs(Math.sin(c.walk * 2)) * 2.4 : Math.sin(time * 0.0022 + c.seed) * 1.1;
+  const swing = moving ? Math.sin(c.walk * 2) * 4 : 0;
+  const coatLight = mixColor(c.coat, '#FFFFFF', 0.3);
+  const coatDark = mixColor(c.coat, '#2A1A10', 0.35);
+  const coatLegs = mixColor(c.coat, '#2A1A10', 0.5);
+  const hy = -49;
+
+  ctx.save();
+  ctx.translate(c.x, c.y);
 
   // тень
-  ctx.fillStyle = 'rgba(30,20,10,0.22)';
+  ctx.fillStyle = 'rgba(30,20,10,0.26)';
   ctx.beginPath();
-  ctx.ellipse(x + w / 2, y + h + 4, w * 0.45, 9, 0, 0, TAU);
+  ctx.ellipse(0, 2, 18, 6, 0, 0, TAU);
   ctx.fill();
 
-  // ножки
-  ctx.fillStyle = '#5D4037';
-  ctx.fillRect(x + 14, y + h - 4, 7, 18);
-  ctx.fillRect(x + w - 21, y + h - 4, 7, 18);
+  // ноги и башмаки
+  ctx.fillStyle = coatLegs;
+  rr(-8 + swing * 0.35, -13, 6, 13, 3); ctx.fill();
+  rr(2 - swing * 0.35, -13, 6, 13, 3); ctx.fill();
+  ctx.fillStyle = '#3E2723';
+  rr(-9 + swing * 0.35, -4, 8, 5, 2); ctx.fill();
+  rr(1 - swing * 0.35, -4, 8, 5, 2); ctx.fill();
 
-  // рама
-  rr(x, y, w, h, 7);
-  const fg = ctx.createLinearGradient(0, y, 0, y + h);
-  fg.addColorStop(0, '#8D5B34');
-  fg.addColorStop(1, '#5D3A22');
-  ctx.fillStyle = fg;
+  ctx.save();
+  ctx.translate(0, -bob);
+
+  // пальто
+  const bg = ctx.createLinearGradient(0, -42, 0, -11);
+  bg.addColorStop(0, coatLight);
+  bg.addColorStop(1, coatDark);
+  ctx.fillStyle = bg;
+  rr(-13, -39, 26, 28, 10);
   ctx.fill();
-  ctx.strokeStyle = '#4A2C14';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(50,30,15,0.45)';
+  ctx.lineWidth = 1.4;
   ctx.stroke();
 
-  // пергамент
-  rr(x + 7, y + 7, w - 14, h - 14, 4);
-  const pg = ctx.createLinearGradient(0, y, 0, y + h);
-  pg.addColorStop(0, '#FBF1DA');
-  pg.addColorStop(1, '#EAD3A7');
-  ctx.fillStyle = pg;
+  // пояс и пуговицы
+  ctx.fillStyle = c.accent;
+  rr(-13, -25, 26, 5, 2.5);
   ctx.fill();
+  ctx.fillStyle = 'rgba(60,35,15,0.45)';
+  ctx.beginPath(); ctx.arc(0, -32, 1.7, 0, TAU); ctx.fill();
+  if (c.hat !== 'chef') { ctx.beginPath(); ctx.arc(0, -18.5, 1.7, 0, TAU); ctx.fill(); }
 
-  // гвоздик
-  ctx.fillStyle = '#B94A3C';
+  // воротничок
+  ctx.fillStyle = mixColor(c.accent, '#FFFFFF', 0.35);
   ctx.beginPath();
-  ctx.arc(x + w / 2, y + 12, 3, 0, TAU);
+  ctx.moveTo(-7, -39); ctx.lineTo(0, -33); ctx.lineTo(7, -39);
+  ctx.closePath(); ctx.fill();
+
+  // руки
+  ctx.fillStyle = c.skin;
+  ctx.beginPath(); ctx.arc(-14, -22 + swing * 0.5, 4.2, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(14, -22 - swing * 0.5, 4.2, 0, TAU); ctx.fill();
+
+  // длинные пряди сзади (барышня)
+  if (c.hat === 'bow') {
+    ctx.fillStyle = c.hair;
+    rr(-15.5, hy - 5, 8, 25, 4); ctx.fill();
+    rr(7.5, hy - 5, 8, 25, 4); ctx.fill();
+  }
+
+  // голова
+  ctx.fillStyle = c.skin;
+  ctx.beginPath(); ctx.arc(0, hy, 13, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(95,60,35,0.35)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // щёки
+  ctx.fillStyle = 'rgba(235,120,110,0.32)';
+  ctx.beginPath(); ctx.arc(-7, hy + 4, 3.1, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(7, hy + 4, 3.1, 0, TAU); ctx.fill();
+
+  // глаза и улыбка
+  if (happy) {
+    ctx.strokeStyle = '#4E342E';
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(-4.5, hy + 1.6, 2.3, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    ctx.beginPath(); ctx.arc(4.5, hy + 1.6, 2.3, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+  } else {
+    ctx.fillStyle = '#4E342E';
+    ctx.beginPath(); ctx.arc(-4.4, hy + 1.2, 1.7, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(4.4, hy + 1.2, 1.7, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.beginPath(); ctx.arc(-3.9, hy + 0.6, 0.55, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(4.9, hy + 0.6, 0.55, 0, TAU); ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(110,55,35,0.85)';
+  ctx.lineWidth = 1.4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  if (happy) ctx.arc(0, hy + 4.5, 3.6, 0.12 * Math.PI, 0.88 * Math.PI);
+  else ctx.arc(0, hy + 5, 2.6, 0.18 * Math.PI, 0.82 * Math.PI);
+  ctx.stroke();
+
+  // причёска и головной убор
+  const hairCap = () => {
+    ctx.fillStyle = c.hair;
+    ctx.beginPath(); ctx.arc(0, hy - 1, 13.4, Math.PI, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-9.5, hy - 2, 3.8, 5.6, -0.2, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(9.5, hy - 2, 3.8, 5.6, 0.2, 0, TAU); ctx.fill();
+  };
+
+  if (c.hat === 'tophat') {
+    hairCap();
+    ctx.fillStyle = '#2C2828';
+    rr(-16.5, hy - 15, 33, 5.5, 2.7); ctx.fill();
+    ctx.fillStyle = '#3E3838';
+    rr(-10.5, hy - 34, 21, 21, 4); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.13)';
+    rr(-8, hy - 31, 3.5, 15, 1.7); ctx.fill();
+    ctx.fillStyle = c.accent;
+    rr(-10.5, hy - 18.5, 21, 4.5, 1.5); ctx.fill();
+  } else if (c.hat === 'chef') {
+    hairCap();
+    ctx.fillStyle = '#FFFDF6';
+    ctx.strokeStyle = 'rgba(150,130,105,0.55)';
+    ctx.lineWidth = 1.2;
+    rr(-11.5, hy - 17.5, 23, 8.5, 3); ctx.fill(); ctx.stroke();
+    for (const [px, py, pr] of [[-7.5, hy - 21.5, 7], [7.5, hy - 21.5, 7], [0, hy - 27.5, 8.6]]) {
+      ctx.beginPath(); ctx.arc(px, py, pr, 0, TAU); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle = '#FFFDF6';
+    ctx.beginPath(); ctx.arc(0, hy - 23, 7, 0, TAU); ctx.fill();
+  } else if (c.hat === 'cap') {
+    hairCap();
+    ctx.fillStyle = c.accent;
+    ctx.beginPath(); ctx.arc(0, hy - 3.5, 13.7, Math.PI, TAU); ctx.fill();
+    ctx.fillStyle = mixColor(c.accent, '#16202E', 0.4);
+    rr(-15.5, hy - 6, 31, 4.6, 2.3); ctx.fill();
+    ctx.fillStyle = mixColor(c.accent, '#FFFFFF', 0.3);
+    ctx.beginPath(); ctx.arc(0, hy - 16.5, 2.2, 0, TAU); ctx.fill();
+  } else if (c.hat === 'bow') {
+    ctx.fillStyle = c.hair;
+    ctx.beginPath(); ctx.arc(0, hy - 1, 13.6, Math.PI, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-10.5, hy + 2, 3.6, 8, 0.12, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(10.5, hy + 2, 3.6, 8, -0.12, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#F06292';
+    ctx.beginPath(); ctx.ellipse(5.5, hy - 12.5, 5.2, 3.7, -0.5, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(14.5, hy - 12.5, 5.2, 3.7, 0.5, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#F8BBD0';
+    ctx.beginPath(); ctx.arc(10, hy - 12.5, 2.1, 0, TAU); ctx.fill();
+  } else if (c.hat === 'shawl') {
+    const ker = mixColor(c.coat, '#F6ECFA', 0.62);
+    ctx.fillStyle = c.hair;
+    ctx.beginPath(); ctx.arc(0, hy - 2, 12, Math.PI, TAU); ctx.fill();
+    ctx.fillStyle = ker;
+    ctx.beginPath(); ctx.arc(0, hy, 14.3, Math.PI * 1.0, Math.PI * 2.0); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-12, hy + 3, 4.6, 9, 0.1, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(12, hy + 3, 4.6, 9, -0.1, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, hy + 14.5, 5, 3.6, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath(); ctx.ellipse(-5, hy - 8, 5, 2, -0.5, 0, TAU); ctx.fill();
+  } else if (c.hat === 'hood') {
+    const hood = mixColor(c.coat, '#3A2A18', 0.3);
+    ctx.fillStyle = hood;
+    ctx.beginPath(); ctx.arc(0, hy, 15.2, Math.PI * 0.98, Math.PI * 2.02); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-12.5, hy + 4, 4.8, 9.5, 0.1, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(12.5, hy + 4, 4.8, 9.5, -0.1, 0, TAU); ctx.fill();
+    ctx.fillStyle = c.accent;
+    ctx.beginPath(); ctx.arc(0, hy + 14, 2.4, 0, TAU); ctx.fill();
+  } else if (c.hat === 'scarf') {
+    hairCap();
+    ctx.fillStyle = c.accent;
+    ctx.beginPath(); ctx.arc(0, hy - 2, 14, Math.PI * 1.04, Math.PI * 1.96); ctx.fill();
+    rr(8.5, hy - 4, 6, 17, 2.5); ctx.fill();
+    ctx.fillStyle = mixColor(c.accent, '#A0522D', 0.3);
+    rr(-13.5, hy - 6, 27, 4, 2); ctx.fill();
+  }
+
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawCustomerBubble(c, time) {
+  if (c.state === 'out') {
+    if (c.thank <= 0) return;
+    const a = clamp(c.thank / 0.45, 0, 1);
+    const bw = 104, bh = 28;
+    const bx = clamp(c.x - bw / 2, 8, W - bw - 8);
+    const by = c.y - 106 + Math.sin(time * 0.005 + c.seed) * 2;
+    ctx.save();
+    ctx.globalAlpha = a;
+    rr(bx, by, bw, bh, 11);
+    ctx.fillStyle = 'rgba(255,249,232,0.96)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(110,70,35,0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    textAt('Спасибо! 💛', bx + bw / 2, by + 19, 'bold 13px Georgia', '#5D3A22');
+    ctx.restore();
+    return;
+  }
+  const br = customerBubbleRect(c);
+  const bob = Math.sin(time * 0.0032 + c.seed) * 1.8;
+  const bx = br.x, by = br.y + bob, w = br.w, h = br.h;
+  const ready = c.state === 'waiting' && canServeCustomer(c);
+  const pulse = ready ? 0.5 + 0.5 * Math.sin(time * 0.006) : 0;
+
+  // мягкое свечение, когда заказ можно выполнить
+  if (ready) {
+    ctx.save();
+    const g = ctx.createRadialGradient(bx + w / 2, by + h / 2, 10, bx + w / 2, by + h / 2, w * 0.72);
+    g.addColorStop(0, 'rgba(255,232,130,' + (0.26 + pulse * 0.16).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(255,232,130,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(bx - 26, by - 22, w + 52, h + 52);
+    ctx.restore();
+  }
+
+  // хвостик облачка к голове
+  ctx.beginPath();
+  ctx.moveTo(c.x - 8, by + h - 2);
+  ctx.lineTo(c.x, by + h + 11);
+  ctx.lineTo(c.x + 8, by + h - 2);
+  ctx.closePath();
+  ctx.fillStyle = ready ? '#F5EFD0' : '#ECD9B2';
   ctx.fill();
 
-  // заказчик
-  ctx.font = '17px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+  // тело облачка
+  ctx.save();
+  ctx.shadowColor = 'rgba(40,20,5,0.35)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 4;
+  rr(bx, by, w, h, 12);
+  const bg = ctx.createLinearGradient(0, by, 0, by + h);
+  if (ready) { bg.addColorStop(0, '#FFFDF0'); bg.addColorStop(1, '#F4EDCB'); }
+  else { bg.addColorStop(0, '#FFF7E4'); bg.addColorStop(1, '#ECD9B2'); }
+  ctx.fillStyle = bg;
+  ctx.fill();
+  ctx.restore();
+
+  rr(bx, by, w, h, 12);
+  ctx.strokeStyle = ready ? 'rgba(78,139,62,' + (0.78 + pulse * 0.22).toFixed(3) + ')' : 'rgba(110,70,35,0.7)';
+  ctx.lineWidth = ready ? 2.6 : 2;
+  ctx.stroke();
+
+  // имя
+  ctx.font = '13px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(order.icon, x + 15, y + 30);
-  textAt(order.who, x + 37, y + 33, 'bold 10px "Segoe UI", sans-serif', '#5D3A22', 'left');
-
-  // состав заказа
-  const parts = [];
-  for (const k in order.needs) parts.push(order.needs[k] + (PRODUCE_ICON[k] || ''));
-  textAt(parts.join('  '), x + w / 2, y + 55, 'bold 14px Georgia', '#4A2C14');
-
+  ctx.fillStyle = '#5D3A22';
+  ctx.fillText(c.icon, bx + 10, by + 16);
+  textAt(c.short, bx + 28, by + 20, 'bold 11px "Segoe UI", sans-serif', '#7A5638', 'left');
+  // что купить и сколько
+  textAt(wishText(c.needs), bx + w / 2, by + 38, 'bold 15px Georgia', '#3E2412');
   // награда
-  textAt('💰 ' + order.reward + ' ₽', x + w / 2, y + 75, 'bold 12px Georgia', '#8A5A00');
+  textAt((ready ? '✓ ' : '') + '💰 ' + c.reward + ' ₽', bx + w / 2, by + 55, 'bold 12px Georgia', ready ? '#3C7431' : '#8A5A00');
+}
+
+function drawCustomers(time) {
+  const list = customers.slice().sort((a, b) => a.y - b.y);
+  for (const c of list) drawCustomer(c, time);
+  for (const c of list) drawCustomerBubble(c, time);
 }
 
 function drawUpgradeBoard(time) {
@@ -3957,10 +4495,11 @@ function hintLabel(hint) {
       ? 'Ведро полно (' + state.water + '/' + maxWater() + ')'
       : A + ' · набрать воды (' + state.water + '/' + maxWater() + ')';
   }
-  if (hint.kind === 'order') {
-    let can = true;
-    for (const k in order.needs) if (orderHave(k) < order.needs[k]) can = false;
-    return can ? A + ' · выполнить заказ (+' + order.reward + ' ₽)' : 'Заказ: ' + orderLabel();
+  if (hint.kind === 'customer') {
+    const c = hint.obj;
+    const miss = missingWishText(c.needs);
+    if (!miss) return A + ' · продать ' + wishText(c.needs) + ' (+' + c.reward + ' ₽)';
+    return 'Не хватает ' + miss + ' · просит ' + wishText(c.needs);
   }
   if (hint.kind === 'cat') {
     return cat.friend ? A + ' · погладить кота 🐾' : A + ' · разбудить кота 🐈';
@@ -4269,6 +4808,7 @@ function render(time) {
 
   drawSky(time);
   drawGround(time);
+  drawRiver(time);
   drawPollen(time);
 
   const hint = findNearest();
@@ -4277,7 +4817,6 @@ function render(time) {
 
   drawStations(time);
   drawMarket(time);
-  drawOrderBoard(time);
   drawUpgradeBoard(time);
   if (cat.friend) drawAwakeCat(cat.x, cat.y, time);
   else drawCat(cat.x, cat.y, time);
@@ -4287,6 +4826,7 @@ function render(time) {
   drawWheats(time);
   drawButterflies(time);
   drawPlayer(time);
+  drawCustomers(time);
 
   drawParticles();
   drawFloatingTexts();
