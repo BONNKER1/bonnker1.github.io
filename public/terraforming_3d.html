@@ -735,7 +735,7 @@ const C=(hex)=>new THREE.Color(hex);
 let scene,camera,renderer,clock,raycaster,pointer,terrain,waterMesh,worldGroup,interactive=[];
 let astronaut,astMoveTarget,astMiningNode,miningAccum,ship,shipLandingT,particles=[],nodes=[],buildings=[];
 let camYaw=0.7,camPitch=0.95,camDist=42,camFocus=new THREE.Vector3(0,0,0),camTarget=new THREE.Vector3(0,0,0);
-let chaseCamera=false, chaseDist=8, photoMode=false;
+let chaseCamera=false, chaseDist=8, photoMode=false, cinematic=null;
 let buildMode=null, dragging=false,downX=0,downY=0;
 let gameStarted=false;
 /* доп. визуал */
@@ -2968,6 +2968,7 @@ function loadPlanet(id,isRestore=false,arriving=false){
   document.body.classList.add('expedition-ready');
   saveWorldState();
   camFocus.copy(astronaut.position); camTarget.copy(camFocus);
+  cinematic={t:0,dur:4.5};
   shipLandingT=isRestore&&!arriving?1:0; astMoveTarget=null;
   log((isRestore&&!arriving?'💾 Загружена ':'🛬 Прибытие на ')+P().icon+' '+P().name+'.');
 }
@@ -3372,6 +3373,14 @@ function zoomCamera(amount){
 }
 function updateCamera(dt){
   if(!astronaut) return;
+  if(cinematic){
+    cinematic.t=Math.min(cinematic.dur,cinematic.t+dt);
+    const k=cinematic.t/cinematic.dur, e=k*k*(3-2*k);
+    camDist=110+(42-110)*e;
+    camPitch=1.25+(0.95-1.25)*e;
+    camYaw+=dt*0.22*(1-e);
+    if(cinematic.t>=cinematic.dur) cinematic=null;
+  }
   const pos=astronaut.position, pitch=chaseCamera?clamp(camPitch-0.65,0.12,0.70):camPitch;
   const dist=chaseCamera?chaseDist:camDist;
   camTarget.set(pos.x,pos.y+(chaseCamera?1.55:0),pos.z);
@@ -3916,7 +3925,7 @@ function resetAll(){
   document.getElementById('start-has-save').textContent='';
   clearTimeout(flightTimer); flightTimer=null;
   shipFlying=false; shipFlyTarget=null; podTimer=40;
-  chaseCamera=false; photoMode=false; keys={};
+  chaseCamera=false; photoMode=false; cinematic=null; keys={};
   document.body.classList.remove('photo-mode');
   document.body.classList.remove('expedition-ready');
   document.getElementById('expedition-tracker').hidden=true;
