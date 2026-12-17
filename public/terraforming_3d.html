@@ -383,8 +383,8 @@ function makeState(diff){
   return {
     diff: diff||'normal',
     res:{energy:120, minerals:80, science:0, population:12, pollution:10, food:30, water:20},
-    buildings:{mine:0, plant:0, lab:0, cleaner:0, habitat:0, workshop:0, storage:0, dome:0, turret:0, greenhouse:0, well:0, fence:0, gate:0, fenceCorner:0},
-    blevel:{mine:1, plant:1, lab:1, cleaner:1, habitat:1, workshop:1, storage:1, dome:1, turret:1, greenhouse:1, well:1, fence:1, gate:1, fenceCorner:1},
+    buildings:{mine:0, plant:0, lab:0, cleaner:0, habitat:0, workshop:0, storage:0, dome:0, turret:0, greenhouse:0, well:0, fence:0, gate:0, fenceCorner:0,farm:0},
+    blevel:{mine:1, plant:1, lab:1, cleaner:1, habitat:1, workshop:1, storage:1, dome:1, turret:1, greenhouse:1, well:1, fence:1, gate:1, fenceCorner:1,farm:1},
     weather:{type:'clear', timer:0},
     workers:0, happiness:60, market:null, wave:{killed:0,total:0},
     worldData:{},
@@ -423,6 +423,7 @@ const BUILD = {
   fence:     {icon:'🧱', label:'Забор',             cost:{minerals:15},           desc:'стена против мобов'},
   fenceCorner:{icon:'📐', label:'Угол забора',       cost:{minerals:15},           desc:'поворот стены'},
   gate:      {icon:'🚪', label:'Ворота',             cost:{minerals:20},           desc:'проход для ровера'},
+  farm:      {icon:'🚜', label:'Ферма',              cost:{minerals:120, energy:35}, desc:'+3 еды и усиливает теплицы'},
 };
 const TECHS = [
   {id:'mining',   icon:'⚙️', label:'Улучшенная добыча', cost:120, req:null,          desc:'+60% добычи'},
@@ -1989,6 +1990,15 @@ function makeBuildingModel(type){
     const arch=box(3.6,0.3,0.5,light); arch.position.y=1.6; grp.add(arch);
     const lamp=new THREE.Mesh(new THREE.SphereGeometry(0.16,8,8),glowCyan); lamp.position.y=1.95; grp.add(lamp);
     update=(dt)=>{ lamp.material.emissiveIntensity=0.6+Math.sin(clock.elapsedTime*3)*0.5; };
+  } else if(type==='farm'){
+    grp.add(box(3.2,1.2,2.6,base));
+    const roofL=box(3.5,0.14,1.6,glowOrange); roofL.position.set(0,1.65,-0.62); roofL.rotation.x=0.45; grp.add(roofL);
+    const roofR=box(3.5,0.14,1.6,glowOrange); roofR.position.set(0,1.65,0.62); roofR.rotation.x=-0.45; grp.add(roofR);
+    const silo=cyl(0.55,0.55,2.0,10,light); silo.position.set(-1.9,1.2,0.7); grp.add(silo);
+    const siloTop=new THREE.Mesh(new THREE.ConeGeometry(0.6,0.5,10),glowYellow); siloTop.position.set(-1.9,2.4,0.7); grp.add(siloTop);
+    const field=box(2.2,0.08,1.0,mat(0x3f7d3a)); field.position.set(1.6,0.1,1.6); grp.add(field);
+    for(let i=0;i<4;i++){ const crop=box(0.16,0.4,0.16,mat(0x4ade80,{emissive:0x0b3318})); crop.position.set(0.9+i*0.46,0.3,1.6); grp.add(crop); }
+    update=(dt)=>{ siloTop.rotation.y+=dt*0.8; };
   }
   // собираем светящиеся материалы — ночью они разгораются
   grp.traverse(o=>{ if(o.material && o.material.emissive && o.material.emissive.getHex()!==0) glowMats.add(o.material); });
@@ -2977,8 +2987,8 @@ function loadPlanet(id,isRestore=false,arriving=false){
   G.planetId=id;
   if(!isRestore||arriving){
     G.res.pollution=P().basePollution;
-    G.buildings={mine:0,plant:0,lab:0,cleaner:0,habitat:0,workshop:0,storage:0,dome:0,turret:0,greenhouse:0,well:0,fence:0,gate:0,fenceCorner:0};
-    G.blevel={mine:1,plant:1,lab:1,cleaner:1,habitat:1,workshop:1,storage:1,dome:1,turret:1,greenhouse:1,well:1,fence:1,gate:1,fenceCorner:1};
+    G.buildings={mine:0,plant:0,lab:0,cleaner:0,habitat:0,workshop:0,storage:0,dome:0,turret:0,greenhouse:0,well:0,fence:0,gate:0,fenceCorner:0,farm:0};
+    G.blevel={mine:1,plant:1,lab:1,cleaner:1,habitat:1,workshop:1,storage:1,dome:1,turret:1,greenhouse:1,well:1,fence:1,gate:1,fenceCorner:1,farm:1};
   }
   clearWorld();
   buildTerrain(); buildShipModel(); buildAstronaut(); buildCannon();
@@ -2996,7 +3006,7 @@ function loadPlanet(id,isRestore=false,arriving=false){
     if(!savedW.monoliths){
       for(let i=0;i<2;i++){ const a=i*Math.PI+0.7, r=42+Math.random()*25; spawnMonolith(Math.cos(a)*r,Math.sin(a)*r,false); }
     }
-    const counts={mine:0,plant:0,lab:0,cleaner:0,habitat:0,workshop:0,storage:0,dome:0,turret:0,greenhouse:0,well:0,fence:0,gate:0,fenceCorner:0};
+    const counts={mine:0,plant:0,lab:0,cleaner:0,habitat:0,workshop:0,storage:0,dome:0,turret:0,greenhouse:0,well:0,fence:0,gate:0,fenceCorner:0,farm:0};
     for(const b of (savedW.buildings||[])){
       spawnBuildingMesh(b.type,b.x,b.z,G.blevel[b.type]||1,b.damaged,b.hp);
       if(counts[b.type]!==undefined) counts[b.type]++;
@@ -3549,7 +3559,7 @@ let tickStarted=false;
 function ensureTicking(){ if(tickStarted)return; tickStarted=true; setInterval(tick,1000); }
 function productionRates(){
   const effective=Object.fromEntries(Object.keys(BUILD).map(type=>[type,effectiveBuildings(type)]));
-  const {mine,plant,lab,cleaner,habitat,workshop,storage,turret,greenhouse,well}=effective;
+  const {mine,plant,lab,cleaner,habitat,workshop,storage,turret,greenhouse,well,farm}=effective;
   const d=diff();
   const pop=G.res.population||0;
   // дневной/ночной цикл влияет на солнечные панели
@@ -3563,7 +3573,7 @@ function productionRates(){
   if(G.techs.meteorology||G.items.weatherStation){ weatherMult=1-(1-weatherMult)*0.5; weatherPoll*=0.5; weatherEnergy*=0.5; }
   const energy=plant*8*solarMult*weatherMult-(G.res.population*0.5+mine*2+lab*1.5+cleaner+habitat*0.5+workshop*0.5+storage*0.3+turret*0.8)+weatherEnergy;
   // рабочая сила: каждое здание нуждается в WORKERS_PER_BUILDING работников
-  const totalBuildings=mine+plant+lab+cleaner+habitat+workshop+storage+turret+greenhouse+well;
+  const totalBuildings=mine+plant+lab+cleaner+habitat+workshop+storage+turret+greenhouse+well+farm;
   const neededWorkers=totalBuildings*WORKERS_PER_BUILDING;
   const availableWorkers=Math.min(G.res.population,neededWorkers);
   G.workers=availableWorkers;
@@ -3576,7 +3586,7 @@ function productionRates(){
   const foodPer=2+(G.techs.botany?1:0)+(G.techs.hydroponics?1:0);
   const waterUse=G.items.irrigator>0?0:greenhouse*0.4;
   const water=well*2*(P().water>10?1:0.5)-waterUse-Math.max(0,pop-availableWorkers)*0.01;
-  const food=greenhouse*foodPer;
+  const food=greenhouse*foodPer+farm*3;
   const popCapBonus=greenhouse*10;
   const sciBonus=1+(G.items.spectrometer||0)*0.25;
   return {energy,minerals,science:science*sciBonus,pollution,habitat,food,water,popCapBonus,workers:availableWorkers,neededWorkers};
@@ -3830,9 +3840,9 @@ function applySave(s){
   droneMode=G.droneMode;
   if(!G.ship)G.ship={engine:0,cargo:0,science:0};
   if(!G.buildings)G.buildings={};
-  G.buildings=Object.assign({mine:0,plant:0,lab:0,cleaner:0,habitat:0,workshop:0,storage:0,dome:0,turret:0,greenhouse:0,well:0,fence:0,gate:0,fenceCorner:0},G.buildings);
+  G.buildings=Object.assign({mine:0,plant:0,lab:0,cleaner:0,habitat:0,workshop:0,storage:0,dome:0,turret:0,greenhouse:0,well:0,fence:0,gate:0,fenceCorner:0,farm:0},G.buildings);
   if(!G.blevel)G.blevel={};
-  G.blevel=Object.assign({mine:1,plant:1,lab:1,cleaner:1,habitat:1,workshop:1,storage:1,dome:1,turret:1,greenhouse:1,well:1,fence:1,gate:1,fenceCorner:1},G.blevel);
+  G.blevel=Object.assign({mine:1,plant:1,lab:1,cleaner:1,habitat:1,workshop:1,storage:1,dome:1,turret:1,greenhouse:1,well:1,fence:1,gate:1,fenceCorner:1,farm:1},G.blevel);
   if(!G.res)G.res={};
   G.res=Object.assign({energy:120,minerals:80,science:0,population:12,pollution:10,food:30,water:20},G.res);
   if(!G.weather)G.weather={type:'clear',timer:0};
@@ -3906,7 +3916,7 @@ function renderPanel(){
   html+='<h3>🏗️ Строительство</h3>';
   for(const id in BUILD){
     const d=BUILD[id];
-    const locked=(id==='greenhouse'&&!G.techs.farming)||(id==='well'&&!G.techs.hydrology);
+    const locked=(id==='greenhouse'&&!G.techs.farming)||(id==='well'&&!G.techs.hydrology)||(id==='farm'&&!G.techs.farming);
     const dis=locked||!canAfford(d.cost)?'disabled':'';
     html+='<button class="btn '+(locked?'locked':'')+'" '+dis+' onclick="enterBuildMode(\''+id+'\')"><span class="ico">'+d.icon+'</span>'+
       '<span class="tt">'+d.label+' <span style="color:var(--dim);font-size:10px">· '+d.desc+' · '+G.buildings[id]+'</span></span>'+
