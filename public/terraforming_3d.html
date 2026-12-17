@@ -2808,7 +2808,7 @@ function updateDrones(dt){
       const n=d.node;
       droneHover(n.x+ox*0.4,n.z+oz*0.4,groundH(n.x,n.z)+2.2,dt);
       if(Math.hypot(n.x-d.mesh.position.x,n.z-d.mesh.position.z)<3.4){
-        const g=Math.min(4.5*dt,n.amount,maxCarry-d.carry);
+        const g=Math.min(4.5*dt*(n.rare?1.5:1),n.amount,maxCarry-d.carry);
         n.amount-=g; d.carry+=g;
         if(d.beamTimer<=0){
           d.beamTimer=0.28;
@@ -3389,8 +3389,9 @@ function updateAstronaut(dt){
       miningAccum+=dt;
       if(miningAccum>=0.45){
         miningAccum=0;
-        const gain=Math.min(astMiningNode.amount,3*(1+G.items.tools*0.1+G.items.relic*0.25));
+        const gain=Math.min(astMiningNode.amount,3*(1+G.items.tools*0.1+G.items.relic*0.25)*(astMiningNode.rare?2:1));
         G.res.minerals=clamp(G.res.minerals+gain,0,resCap());
+        if(astMiningNode.rare) G.res.science=clamp(G.res.science+2,0,resCap());
         astMiningNode.amount-=gain;
         spawnLaser(astronaut.position.x,astronaut.position.y+1.2,astronaut.position.z,astMiningNode.x,groundH(astMiningNode.x,astMiningNode.z)+0.6,astMiningNode.z,0x38bdf8,0.22);
         spawnParticles(astMiningNode.x,groundH(astMiningNode.x,astMiningNode.z),astMiningNode.z,0x38bdf8);
