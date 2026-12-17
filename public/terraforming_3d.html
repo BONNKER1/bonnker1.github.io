@@ -2754,7 +2754,7 @@ function updateDrones(dt){
       if(dmgB && G.res.minerals>=10){
         droneHover(dmgB.x,dmgB.z,groundH(dmgB.x,dmgB.z)+3.2,dt);
         if(Math.hypot(dmgB.x-d.mesh.position.x,dmgB.z-d.mesh.position.z)<2.5){
-          G.res.minerals-=10; dmgB.damaged=false; applyBuildingTierVisuals(dmgB);
+          G.res.minerals-=10; dmgB.damaged=false; if(dmgB.maxHp) dmgB.hp=dmgB.maxHp; applyBuildingTierVisuals(dmgB);
           spawnLaser(d.mesh.position.x,d.mesh.position.y,d.mesh.position.z,dmgB.x,groundH(dmgB.x,dmgB.z)+1.5,dmgB.z,0x4ade80,0.3);
           log('🤖 Дрон отремонтировал «'+BUILD[dmgB.type].label+'» (10⛏️)'); sndBuild(); saveWorldState();
         }
