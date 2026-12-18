@@ -664,7 +664,7 @@ function openBook(tab){
 function closeBook(){ document.getElementById('book-screen').style.display='none'; }
 function setBookTab(tab){ bookTab=tab; renderBook(); }
 function renderBook(){
-  const tabs=[['missions',ICONS.book+' Миссии'],['techs',ICONS.tech+' Технологии'],['buildings',ICONS.building+' Здания'],['craft',ICONS.craft+' Мастерская'],['ship',ICONS.ship+' Корабль'],['medals',ICONS.medal+' Достижения']];
+  const tabs=[['missions',ICONS.book+' Миссии'],['techs',ICONS.tech+' Технологии'],['buildings',ICONS.building+' Здания'],['craft',ICONS.craft+' Мастерская'],['ship',ICONS.ship+' Корабль'],['progress','📊 Прогресс'],['medals',ICONS.medal+' Достижения']];
   document.getElementById('book-tabs').innerHTML=tabs.map(([id,label])=>'<button class="booktab '+(bookTab===id?'sel':'')+'" onclick="setBookTab(\''+id+'\')">'+label+'</button>').join('');
   let html='';
   if(bookTab==='missions'){
@@ -702,6 +702,19 @@ function renderBook(){
       const dis=(!G.techs.ship||!canAfford({minerals:300,energy:200,science:100})||G.items.parts<2)?'disabled':'';
       html='<div class="bookcard"><b>🚀 Межзвёздный корабль</b><div class="meta">Нужно: технология «Межзвёздный корабль», 2⚙️ детали, 300⛏️ 200⚡ 100🔬</div><button class="btn" '+dis+' onclick="buildShip();renderBook()">Построить корабль</button></div>';
     }
+  } else if(bookTab==='progress'){
+    html='<div class="bookgrid">'+planets.map(p=>{
+      const w=G.worldData[p.id]||{};
+      const hab=Math.round(habitability(p));
+      const bCount=(w.buildings||[]).length;
+      const expDone=(w.expeditions||[]).filter(Boolean).length;
+      const status=p.colonized?'✅ колонизирована':(p.discovered?'🔓 открыта':(p.scanning?'📡 сканируется '+Math.round((p.scanProgress||0)*100)+'%':'❓ не изучена'));
+      return '<div class="bookcard '+(p.colonized?'done':'')+'"><b>'+p.icon+' '+p.name+(p.id===G.planetId?' · вы здесь':'')+'</b>'+
+        '<div class="meta">'+status+'</div>'+
+        '<div class="meta">Пригодность: '+hab+'% / цель '+Math.round(p.target)+'</div>'+
+        '<div class="meta">🌡️'+Math.round(p.temp)+' · 🌫️'+Math.round(p.atmo)+' · 💧'+Math.round(p.water)+' · ☢️'+Math.round(p.rad)+'</div>'+
+        '<div class="meta">🏗️ зданий: '+bCount+' · 🧭 экспедиций: '+expDone+' · 🕳️ воронок: '+(w.craters||[]).length+' · 🛞 '+(w.rover?'есть':'—')+'</div></div>';
+    }).join('')+'</div>';
   } else if(bookTab==='medals'){
     html='<div class="bookgrid">'+MEDALS.map(m=>'<div class="bookcard '+(G.medals[m.id]?'done':'')+'"><b>'+(G.medals[m.id]?'🏅 ':'🔒 ')+m.title+'</b><div class="meta">'+m.desc+'</div></div>').join('')+'</div>';
   }
