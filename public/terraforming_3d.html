@@ -44,6 +44,10 @@
   button:focus-visible{outline:2px solid var(--acc);outline-offset:2px;}
   .statsbar{display:flex; gap:10px 14px; flex-wrap:wrap; font-size:10px; color:var(--dim); pointer-events:none; text-shadow:0 1px 4px #000; max-width:calc(100vw - 320px);}
   .statsbar b{color:var(--txt);}
+  .resbar,.statsbar,.toolbar,#logbox{transition:opacity .6s ease;}
+  body.hud-idle .resbar,body.hud-idle .statsbar{opacity:.22;}
+  body.hud-idle .toolbar{opacity:.35;}
+  body.hud-idle #logbox{opacity:.25;}
   .pinfo{background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:5px 10px; font-size:11px; color:var(--dim); max-width:460px; pointer-events:auto;}
   .toolbar{position:fixed; bottom:14px; left:50%; transform:translateX(-50%); z-index:6; display:flex; gap:4px; flex-wrap:nowrap; align-items:center; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:5px 7px; box-shadow:0 10px 30px rgba(0,0,0,.45); max-width:calc(100vw - 16px); overflow-x:auto;}
   .toolbar .iconbtn{width:36px; height:36px; display:inline-flex; align-items:center; justify-content:center; border-radius:9px; border:1px solid transparent; background:transparent; padding:0; flex:none;}
@@ -769,7 +773,7 @@ const C=(hex)=>new THREE.Color(hex);
 let scene,camera,renderer,clock,raycaster,pointer,terrain,waterMesh,worldGroup,interactive=[];
 let astronaut,astMoveTarget,astMiningNode,miningAccum,ship,shipLandingT,particles=[],nodes=[],buildings=[];
 let camYaw=0.7,camPitch=0.95,camDist=42,camFocus=new THREE.Vector3(0,0,0),camTarget=new THREE.Vector3(0,0,0);
-let chaseCamera=false, chaseDist=8, photoMode=false, cinematic=null, camVelYaw=0, camVelPitch=0;
+let chaseCamera=false, chaseDist=8, photoMode=false, cinematic=null, camVelYaw=0, camVelPitch=0, lastInput=Date.now();
 let buildMode=null, dragging=false,downX=0,downY=0;
 let gameStarted=false;
 /* доп. визуал */
@@ -916,6 +920,9 @@ function initThree(){
   });
   window.addEventListener('keyup',function(e){ keys[e.code]=false; });
   window.addEventListener('blur',()=>{keys={};});
+  for(const evt of ['pointermove','pointerdown','keydown','wheel']){
+    window.addEventListener(evt,()=>{ lastInput=Date.now(); document.body.classList.remove('hud-idle'); },{passive:true});
+  }
   window.addEventListener('pointercancel',e=>{ activePointers.delete(e.pointerId); pinchStart=null; canvasPointer=null; });
   canvas.addEventListener('pointerdown',onDown);
   window.addEventListener('pointermove',onMove);
@@ -3638,6 +3645,7 @@ function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),0.05);
   updateSky();
+  if(gameStarted&&!photoMode&&Date.now()-lastInput>8000) document.body.classList.add('hud-idle');
   if(worldGroup&&gameStarted){
     if(!dragging&&(Math.abs(camVelYaw)>0.0005||Math.abs(camVelPitch)>0.0005)){
       camYaw+=camVelYaw;
