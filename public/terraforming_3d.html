@@ -909,6 +909,7 @@ function initThree(){
   });
   window.addEventListener('keyup',function(e){ keys[e.code]=false; });
   window.addEventListener('blur',()=>{keys={};});
+  window.addEventListener('pointercancel',e=>{ activePointers.delete(e.pointerId); pinchStart=null; canvasPointer=null; });
   canvas.addEventListener('pointerdown',onDown);
   window.addEventListener('pointermove',onMove);
   window.addEventListener('pointerup',onUp);
@@ -3131,15 +3132,26 @@ function setPointer(e){
   pointer.x=((e.clientX-rect.left)/rect.width)*2-1;
   pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
 }
-let canvasPointer=null;
+let canvasPointer=null, activePointers=new Map(), pinchStart=null, pinchDist=42;
 function onDown(e){
   if(e.button!==0||!gameStarted) return;
   if(document.body.classList.contains('panel-open')) document.body.classList.remove('panel-open');
   if(document.activeElement?.matches('button')) document.activeElement.blur();
   canvasPointer=e.pointerId; dragging=false; downX=e.clientX; downY=e.clientY; camVelYaw=0; camVelPitch=0;
+  activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY}); pinchStart=null;
 }
 function onMove(e){
   setPointer(e);
+  if(activePointers.has(e.pointerId)) activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(activePointers.size>=2){
+    const pts=[...activePointers.values()];
+    const dist=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+    if(pinchStart===null){ pinchStart=dist; pinchDist=camDist; }
+    else camDist=clamp(pinchDist*pinchStart/Math.max(1,dist),12,140);
+    dragging=true;
+    return;
+  }
+  pinchStart=null;
   if(canvasPointer===e.pointerId&&(e.buttons&1)){
     const dx=e.clientX-downX, dy=e.clientY-downY;
     if(Math.abs(dx)+Math.abs(dy)>6) dragging=true;
@@ -3183,6 +3195,7 @@ function updateCursorHint(e){
   hint.style.display='block';
 }
 function onUp(e){
+  activePointers.delete(e.pointerId); pinchStart=null;
   if(canvasPointer!==e.pointerId) return;
   canvasPointer=null;
   if(dragging||!gameStarted||G.over||photoMode||shipFlyTarget) return;
