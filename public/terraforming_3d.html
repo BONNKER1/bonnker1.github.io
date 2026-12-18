@@ -2751,6 +2751,7 @@ function renderMinimap(){
   if(ship){ const px=X(ship.position.x),py=Y(ship.position.z); ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(px,py-5); ctx.lineTo(px-3.5,py+3); ctx.lineTo(px+3.5,py+3); ctx.closePath(); ctx.stroke(); }
   if(astronaut&&!roverMounted){ const px=X(astronaut.position.x),py=Y(astronaut.position.z); ctx.save(); ctx.translate(px,py); ctx.rotate(Math.PI-astronaut.rotation.y); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.moveTo(0,-5); ctx.lineTo(-3.5,3); ctx.lineTo(3.5,3); ctx.closePath(); ctx.fill(); ctx.restore(); }
   for(const d of drones){ const px=X(d.mesh.position.x),py=Y(d.mesh.position.z); ctx.fillStyle='#4ade80'; ctx.beginPath(); ctx.arc(px,py,2,0,7); ctx.fill(); }
+  for(const m of mobs){ const px=X(m.mesh.position.x),py=Y(m.mesh.position.z); ctx.fillStyle=m.boss?'#ff2d2d':'#f87171'; ctx.beginPath(); ctx.arc(px,py,m.boss?4:2.4,0,7); ctx.fill(); }
   ctx.restore();
 }
 /* ---------- ЛАЗЕРНЫЕ ЛУЧИ ---------- */
