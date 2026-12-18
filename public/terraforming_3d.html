@@ -1754,7 +1754,7 @@ function cannonImpact(x,z){
   const gain=Math.round(15+Math.random()*20);
   G.res.minerals=clamp(G.res.minerals+gain,0,resCap());
   log('💥 Выстрел пушки: воронка, +'+gain+'⛏️ и '+drops+' жил(ы)');
-  sndLose(); saveWorldState(); renderAll();
+  sndLose(); saveWorldState(); saveGame(); renderAll();
 }
 function updateCannon(dt){
   if(!cannon) return;
@@ -3666,7 +3666,7 @@ function tick(){
   if(r.pollution>=100){ gameOver('☠️ Загрязнение 100% — '+P().name+' непригодна.'); return; }
   if(r.population<0.5){ gameOver('👋 Колония на '+P().name+' покинута.'); return; }
   checkQuests();
-  if(checkMedals()||G.tickCount%5===0) saveGame();
+  if(checkMedals()||G.tickCount%2===0) saveGame();
   for(const b of buildings){ if(b.type==='mine'&&!b.damaged&&Math.random()<0.2) spawnSmoke(b.x,groundH(b.x,b.z)+1.4,b.z); }
   applyPlanetVisuals();
   renderAll();
