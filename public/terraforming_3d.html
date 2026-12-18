@@ -287,6 +287,17 @@
     <p id="loading-text">Инициализация...</p>
   </div>
 </div>
+<div class="overlay" id="pause-screen" role="dialog" aria-modal="true" aria-label="Пауза">
+  <div class="modal" style="max-width:380px">
+    <h2 style="text-align:center">⏸️ Пауза</h2>
+    <p style="text-align:center;font-size:12px">Звездное время остановлено.</p>
+    <div class="startbtns">
+      <button class="btn big center" onclick="togglePause()">▶️ Продолжить</button>
+      <button class="btn center" onclick="togglePause();openBook()">📖 Книга развития</button>
+      <button class="btn center" onclick="togglePause();confirmReset()">🗑️ Сбросить прогресс</button>
+    </div>
+  </div>
+</div>
 <div class="overlay" id="start-screen">
   <div class="modal">
     <h2>🌍 ТЕРРАФОРМЕР 3D</h2>
@@ -847,6 +858,7 @@ let scanTarget=null, biomeEffects=[];
 let rover=null, roverMounted=false, roverSpeed=0, expeditionSites=[], trackedSignal=0, waypoint=null;
 let expeditionDialog=null, expeditionReturnFocus=null;
 let mmZoom=1, mmRot=0;
+let paused=false;
 let joystickVec={x:0,y:0}, joystickPointer=null;
 let cannon=null, cannonMode=false, aimRing=null, shots=[], craters=[];
 let mobs=[], mobTimer=60, visFrame=0, tracks=[];
@@ -904,7 +916,8 @@ function initThree(){
       else if(document.getElementById('craft-screen').style.display==='flex') closeCraft();
       else if(document.getElementById('upgrade-screen').style.display==='flex') closeUpgrade();
       else if(cannonMode) toggleCannon();
-      else cancelBuild();
+      else if(buildMode) cancelBuild();
+      else togglePause();
       return;
     }
     if(expeditionDialog!==null&&e.key==='Tab'){
@@ -3677,7 +3690,7 @@ function animate(){
     const zm=26*dt;
     if(keys['KeyR']) zoomCamera(zm);
     if(keys['KeyF']) zoomCamera(-zm);
-    if(!photoMode&&!G.over&&expeditionDialog===null){
+    if(!photoMode&&!G.over&&expeditionDialog===null&&!paused){
       dayPhase=(dayPhase+dt*0.02)%1;
       updateShip(dt);
       if(!shipFlyTarget){
@@ -3741,7 +3754,7 @@ function productionRates(){
 function buildingCount(){ return Object.values(G.buildings).reduce((a,b)=>a+b,0); }
 function tick(){
   updateAmbience();
-  if(!gameStarted||G.over||photoMode||shipFlyTarget||expeditionDialog!==null) return;
+  if(!gameStarted||G.over||photoMode||shipFlyTarget||expeditionDialog!==null||paused) return;
   G.tickCount++;
   G.day=Math.floor(G.tickCount/60)+1; // новый день каждые 60 сек
   const TIPS=[
@@ -4190,6 +4203,12 @@ function selectDiff(d){
   const desc={easy:'+50% ресурсов, технологии −25%, мягче цели колонизации',normal:'Сбалансированно',hard:'−30% ресурсов, технологии +50%, сильнее загрязнение'};
   document.getElementById('diff-desc').textContent=DIFFS[d].icon+' '+desc[d];
 }
+function togglePause(){
+  if(!gameStarted||G.over||photoMode||shipFlyTarget) return;
+  paused=!paused;
+  keys={};
+  document.getElementById('pause-screen').style.display=paused?'flex':'none';
+}
 function showLoading(){
   const screen=document.getElementById('loading-screen'), fill=document.getElementById('loading-fill'), text=document.getElementById('loading-text');
   if(!screen) return;
@@ -4239,7 +4258,7 @@ function resetAll(){
   document.getElementById('start-has-save').textContent='';
   clearTimeout(flightTimer); flightTimer=null;
   shipFlying=false; shipFlyTarget=null; podTimer=40;
-  chaseCamera=false; photoMode=false; cinematic=null; keys={};
+  chaseCamera=false; photoMode=false; cinematic=null; paused=false; keys={};
   document.body.classList.remove('photo-mode');
   document.body.classList.remove('expedition-ready');
   document.getElementById('expedition-tracker').hidden=true;
