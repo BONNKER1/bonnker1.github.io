@@ -237,14 +237,14 @@
 <div class="overlay" id="medal-screen">
   <div class="modal">
     <button class="closebtn" onclick="closeMedals()" aria-label="Закрыть достижения">✖</button>
-    <h2>🏅 Достижения</h2>
+    <h2><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="9" r="5"/><path d="m9 13-2 8 5-3 5 3-2-8"/></svg> Достижения</h2>
     <div id="medal-list" class="statgrid"></div>
   </div>
 </div>
 <div class="overlay" id="book-screen" role="dialog" aria-modal="true" aria-labelledby="book-title">
   <div class="modal">
     <button class="closebtn" onclick="closeBook()" aria-label="Закрыть книгу">✖</button>
-    <h2 id="book-title">📖 Книга развития</h2>
+    <h2 id="book-title"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" viewBox="0 0 24 24"><path d="M12 6c-2-1.5-4.5-2-8-2v14c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4c-3.5 0-6 .5-8 2Z"/><path d="M12 6v14"/></svg> Книга развития</h2>
     <div class="booktabs" id="book-tabs"></div>
     <div id="book-content"></div>
   </div>
@@ -252,7 +252,7 @@
 <div class="overlay" id="market-screen" role="dialog" aria-modal="true" aria-labelledby="market-title">
   <div class="modal">
     <button class="closebtn" onclick="closeMarket()" aria-label="Закрыть торговлю">✖</button>
-    <h2 id="market-title">🛒 Торговый караван</h2>
+    <h2 id="market-title"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" viewBox="0 0 24 24"><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/><path d="M3 4h2l2.4 11h10.2L20 8H6"/></svg> Торговый караван</h2>
     <div id="market-list"></div>
   </div>
 </div>
@@ -296,7 +296,7 @@
 <div class="overlay" id="craft-screen">
   <div class="modal">
     <button class="closebtn" onclick="closeCraft()">✖</button>
-    <h2>🛠️ Мастерская</h2>
+    <h2><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z"/></svg> Мастерская</h2>
     <p style="font-size:12px;">Создавайте снаряжение из ресурсов. Инструменты ускоряют добычу, детали нужны для корабля, бактерии усиливают терраформирование.</p>
     <div id="craft-list"></div>
   </div>
@@ -611,7 +611,7 @@ function openBook(tab){
 function closeBook(){ document.getElementById('book-screen').style.display='none'; }
 function setBookTab(tab){ bookTab=tab; renderBook(); }
 function renderBook(){
-  const tabs=[['missions','📖 Миссии'],['techs','🧬 Технологии'],['buildings','🏗️ Здания'],['craft','🛠️ Мастерская'],['ship','🚀 Корабль'],['medals','🏅 Достижения']];
+  const tabs=[['missions',ICONS.book+' Миссии'],['techs',ICONS.tech+' Технологии'],['buildings',ICONS.building+' Здания'],['craft',ICONS.craft+' Мастерская'],['ship',ICONS.ship+' Корабль'],['medals',ICONS.medal+' Достижения']];
   document.getElementById('book-tabs').innerHTML=tabs.map(([id,label])=>'<button class="booktab '+(bookTab===id?'sel':'')+'" onclick="setBookTab(\''+id+'\')">'+label+'</button>').join('');
   let html='';
   if(bookTab==='missions'){
@@ -1529,6 +1529,7 @@ function makeLabel(text, color){
   spr.scale.set(6,1.5,1);
   return spr;
 }
+const ICONS={"book": "<svg fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\"><path d=\"M12 6c-2-1.5-4.5-2-8-2v14c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4c-3.5 0-6 .5-8 2Z\"/><path d=\"M12 6v14\"/></svg>", "tech": "<svg fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\"><path d=\"M7 4c0 8 10 8 10 16M17 4c0 8-10 8-10 16\"/><path d=\"M8.5 7h7M8.5 17h7M10 12h4\"/></svg>", "building": "<svg fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\"><path d=\"M4 21V8l6-4v17M10 21V9l6 3v9M16 21v-6l4-2v8\"/><path d=\"M2 21h20\"/></svg>", "craft": "<svg fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\"><path d=\"M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z\"/></svg>", "ship": "<svg fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\"><path d=\"M12 3c3 3 4 7 4 11H8c0-4 1-8 4-11Z\"/><path d=\"M8 14l-4 5 4-1M16 14l4 5-4-1\"/><circle cx=\"12\" cy=\"9\" r=\"1.5\"/></svg>", "medal": "<svg fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"9\" r=\"5\"/><path d=\"m9 13-2 8 5-3 5 3-2-8\"/></svg>", "cart": "<svg fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\"><circle cx=\"9\" cy=\"19\" r=\"1.6\"/><circle cx=\"17\" cy=\"19\" r=\"1.6\"/><path d=\"M3 4h2l2.4 11h10.2L20 8H6\"/></svg>"};
 function makeRockFormation(random, rockMat, bushMat, x, z){
   const g=new THREE.Group();
   const count=2+Math.floor(random()*4);
