@@ -3294,7 +3294,7 @@ function setPointer(e){
 let canvasPointer=null, activePointers=new Map(), pinchStart=null, pinchDist=42;
 function onDown(e){
   if(e.button!==0||!gameStarted) return;
-  if(document.body.classList.contains('panel-open')) document.body.classList.remove('panel-open');
+  if(!buildMode&&document.body.classList.contains('panel-open')) document.body.classList.remove('panel-open');
   if(document.activeElement?.matches('button')) document.activeElement.blur();
   canvasPointer=e.pointerId; dragging=false; downX=e.clientX; downY=e.clientY; camVelYaw=0; camVelPitch=0;
   activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY}); pinchStart=null;
@@ -3422,7 +3422,7 @@ function handleClick(e){
   const th=raycaster.intersectObject(terrain,false);
   if(th.length){
     const pt=th[0].point;
-    if(buildMode){ if(placeBuilding(buildMode,Math.round(pt.x/GRID)*GRID,Math.round(pt.z/GRID)*GRID)){ cancelBuild(); } }
+    if(buildMode){ placeBuilding(buildMode,Math.round(pt.x/GRID)*GRID,Math.round(pt.z/GRID)*GRID); }
     else { moveAstronaut(pt.x,pt.z); }
   }
 }
