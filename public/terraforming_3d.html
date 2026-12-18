@@ -823,6 +823,7 @@ let lasers=[], supplyPods=[], synergyLines=[], monoliths=[], buriedSites=[], pod
 let scanTarget=null, biomeEffects=[];
 let rover=null, roverMounted=false, roverSpeed=0, expeditionSites=[], trackedSignal=0, waypoint=null;
 let expeditionDialog=null, expeditionReturnFocus=null;
+let mmZoom=1, mmRot=0;
 let joystickVec={x:0,y:0}, joystickPointer=null;
 let cannon=null, cannonMode=false, aimRing=null, shots=[], craters=[];
 let mobs=[], mobTimer=60, visFrame=0, tracks=[];
@@ -915,7 +916,19 @@ function initThree(){
   window.addEventListener('pointerup',onUp);
   canvas.addEventListener('wheel',onWheel,{passive:false});
   canvas.addEventListener('contextmenu',e=>{e.preventDefault();cancelBuild();});
-  document.getElementById('minimap').addEventListener('click',routeFromMinimap);
+  const mm=document.getElementById('minimap');
+  mm.addEventListener('click',routeFromMinimap);
+  mm.addEventListener('wheel',e=>{
+    e.preventDefault();
+    if(e.shiftKey) mmRot+=(e.deltaY>0?0.15:-0.15);
+    else mmZoom=clamp(mmZoom*(e.deltaY>0?0.9:1.1),0.6,2.5);
+  },{passive:false});
+  mm.addEventListener('contextmenu',e=>e.preventDefault());
+  let mmDrag=null;
+  mm.addEventListener('pointerdown',e=>{ if(e.button===2){ mmDrag={x:e.clientX,rot:mmRot}; mm.setPointerCapture(e.pointerId); } });
+  mm.addEventListener('pointermove',e=>{ if(mmDrag) mmRot=mmDrag.rot+(e.clientX-mmDrag.x)*0.01; });
+  mm.addEventListener('pointerup',()=>{ mmDrag=null; });
+  mm.addEventListener('dblclick',()=>{ mmRot=0; mmZoom=1; });
   initJoystick();
   new ResizeObserver(entries=>{
     const height=Math.ceil(entries[0].target.getBoundingClientRect().bottom)+8;
@@ -1350,12 +1363,18 @@ function stopSurfaceRoute(){
   if(scanTarget?.reveal===0) scanTarget.marker.visible=false;
   scanTarget=null; astMoveTarget=null; astMiningNode=null; waypoint=null;
 }
+function minimapToWorld(map,clientX,clientY){
+  const rect=map.getBoundingClientRect();
+  let x=((clientX-rect.left-map.clientLeft)*map.width/map.clientWidth-map.width/2)/minimapScale(map);
+  let z=((clientY-rect.top-map.clientTop)*map.height/map.clientHeight-map.height/2)/minimapScale(map);
+  x/=mmZoom; z/=mmZoom;
+  const cos=Math.cos(-mmRot), sin=Math.sin(-mmRot);
+  return {x:x*cos-z*sin,z:x*sin+z*cos};
+}
 function routeFromMinimap(event){
   if(!surfaceControlAvailable()||buildMode) return;
-  const map=event.currentTarget, rect=map.getBoundingClientRect();
-  const scale=minimapScale(map);
-  const x=((event.clientX-rect.left-map.clientLeft)*map.width/map.clientWidth-map.width/2)/scale;
-  const z=((event.clientY-rect.top-map.clientTop)*map.height/map.clientHeight-map.height/2)/scale;
+  const map=event.currentTarget;
+  const {x,z}=minimapToWorld(map,event.clientX,event.clientY);
   const signal=expeditionSites.find(site=>!site.reward&&groundDistance(site,{x,z})<8);
   if(signal) trackedSignal=signal.index;
   setSurfaceRoute(signal?.x??x,signal?.z??z);
@@ -2588,6 +2607,8 @@ function renderMinimap(){
   const ctx=mm.getContext('2d'), s=mm.width, scale=minimapScale(mm);
   ctx.clearRect(0,0,s,s);
   ctx.fillStyle='rgba(10,16,32,0.55)'; ctx.fillRect(0,0,s,s);
+  ctx.save();
+  ctx.translate(s/2,s/2); ctx.rotate(mmRot); ctx.scale(mmZoom,mmZoom); ctx.translate(-s/2,-s/2);
   const X=(x)=>s/2+x*scale, Y=(z)=>s/2+z*scale;
   if(waypoint&&astronaut){
     ctx.strokeStyle='#f8c581'; ctx.lineWidth=1;
@@ -2616,8 +2637,9 @@ function renderMinimap(){
     ctx.fillStyle='#a5f3fc'; ctx.fillRect(X(x)-3,Y(z)-2,6,4);
   }
   if(ship){ const px=X(ship.position.x),py=Y(ship.position.z); ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(px,py-5); ctx.lineTo(px-3.5,py+3); ctx.lineTo(px+3.5,py+3); ctx.closePath(); ctx.stroke(); }
-  if(astronaut&&!roverMounted){ const px=X(astronaut.position.x),py=Y(astronaut.position.z); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(px,py,3,0,7); ctx.fill(); }
+  if(astronaut&&!roverMounted){ const px=X(astronaut.position.x),py=Y(astronaut.position.z); ctx.save(); ctx.translate(px,py); ctx.rotate(Math.PI-astronaut.rotation.y); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.moveTo(0,-5); ctx.lineTo(-3.5,3); ctx.lineTo(3.5,3); ctx.closePath(); ctx.fill(); ctx.restore(); }
   for(const d of drones){ const px=X(d.mesh.position.x),py=Y(d.mesh.position.z); ctx.fillStyle='#4ade80'; ctx.beginPath(); ctx.arc(px,py,2,0,7); ctx.fill(); }
+  ctx.restore();
 }
 /* ---------- ЛАЗЕРНЫЕ ЛУЧИ ---------- */
 function spawnLaser(x1,y1,z1,x2,y2,z2,color,life){
