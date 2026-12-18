@@ -402,6 +402,8 @@ let G = makeState('normal');
 let selectedDiff = 'normal';
 function P(){ return planets.find(p=>p.id===G.planetId); }
 function diff(){ return DIFFS[G.diff]; }
+const SEASONS=['Весна','Лето','Осень','Зима'];
+function season(){ return SEASONS[Math.floor((G.day-1)/3)%4]; }
 function resCap(kind){
   const base=2000 + G.buildings.storage * Math.round(500 * bl('storage'));
   if(kind==='food'||kind==='water') return Math.round(base*0.4);
@@ -3568,7 +3570,7 @@ function productionRates(){
   const pop=G.res.population||0;
   // дневной/ночной цикл влияет на солнечные панели
   const daylight=clamp(0.5+0.5*Math.sin(dayPhase*Math.PI*2),0.10,1);
-  const solarMult=0.3+0.7*daylight;
+  const solarMult=(0.3+0.7*daylight)*(season()==='Лето'?1.1:season()==='Зима'?0.8:1);
   // погода
   let weatherMult=1, weatherPoll=0, weatherEnergy=0;
   if(G.weather.type==='dust'){ weatherMult=0.5; weatherEnergy=-plant*2; }
@@ -3591,8 +3593,8 @@ function productionRates(){
   const pollution=(G.res.population*0.03+mine*0.1+plant*0.15+lab*0.05+habitat*0.05+workshop*0.05)*d.pollMult-cleaner*2+weatherPoll+(G.res.population-availableWorkers)*0.05;
   const foodPer=2+(G.techs.botany?1:0)+(G.techs.hydroponics?1:0);
   const waterUse=G.items.irrigator>0?0:greenhouse*0.4;
-  const water=well*2*(P().water>10?1:0.5)-waterUse-Math.max(0,pop-availableWorkers)*0.01-pop*0.015;
-  const food=greenhouse*foodPer+farm*3;
+  const water=well*2*(P().water>10?1:0.5)*(season()==='Зима'?0.7:season()==='Лето'?1.1:1)-waterUse-Math.max(0,pop-availableWorkers)*0.01-pop*0.015;
+  const food=(greenhouse*foodPer+farm*3)*(season()==='Весна'?1.15:season()==='Зима'?0.8:1);
   const popCapBonus=greenhouse*10;
   const sciBonus=1+(G.items.spectrometer||0)*0.25;
   return {energy,minerals,science:science*sciBonus,pollution,habitat,food,water,popCapBonus,workers:availableWorkers,neededWorkers};
@@ -3904,7 +3906,7 @@ function renderHUD(){
   const dl=clamp(0.5+0.5*Math.sin(dayPhase*Math.PI*2),0,1);
   const phase=dl>0.72?'☀️':(dl>0.35?'🌤️':'🌙');
   document.getElementById('statsbar').innerHTML=
-    '<span>📅 <b>'+G.day+'</b> '+phase+'</span>'+
+    '<span>📅 <b>'+G.day+'</b> '+phase+' · '+season()+'</span>'+
     '<span>⭐ <b>'+G.score+'</b></span>'+
     '<span>⏱ <b>'+fmtTime(Date.now()-s.startTime)+'</b></span>'+
     '<span>👷 <b>'+Math.floor(rates.workers)+'/'+Math.ceil(rates.neededWorkers)+'</b></span>'+
