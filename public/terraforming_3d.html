@@ -146,6 +146,12 @@
   .win h2,.lose h2{text-align:center; margin:8px 0;}
   .win h2{color:#4ade80;} .lose h2{color:#f87171;}
   @keyframes rock{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  @keyframes modalIn{from{opacity:0;transform:scale(.96) translateY(10px)}to{opacity:1;transform:none}}
+  .overlay .modal{animation:modalIn .18s ease-out;}
+  @media(pointer:coarse){
+    .modal{position:relative;padding-top:22px;}
+    .modal::before{content:'';position:absolute;top:6px;left:50%;transform:translateX(-50%);width:40px;height:4px;border-radius:2px;background:var(--line);}
+  }
 
   .only-mobile{display:inline-flex;}
   @media(max-width:1200px){
@@ -930,6 +936,7 @@ function initThree(){
   mm.addEventListener('pointerup',()=>{ mmDrag=null; });
   mm.addEventListener('dblclick',()=>{ mmRot=0; mmZoom=1; });
   initJoystick();
+  initModalGestures();
   new ResizeObserver(entries=>{
     const height=Math.ceil(entries[0].target.getBoundingClientRect().bottom)+8;
     document.body.style.setProperty('--map-top',height+'px');
@@ -1820,6 +1827,31 @@ function surfaceInput(){
   const forward=clamp(Number(!!(keys.KeyW||keys.ArrowUp))-Number(!!(keys.KeyS||keys.ArrowDown))-joystickVec.y,-1,1);
   const right=clamp(Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft))+joystickVec.x,-1,1);
   return {x:-Math.sin(camYaw)*forward+Math.cos(camYaw)*right,z:-Math.cos(camYaw)*forward-Math.sin(camYaw)*right};
+}
+const MODAL_CLOSERS={
+  'book-screen':()=>closeBook(),
+  'market-screen':()=>closeMarket(),
+  'medal-screen':()=>closeMedals(),
+  'expedition-screen':()=>closeExpeditionScreen(),
+  'starmap':()=>closeStarMap(),
+  'craft-screen':()=>closeCraft(),
+  'upgrade-screen':()=>closeUpgrade(),
+};
+function initModalGestures(){
+  document.querySelectorAll('.overlay .modal').forEach(modal=>{
+    let startY=null;
+    modal.addEventListener('pointerdown',e=>{ if(e.pointerType==='touch') startY=e.clientY; });
+    modal.addEventListener('pointerup',e=>{
+      if(startY===null) return;
+      const dy=e.clientY-startY;
+      startY=null;
+      if(dy>90){
+        const overlay=modal.closest('.overlay');
+        const closer=overlay&&MODAL_CLOSERS[overlay.id];
+        if(closer) closer();
+      }
+    });
+  });
 }
 function initJoystick(){
   const stick=document.getElementById('joystick'), knob=document.getElementById('joystick-knob');
