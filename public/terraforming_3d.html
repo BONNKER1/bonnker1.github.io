@@ -365,9 +365,9 @@ const FOOD_COST_PER_POP=0.02;
 const WORKERS_PER_BUILDING=0.5;
 
 const DIFFS = {
-  easy:   {label:'Лёгкая',   icon:'🟢', startMult:1.5, techMult:0.75, eventFreq:0.015, pollMult:0.7, targetAdj:-4},
+  easy:   {label:'Лёгкая',   icon:'🟢', startMult:1.5, techMult:0.75, eventFreq:0.015, pollMult:0.7, targetAdj:-10},
   normal: {label:'Нормальная',icon:'🟡', startMult:1.0, techMult:1.0,  eventFreq:0.025, pollMult:1.0, targetAdj:0},
-  hard:   {label:'Сложная',  icon:'🔴', startMult:0.7, techMult:1.5,  eventFreq:0.04,  pollMult:1.4, targetAdj:+4},
+  hard:   {label:'Сложная',  icon:'🔴', startMult:0.7, techMult:1.5,  eventFreq:0.04,  pollMult:1.4, targetAdj:+6},
 };
 
 function makePlanets(){
@@ -4035,7 +4035,7 @@ function chooseDilemma(idx){
 function selectDiff(d){
   selectedDiff=d;
   ['easy','normal','hard'].forEach(k=>document.getElementById('diff-'+k).classList.toggle('sel',k===d));
-  const desc={easy:'+50% ресурсов, технологии −25%',normal:'Сбалансированно',hard:'−30% ресурсов, технологии +50%, сильнее загрязнение'};
+  const desc={easy:'+50% ресурсов, технологии −25%, мягче цели колонизации',normal:'Сбалансированно',hard:'−30% ресурсов, технологии +50%, сильнее загрязнение'};
   document.getElementById('diff-desc').textContent=DIFFS[d].icon+' '+desc[d];
 }
 function startNew(){
