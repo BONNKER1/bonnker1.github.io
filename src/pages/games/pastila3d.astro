@@ -1,0 +1,103 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Белёвская пастила 3D"
+  description="3D-игра от первого лица: двор пастильной мануфактуры, мукомольня и пекарня. Прототип."
+>
+  <section class="game3d-section">
+    <div id="game3d" class="game3d">
+      <canvas id="game3d-canvas"></canvas>
+      <div class="game3d-crosshair" aria-hidden="true"></div>
+      <div class="game3d-top">
+        <span class="game3d-title">БЕЛЁВСКАЯ ПАСТИЛА · 3D</span>
+        <span id="game3d-hint" class="game3d-hint">Кликни «Войти во двор»</span>
+      </div>
+      <button id="game3d-start" class="game3d-start" type="button">Войти во двор</button>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { initPastila3D } from '../../scripts/pastila3d/main';
+  initPastila3D();
+</script>
+
+<style>
+  .game3d-section {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 18px 16px 30px;
+  }
+  .game3d {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    max-height: calc(100dvh - 150px);
+    border-radius: 18px;
+    overflow: hidden;
+    border: 4px solid #1f5b3c;
+    box-shadow: 0 18px 44px rgba(30, 20, 8, 0.3);
+    background: #bfe3f2;
+  }
+  #game3d-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+  .game3d-top {
+    position: absolute;
+    inset: 12px 14px auto 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .game3d-title {
+    font: 700 13px/1 Georgia, serif;
+    letter-spacing: 0.08em;
+    color: #fff3d6;
+    text-shadow: 0 2px 6px rgba(20, 12, 4, 0.6);
+  }
+  .game3d-hint {
+    font: 500 12px/1.2 'Segoe UI', system-ui, sans-serif;
+    color: #fff3d6;
+    background: rgba(25, 15, 8, 0.42);
+    padding: 5px 10px;
+    border-radius: 999px;
+  }
+  .game3d-crosshair {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    margin: -3px 0 0 -3px;
+    border-radius: 50%;
+    background: rgba(255, 243, 214, 0.85);
+    box-shadow: 0 0 0 2px rgba(30, 18, 8, 0.4);
+    pointer-events: none;
+  }
+  .game3d-start {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    padding: 14px 30px;
+    border: 2px solid #e2c675;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #2f7a52, #173f2c);
+    color: #fff3d6;
+    font: 700 18px/1 Georgia, serif;
+    cursor: pointer;
+    box-shadow: 0 10px 26px rgba(10, 20, 10, 0.45);
+  }
+  .game3d-start:hover {
+    filter: brightness(1.12);
+  }
+  .game3d-start.hidden {
+    display: none;
+  }
+</style>

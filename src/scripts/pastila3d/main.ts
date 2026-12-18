@@ -1,0 +1,470 @@
+import * as THREE from 'three';
+
+type Collider = { minX: number; maxX: number; minZ: number; maxZ: number; name: string };
+
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+function circleHits(x: number, z: number, r: number, c: Collider) {
+  const cx = clamp(x, c.minX, c.maxX);
+  const cz = clamp(z, c.minZ, c.maxZ);
+  const dx = x - cx;
+  const dz = z - cz;
+  return dx * dx + dz * dz < r * r;
+}
+
+export function initPastila3D() {
+  const host = document.getElementById('game3d');
+  const canvas = document.getElementById('game3d-canvas') as HTMLCanvasElement | null;
+  const startBtn = document.getElementById('game3d-start') as HTMLButtonElement | null;
+  const hintEl = document.getElementById('game3d-hint');
+  if (!host || !canvas) return;
+
+  canvas.setAttribute('tabindex', '0');
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#bfe3f2');
+  scene.fog = new THREE.Fog('#bfe3f2', 55, 165);
+
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 320);
+  camera.rotation.order = 'YXZ';
+
+  // --- свет ---
+  const hemi = new THREE.HemisphereLight('#eaf6ff', '#6b7a3a', 0.85);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight('#fff2d6', 1.7);
+  sun.position.set(-34, 48, 26);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -60;
+  sun.shadow.camera.right = 60;
+  sun.shadow.camera.top = 60;
+  sun.shadow.camera.bottom = -60;
+  sun.shadow.camera.far = 160;
+  sun.shadow.bias = -0.0004;
+  scene.add(sun);
+  scene.add(sun.target);
+
+  // --- земля и площадь ---
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(260, 260),
+    new THREE.MeshStandardMaterial({ color: '#7fae4e' }),
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const plaza = new THREE.Mesh(
+    new THREE.CircleGeometry(24, 48),
+    new THREE.MeshStandardMaterial({ color: '#c9a171' }),
+  );
+  plaza.rotation.x = -Math.PI / 2;
+  plaza.position.y = 0.02;
+  plaza.receiveShadow = true;
+  scene.add(plaza);
+
+  const pathMat = new THREE.MeshStandardMaterial({ color: '#b98a58' });
+  const path = new THREE.Mesh(new THREE.PlaneGeometry(7, 100), pathMat);
+  path.rotation.x = -Math.PI / 2;
+  path.position.set(0, 0.03, 30);
+  path.receiveShadow = true;
+  scene.add(path);
+
+  const colliders: Collider[] = [];
+
+  const woodMat = new THREE.MeshStandardMaterial({ color: '#a9764a' });
+  const darkWood = new THREE.MeshStandardMaterial({ color: '#6d4c41' });
+
+  function addCollider(x: number, z: number, w: number, d: number, name: string) {
+    colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, name });
+  }
+
+  function gableRoof(w: number, d: number, h: number, color: string) {
+    const shape = new THREE.Shape();
+    shape.moveTo(-w / 2, 0);
+    shape.lineTo(w / 2, 0);
+    shape.lineTo(0, h);
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false });
+    geo.translate(0, 0, -d / 2);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, flatShading: true }));
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  function addBuilding(x: number, z: number, w: number, d: number, wallH: number, roofH: number, wallColor: string, roofColor: string, name: string) {
+    const group = new THREE.Group();
+    group.position.set(x, 0, z);
+
+    const walls = new THREE.Mesh(
+      new THREE.BoxGeometry(w, wallH, d),
+      new THREE.MeshStandardMaterial({ color: wallColor }),
+    );
+    walls.position.y = wallH / 2;
+    walls.castShadow = true;
+    walls.receiveShadow = true;
+    group.add(walls);
+
+    const roof = gableRoof(w + 1.2, d + 1.2, roofH, roofColor);
+    roof.position.y = wallH;
+    group.add(roof);
+
+    // дверь
+    const door = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.1, 0.24), darkWood);
+    door.position.set(0, 1.55, d / 2 + 0.05);
+    group.add(door);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.5, 0.12), woodMat);
+    frame.position.set(0, 1.75, d / 2 + 0.02);
+    group.add(frame);
+
+    // окна
+    const winMat = new THREE.MeshStandardMaterial({ color: '#ffe7a3', emissive: '#f5a94e', emissiveIntensity: 0.35 });
+    for (const ox of [-w / 3, w / 3]) {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.5, 0.16), winMat);
+      win.position.set(ox, wallH * 0.58, d / 2 + 0.06);
+      group.add(win);
+    }
+
+    scene.add(group);
+    addCollider(x, z, w, d, name);
+    return group;
+  }
+
+  // --- здания двора ---
+  const manufacture = addBuilding(-28, -22, 18, 11, 6.2, 4.2, '#f3e3c6', '#8e3b2e', 'manufacture');
+  const mill = addBuilding(0, -26, 14, 10, 6.6, 4.6, '#efe9dc', '#4f5c3a', 'mill');
+  const bakery = addBuilding(27, -22, 14, 10, 5.6, 4.0, '#ffe3b8', '#7c3b24', 'bakery');
+
+  // вывески над дверями
+  function addSign(parent: THREE.Group, text: string, color: string, y: number, depth: number) {
+    const cv = document.createElement('canvas');
+    cv.width = 256;
+    cv.height = 64;
+    const g = cv.getContext('2d');
+    if (g) {
+      g.fillStyle = color;
+      g.fillRect(0, 0, 256, 64);
+      g.strokeStyle = '#e2c675';
+      g.lineWidth = 4;
+      g.strokeRect(5, 5, 246, 54);
+      g.fillStyle = '#fff3d6';
+      g.font = 'bold 27px Georgia, serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(text, 128, 34);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.2, 1.3),
+      new THREE.MeshBasicMaterial({ map: tex }),
+    );
+    sign.position.set(0, y, depth + 0.1);
+    parent.add(sign);
+  }
+  addSign(manufacture, 'МАНУФАКТУРА', '#1f5b3c', 4.6, 5.55);
+  addSign(mill, 'МУКОМОЛЬНЯ', '#1f5b3c', 4.9, 5.05);
+  addSign(bakery, 'ПЕКАРНЯ', '#1f5b3c', 4.1, 5.05);
+
+  // --- водяное колесо мукомольни ---
+  const wheel = new THREE.Group();
+  wheel.position.set(8.6, 3.1, -26);
+  const wheelMat = new THREE.MeshStandardMaterial({ color: '#6d4c41' });
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.18, 8, 28), wheelMat);
+  rim.castShadow = true;
+  wheel.add(rim);
+  const rim2 = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.14, 8, 24), wheelMat);
+  rim2.castShadow = true;
+  wheel.add(rim2);
+  for (let i = 0; i < 8; i++) {
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.1, 0.16), wheelMat);
+    spoke.position.set(0, 1.55, 0);
+    spoke.rotation.z = (i * Math.PI) / 4;
+    spoke.castShadow = true;
+    wheel.add(spoke);
+    const paddle = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.9), woodMat);
+    const a = (i * Math.PI) / 4;
+    paddle.position.set(Math.cos(a) * 3.0, Math.sin(a) * 3.0, 0);
+    paddle.rotation.z = a;
+    wheel.add(paddle);
+  }
+  wheel.rotation.y = Math.PI / 2;
+  scene.add(wheel);
+
+  // река за мельницей
+  const river = new THREE.Mesh(
+    new THREE.PlaneGeometry(180, 10),
+    new THREE.MeshStandardMaterial({ color: '#4d9cc4', roughness: 0.25, metalness: 0.1 }),
+  );
+  river.rotation.x = -Math.PI / 2;
+  river.position.set(0, 0.05, -36);
+  river.receiveShadow = true;
+  scene.add(river);
+
+  // --- колодец ---
+  const well = new THREE.Group();
+  well.position.set(-13, 0, 8);
+  const wellBase = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.9, 1.5, 10), new THREE.MeshStandardMaterial({ color: '#9a9082' }));
+  wellBase.position.y = 0.75;
+  wellBase.castShadow = true;
+  wellBase.receiveShadow = true;
+  well.add(wellBase);
+  const wellRoof = gableRoof(4, 2.4, 1.4, '#8e3b2e');
+  wellRoof.position.y = 3.6;
+  well.add(wellRoof);
+  for (const ox of [-1.5, 1.5]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.6, 0.22), woodMat);
+    post.position.set(ox, 2.2, 0);
+    well.add(post);
+  }
+  scene.add(well);
+  addCollider(-13, 8, 4, 4, 'well');
+
+  // --- ярмарочные прилавки ---
+  function addStall(x: number, z: number, awning: string) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(6, 1.1, 2.4), woodMat);
+    counter.position.y = 0.55;
+    counter.castShadow = true;
+    counter.receiveShadow = true;
+    g.add(counter);
+    for (const ox of [-2.6, 2.6]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.4, 0.18), darkWood);
+      post.position.set(ox, 1.7, -0.9);
+      g.add(post);
+    }
+    const top = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.18, 3.0), new THREE.MeshStandardMaterial({ color: awning }));
+    top.position.set(0, 3.4, 0);
+    top.castShadow = true;
+    g.add(top);
+    scene.add(g);
+    addCollider(x, z, 6.6, 2.6, 'stall');
+  }
+  addStall(-8, 16, '#1f5b3c');
+  addStall(0, 16, '#d9a54a');
+  addStall(8, 16, '#f0d18a');
+
+  // --- сад ---
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#6d4c41' });
+  const leafMat = new THREE.MeshStandardMaterial({ color: '#4f8a3d', flatShading: true });
+  for (let i = 0; i < 6; i++) {
+    const tx = -48 + (i % 3) * 7;
+    const tz = 8 + Math.floor(i / 3) * 8;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.4, 6), trunkMat);
+    trunk.position.set(tx, 1.2, tz);
+    trunk.castShadow = true;
+    scene.add(trunk);
+    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.7, 0), leafMat);
+    crown.position.set(tx, 3.3, tz);
+    crown.castShadow = true;
+    scene.add(crown);
+    addCollider(tx, tz, 1.2, 1.2, 'tree');
+  }
+
+  // --- поле пшеницы ---
+  const wheatMat = new THREE.MeshStandardMaterial({ color: '#e0b84a' });
+  const wheatGeo = new THREE.ConeGeometry(0.16, 1.1, 5);
+  const wheat = new THREE.InstancedMesh(wheatGeo, wheatMat, 120);
+  const m4 = new THREE.Matrix4();
+  let wi = 0;
+  for (let r = 0; r < 10; r++) {
+    for (let c = 0; c < 12; c++) {
+      m4.makeTranslation(36 + c * 0.9, 0.55, 8 + r * 0.9);
+      wheat.setMatrixAt(wi++, m4);
+    }
+  }
+  wheat.castShadow = true;
+  scene.add(wheat);
+
+  // --- игрок ---
+  const player = {
+    x: 0,
+    z: 12,
+    vx: 0,
+    vz: 0,
+    yaw: 0,
+    pitch: -0.04,
+    eye: 1.7,
+    speed: 5.2,
+    run: 8.6,
+  };
+  const radius = 0.55;
+
+  const keys: Record<string, boolean> = {};
+  let started = false;
+  const isTouch = window.matchMedia('(pointer: coarse)').matches;
+
+  const setHint = (text: string) => {
+    if (hintEl) hintEl.textContent = text;
+  };
+
+  function requestLock() {
+    try {
+      const res = canvas!.requestPointerLock() as unknown as Promise<void> | undefined;
+      if (res && typeof res.catch === 'function') res.catch(() => {});
+    } catch { /* ignore */ }
+  }
+
+  function startGame() {
+    started = true;
+    startBtn?.classList.add('hidden');
+    setHint(isTouch ? 'Джойстик — слева, обзор — свайп справа' : 'WASD — идти, мышь — обзор, Shift — бег');
+    if (!isTouch) requestLock();
+  }
+
+  startBtn?.addEventListener('click', startGame);
+
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement !== canvas && started && !isTouch) {
+      setHint('Пауза — нажми «Продолжить», чтобы вернуться');
+      startBtn?.classList.remove('hidden');
+      if (startBtn) startBtn.textContent = 'Продолжить';
+    }
+  });
+  canvas.addEventListener('click', () => {
+    if (!started) return;
+    if (!isTouch && document.pointerLockElement !== canvas) requestLock();
+  });
+
+  // --- клавиатура ---
+  window.addEventListener('keydown', (e) => {
+    keys[e.key.toLowerCase()] = true;
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(e.key.toLowerCase())) e.preventDefault();
+  });
+  window.addEventListener('keyup', (e) => {
+    keys[e.key.toLowerCase()] = false;
+  });
+
+  // --- мышь ---
+  document.addEventListener('mousemove', (e) => {
+    if (document.pointerLockElement !== canvas) return;
+    player.yaw -= e.movementX * 0.0022;
+    player.pitch = clamp(player.pitch - e.movementY * 0.0018, -1.25, 1.25);
+  });
+
+  // --- сенсор: джойстик слева, обзор справа ---
+  const joy = { id: -1, sx: 0, sy: 0, dx: 0, dy: 0 };
+  const look = { id: -1, x: 0, y: 0 };
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    if (!started) return;
+    const rect = canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    if (px < rect.width * 0.45 && joy.id === -1) {
+      joy.id = e.pointerId;
+      joy.sx = e.clientX;
+      joy.sy = e.clientY;
+      joy.dx = 0;
+      joy.dy = 0;
+    } else if (look.id === -1) {
+      look.id = e.pointerId;
+      look.x = e.clientX;
+      look.y = e.clientY;
+    }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'touch') return;
+    if (e.pointerId === joy.id) {
+      joy.dx = clamp((e.clientX - joy.sx) / 60, -1, 1);
+      joy.dy = clamp((e.clientY - joy.sy) / 60, -1, 1);
+    } else if (e.pointerId === look.id) {
+      player.yaw -= (e.clientX - look.x) * 0.006;
+      player.pitch = clamp(player.pitch - (e.clientY - look.y) * 0.004, -1.25, 1.25);
+      look.x = e.clientX;
+      look.y = e.clientY;
+    }
+  });
+  const endPointer = (e: PointerEvent) => {
+    if (e.pointerId === joy.id) { joy.id = -1; joy.dx = 0; joy.dy = 0; }
+    if (e.pointerId === look.id) look.id = -1;
+  };
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+
+  // --- размер ---
+  function resize() {
+    const w = host!.clientWidth || 1280;
+    const h = host!.clientHeight || 720;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  let lastTime = performance.now();
+
+  function update(dt: number) {
+    let ix = 0;
+    let iz = 0;
+    if (keys['w'] || keys['ц'] || keys['arrowup']) iz += 1;
+    if (keys['s'] || keys['ы'] || keys['arrowdown']) iz -= 1;
+    if (keys['d'] || keys['в'] || keys['arrowright']) ix += 1;
+    if (keys['a'] || keys['ф'] || keys['arrowleft']) ix -= 1;
+    ix += joy.dx;
+    iz -= joy.dy;
+
+    const len = Math.hypot(ix, iz);
+    if (len > 1) { ix /= len; iz /= len; }
+    const running = !!(keys['shift'] || keys['shiftleft']);
+    const target = running ? player.run : player.speed;
+    const fx = -Math.sin(player.yaw);
+    const fz = -Math.cos(player.yaw);
+    const rx = Math.cos(player.yaw);
+    const rz = -Math.sin(player.yaw);
+    const wishX = (fx * iz + rx * ix) * target;
+    const wishZ = (fz * iz + rz * ix) * target;
+    const k = 1 - Math.pow(0.0009, dt);
+    player.vx += (wishX - player.vx) * k;
+    player.vz += (wishZ - player.vz) * k;
+
+    let nx = player.x + player.vx * dt;
+    for (const c of colliders) if (circleHits(nx, player.z, radius, c)) nx = player.x;
+    let nz = player.z + player.vz * dt;
+    for (const c of colliders) if (circleHits(nx, nz, radius, c)) nz = player.z;
+    player.x = clamp(nx, -78, 78);
+    player.z = clamp(nz, -78, 78);
+
+    camera.position.set(player.x, player.eye, player.z);
+    camera.rotation.set(player.pitch, player.yaw, 0);
+
+    wheel.rotation.x += dt * 1.4;
+    sun.target.position.set(player.x, 0, player.z);
+    sun.position.set(player.x - 34, 48, player.z + 26);
+  }
+
+  function frame() {
+    const now = performance.now();
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    if (started) update(dt);
+    else {
+      camera.position.set(player.x, player.eye, player.z);
+      camera.rotation.set(player.pitch, player.yaw, 0);
+    }
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  frame();
+
+  // --- отладочный хук для QA ---
+  (window as unknown as Record<string, unknown>).__dbg3d = {
+    scene,
+    camera,
+    renderer,
+    player,
+    colliders,
+    start: startGame,
+    isStarted: () => started,
+    teleport: (x: number, z: number, yaw = 0) => { player.x = x; player.z = z; player.yaw = yaw; player.vx = 0; player.vz = 0; },
+    hitAt: (x: number, z: number) => colliders.filter((c) => circleHits(x, z, 0.01, c)).map((c) => c.name),
+    setKey: (k: string, v: boolean) => { keys[k] = v; },
+  };
+}
