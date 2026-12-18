@@ -106,6 +106,7 @@
   .booktabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 16px;}
   .booktab{border:1px solid var(--line);background:var(--panel2);color:var(--txt);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:12px;}
   .booktab.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset;}
+  input[type=range]{width:100%;accent-color:var(--acc);margin:8px 0;}
   .bookgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
   .bookcard{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12px;display:flex;flex-direction:column;gap:7px;}
   .bookcard.done{border-color:var(--good);}
@@ -287,6 +288,23 @@
     <p id="loading-text">Инициализация...</p>
   </div>
 </div>
+<div class="overlay" id="settings-screen" role="dialog" aria-modal="true" aria-label="Настройки">
+  <div class="modal" style="max-width:460px">
+    <button class="closebtn" onclick="closeSettings()" aria-label="Закрыть настройки">✖</button>
+    <h2>⚙️ Настройки</h2>
+    <p>Громкость</p>
+    <input type="range" id="set-volume" min="0" max="100" value="70" oninput="setVolume(this.value)" aria-label="Громкость">
+    <p>Качество графики</p>
+    <div class="diffrow">
+      <button class="diffbtn" id="q-low" onclick="setQuality('low')">Низкое<small>максимум FPS</small></button>
+      <button class="diffbtn" id="q-medium" onclick="setQuality('medium')">Среднее<small>баланс</small></button>
+      <button class="diffbtn sel" id="q-high" onclick="setQuality('high')">Высокое<small>тени и эффекты</small></button>
+    </div>
+    <p style="margin-top:12px">Управление</p>
+    <button class="btn" onclick="toggleInvert()">Инверсия наклона камеры: <b id="invert-state">выкл</b></button>
+    <p style="font-size:10px;color:var(--dim)">WASD — движение · Space — джетпак · V — ровер · T — пушка · J — экспедиции · B — книга · M — рынок · O — панель · G — дроны · C — камера · P — фото · H — медали · Tab — скан · Esc — пауза</p>
+  </div>
+</div>
 <div class="overlay" id="pause-screen" role="dialog" aria-modal="true" aria-label="Пауза">
   <div class="modal" style="max-width:380px">
     <h2 style="text-align:center">⏸️ Пауза</h2>
@@ -294,6 +312,7 @@
     <div class="startbtns">
       <button class="btn big center" onclick="togglePause()">▶️ Продолжить</button>
       <button class="btn center" onclick="togglePause();openBook()">📖 Книга развития</button>
+      <button class="btn center" onclick="togglePause();openSettings()">⚙️ Настройки</button>
       <button class="btn center" onclick="togglePause();confirmReset()">🗑️ Сбросить прогресс</button>
     </div>
   </div>
@@ -438,7 +457,7 @@ function makeState(diff){
     worldData:{},
     items:{tools:0, parts:0, bacteria:0, drones:0, relic:0, rover:0},
     techs:{mining:false, terraform:false, ship:false},
-    medals:{}, relicUnlocked:false, droneMode:'follow', weatherSurvived:0, quests:{}, cannonLevel:1,
+    medals:{}, relicUnlocked:false, droneMode:'follow', weatherSurvived:0, quests:{}, cannonLevel:1, volume:70, quality:'high', invertPitch:false,
     shipBuilt:false, ship:{engine:0, cargo:0, science:0},
     planetId:'home', over:null, loseReason:'',
     tickCount:0, day:1, score:0, lastDilemma:0, activeDilemma:null,
@@ -736,7 +755,7 @@ function tone(f,d,t,v){
     audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
     if(audioCtx.state==='suspended') audioCtx.resume();
     const o=audioCtx.createOscillator(), g=audioCtx.createGain();
-    o.type=t||'sine'; o.frequency.value=f; g.gain.value=v||0.07;
+    o.type=t||'sine'; o.frequency.value=f; g.gain.value=(v||0.07)*((typeof G!=='undefined'&&G.volume!==undefined?G.volume:70)/100);
     g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+(d||0.1));
     o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+(d||0.1));
   }catch(e){}
@@ -915,6 +934,7 @@ function initThree(){
       else if(document.getElementById('starmap').style.display==='flex') closeStarMap();
       else if(document.getElementById('craft-screen').style.display==='flex') closeCraft();
       else if(document.getElementById('upgrade-screen').style.display==='flex') closeUpgrade();
+      else if(document.getElementById('settings-screen').style.display==='flex') closeSettings();
       else if(cannonMode) toggleCannon();
       else if(buildMode) cancelBuild();
       else togglePause();
@@ -3248,7 +3268,7 @@ function onMove(e){
   if(canvasPointer===e.pointerId&&(e.buttons&1)){
     const dx=e.clientX-downX, dy=e.clientY-downY;
     if(Math.abs(dx)+Math.abs(dy)>6) dragging=true;
-    if(dragging){ camYaw-=dx*0.005; camPitch=clamp(camPitch+dy*0.004,0.15,1.4); camVelYaw=-dx*0.005; camVelPitch=dy*0.004; downX=e.clientX; downY=e.clientY; }
+    if(dragging){ camYaw-=dx*0.005; camPitch=clamp(camPitch+(G.invertPitch?-dy:dy)*0.004,0.15,1.4); camVelYaw=-dx*0.005; camVelPitch=dy*0.004; downX=e.clientX; downY=e.clientY; }
   }
   if(buildMode&&!dragging&&e.target===renderer.domElement) updateGhost();
   updateCursorHint(e);
@@ -4032,6 +4052,9 @@ function applySave(s){
   if(G.happiness===undefined)G.happiness=60;
   if(G.market===undefined)G.market=null;
   if(!G.cannonLevel)G.cannonLevel=1;
+  if(G.volume===undefined)G.volume=70;
+  if(!G.quality)G.quality='high';
+  if(G.invertPitch===undefined)G.invertPitch=false;
   if(!G.wave)G.wave={killed:0,total:0};
   if(!G.worldData)G.worldData={};
   if(!G.quests)G.quests={};
@@ -4202,6 +4225,37 @@ function selectDiff(d){
   ['easy','normal','hard'].forEach(k=>document.getElementById('diff-'+k).classList.toggle('sel',k===d));
   const desc={easy:'+50% ресурсов, технологии −25%, мягче цели колонизации',normal:'Сбалансированно',hard:'−30% ресурсов, технологии +50%, сильнее загрязнение'};
   document.getElementById('diff-desc').textContent=DIFFS[d].icon+' '+desc[d];
+}
+function openSettings(){ renderSettings(); document.getElementById('settings-screen').style.display='flex'; }
+function closeSettings(){ document.getElementById('settings-screen').style.display='none'; }
+function renderSettings(){
+  document.getElementById('set-volume').value=G.volume??70;
+  ['low','medium','high'].forEach(k=>document.getElementById('q-'+k).classList.toggle('sel',(G.quality||'high')===k));
+  document.getElementById('invert-state').textContent=G.invertPitch?'вкл':'выкл';
+}
+function setVolume(v){
+  G.volume=clamp(Number(v)||0,0,100);
+  tone(600,0.08,'triangle',0.05*(G.volume/100));
+  saveGame();
+}
+function setQuality(q){
+  G.quality=q;
+  ['low','medium','high'].forEach(k=>document.getElementById('q-'+k).classList.toggle('sel',k===q));
+  applyQuality();
+  saveGame();
+}
+function applyQuality(){
+  if(!renderer) return;
+  const q=G.quality||'high';
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,q==='low'?1:q==='medium'?1.25:1.5));
+  renderer.shadowMap.enabled=q!=='low';
+  if(scene&&scene.userData.sun) scene.userData.sun.castShadow=q!=='low';
+  renderer.shadowMap.needsUpdate=true;
+}
+function toggleInvert(){
+  G.invertPitch=!G.invertPitch;
+  document.getElementById('invert-state').textContent=G.invertPitch?'вкл':'выкл';
+  saveGame();
 }
 function togglePause(){
   if(!gameStarted||G.over||photoMode||shipFlyTarget) return;
