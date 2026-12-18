@@ -486,6 +486,9 @@ const MEDALS = [
   {id:'trader', title:'Торговец', desc:'Заключить 3 сделки с караваном.', test:()=>(G.stats.trades||0)>=3},
   {id:'happy', title:'Улыбки', desc:'Довести счастье колонистов до 80.', test:()=>(G.happiness||0)>=80},
   {id:'defender', title:'Защитник базы', desc:'Уничтожить 10 мобов.', test:()=>(G.stats.mobKills||0)>=10},
+  {id:'merchant', title:'Купец', desc:'Заключить 10 сделок с караваном.', test:()=>(G.stats.trades||0)>=10},
+  {id:'agronomist', title:'Агроном', desc:'Построить ферму.', test:()=>(G.buildings.farm||0)>0},
+  {id:'harvest', title:'Урожай', desc:'Довести запас еды до 100.', test:()=>(G.res.food||0)>=100},
 ];
 function checkMedals(){
   let unlocked=false;
