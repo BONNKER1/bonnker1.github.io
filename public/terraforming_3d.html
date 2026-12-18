@@ -763,7 +763,7 @@ const C=(hex)=>new THREE.Color(hex);
 let scene,camera,renderer,clock,raycaster,pointer,terrain,waterMesh,worldGroup,interactive=[];
 let astronaut,astMoveTarget,astMiningNode,miningAccum,ship,shipLandingT,particles=[],nodes=[],buildings=[];
 let camYaw=0.7,camPitch=0.95,camDist=42,camFocus=new THREE.Vector3(0,0,0),camTarget=new THREE.Vector3(0,0,0);
-let chaseCamera=false, chaseDist=8, photoMode=false, cinematic=null;
+let chaseCamera=false, chaseDist=8, photoMode=false, cinematic=null, camVelYaw=0, camVelPitch=0;
 let buildMode=null, dragging=false,downX=0,downY=0;
 let gameStarted=false;
 /* доп. визуал */
@@ -3136,14 +3136,14 @@ function onDown(e){
   if(e.button!==0||!gameStarted) return;
   if(document.body.classList.contains('panel-open')) document.body.classList.remove('panel-open');
   if(document.activeElement?.matches('button')) document.activeElement.blur();
-  canvasPointer=e.pointerId; dragging=false; downX=e.clientX; downY=e.clientY;
+  canvasPointer=e.pointerId; dragging=false; downX=e.clientX; downY=e.clientY; camVelYaw=0; camVelPitch=0;
 }
 function onMove(e){
   setPointer(e);
   if(canvasPointer===e.pointerId&&(e.buttons&1)){
     const dx=e.clientX-downX, dy=e.clientY-downY;
     if(Math.abs(dx)+Math.abs(dy)>6) dragging=true;
-    if(dragging){ camYaw-=dx*0.005; camPitch=clamp(camPitch+dy*0.004,0.15,1.4); downX=e.clientX; downY=e.clientY; }
+    if(dragging){ camYaw-=dx*0.005; camPitch=clamp(camPitch+dy*0.004,0.15,1.4); camVelYaw=-dx*0.005; camVelPitch=dy*0.004; downX=e.clientX; downY=e.clientY; }
   }
   if(buildMode&&!dragging&&e.target===renderer.domElement) updateGhost();
   updateCursorHint(e);
@@ -3571,6 +3571,11 @@ function animate(){
   const dt=Math.min(clock.getDelta(),0.05);
   updateSky();
   if(worldGroup&&gameStarted){
+    if(!dragging&&(Math.abs(camVelYaw)>0.0005||Math.abs(camVelPitch)>0.0005)){
+      camYaw+=camVelYaw;
+      camPitch=clamp(camPitch+camVelPitch,0.15,1.4);
+      camVelYaw*=0.92; camVelPitch*=0.92;
+    }
     // камера с клавиатуры: Q/E — поворот, R/F — зум
     const rot=1.8*dt;
     if(keys['KeyQ']) camYaw+=rot;
