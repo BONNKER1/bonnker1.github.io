@@ -96,6 +96,9 @@
   #toast{position:fixed; top:52px; left:50%; transform:translateX(-50%); z-index:30; background:rgba(0,0,0,.75); color:#fff; padding:8px 16px; border-radius:10px; font-size:13px; opacity:0; transition:opacity .3s; pointer-events:none; white-space:nowrap;}
   #toast.show{opacity:1;}
   #flash{position:fixed; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:2;}
+  #loading-screen{position:fixed; inset:0; background:rgba(4,8,16,.82); display:none; align-items:center; justify-content:center; z-index:60; padding:14px;}
+  #loading-bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:12px 0;}
+  #loading-fill{height:100%;width:0;background:var(--acc);transition:width .2s ease;}
   body.photo-mode :is(.hud,#panel,#logbox,#minimap,#ctrlhint,#cursor-hint,#toast){display:none;}
   #photo-tools{position:fixed;right:12px;bottom:12px;z-index:6;display:none;gap:6px;}
   #medal-screen{z-index:41;}
@@ -277,6 +280,13 @@
   </div>
 </div>
 
+<div class="loading-overlay" id="loading-screen" role="status" aria-live="polite">
+  <div class="modal" style="max-width:420px">
+    <h2>🌍 Загрузка...</h2>
+    <div id="loading-bar"><div id="loading-fill"></div></div>
+    <p id="loading-text">Инициализация...</p>
+  </div>
+</div>
 <div class="overlay" id="start-screen">
   <div class="modal">
     <h2>🌍 ТЕРРАФОРМЕР 3D</h2>
@@ -4180,6 +4190,15 @@ function selectDiff(d){
   const desc={easy:'+50% ресурсов, технологии −25%, мягче цели колонизации',normal:'Сбалансированно',hard:'−30% ресурсов, технологии +50%, сильнее загрязнение'};
   document.getElementById('diff-desc').textContent=DIFFS[d].icon+' '+desc[d];
 }
+function showLoading(){
+  const screen=document.getElementById('loading-screen'), fill=document.getElementById('loading-fill'), text=document.getElementById('loading-text');
+  if(!screen) return;
+  screen.style.display='flex';
+  fill.style.width='15%'; text.textContent='Пробуждение ядра...';
+  requestAnimationFrame(()=>{ fill.style.width='60%'; text.textContent='Генерация поверхности...'; });
+  setTimeout(()=>{ fill.style.width='100%'; text.textContent='Готово!'; },250);
+  setTimeout(()=>{ screen.style.display='none'; },650);
+}
 function startNew(){
   clearSave();
   planets=makePlanets();
@@ -4194,7 +4213,7 @@ function startNew(){
   log('🌌 Терраформер 3D: прилетайте, стройте базу, колонизируйте 3 планеты.');
   gameStarted=true; ensureTicking(); ensureThree();
   loadPlanet('home');
-  sndBuild(); saveGame(); renderAll();
+  sndBuild(); saveGame(); renderAll(); showLoading();
 }
 function startContinue(){
   const s=loadGame();
@@ -4211,7 +4230,7 @@ function startContinue(){
   const dilemma=DILEMMAS.find(d=>d.id===G.activeDilemma);
   if(dilemma) showDilemma(dilemma);
   tone(500,0.08,'triangle',0.03);
-  renderAll();
+  renderAll(); showLoading();
 }
 function resetAll(){
   clearSave();
