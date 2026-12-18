@@ -3650,6 +3650,15 @@ function tick(){
     if(worldGroup&&supplyPods.length<3&&planets.some(p=>p.colonized&&p.id!==G.planetId)) spawnSupplyPod();
     podTimer=60;
   }
+  if(r.pollution>70&&buildings.length&&Math.random()<0.3){
+    const b=buildings[Math.floor(Math.random()*buildings.length)];
+    b.maxHp=b.maxHp||120;
+    b.hp=Math.max(0,(b.hp??b.maxHp)-1.5);
+    b.damaged=b.hp<b.maxHp;
+    applyBuildingTierVisuals(b);
+    if(b.hp<=0) destroyBuilding(b);
+    else if(Math.random()<0.12) log('🌫️ Загрязнение разъедает «'+BUILD[b.type].label+'» — нужен ремонт',true);
+  }
   if(r.pollution>=100){ gameOver('☠️ Загрязнение 100% — '+P().name+' непригодна.'); return; }
   if(r.population<0.5){ gameOver('👋 Колония на '+P().name+' покинута.'); return; }
   checkQuests();
