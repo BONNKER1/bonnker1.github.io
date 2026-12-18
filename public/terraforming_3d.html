@@ -404,6 +404,7 @@ function P(){ return planets.find(p=>p.id===G.planetId); }
 function diff(){ return DIFFS[G.diff]; }
 const SEASONS=['Весна','Лето','Осень','Зима'];
 function season(){ return SEASONS[Math.floor((G.day-1)/3)%4]; }
+function isNight(){ return clamp(0.5+0.5*Math.sin(dayPhase*Math.PI*2),0.10,1)<0.42; }
 function resCap(kind){
   const base=2000 + G.buildings.storage * Math.round(500 * bl('storage'));
   if(kind==='food'||kind==='water') return Math.round(base*0.4);
@@ -1638,9 +1639,10 @@ function spawnMob(){
   worldGroup.add(mesh);
   if(!G.wave) G.wave={killed:0,total:0};
   G.wave.total++;
+  const nightBoost=isNight()?1.3:1;
   mobs.push({mesh,boss,
-    hp:boss?220:type==='bug'?40:70,maxHp:boss?220:type==='bug'?40:70,
-    speed:boss?1.8:type==='bug'?4.2:2.6,atk:boss?22:type==='bug'?7:11,cool:0,hitCool:0});
+    hp:(boss?220:type==='bug'?40:70)*nightBoost,maxHp:(boss?220:type==='bug'?40:70)*nightBoost,
+    speed:(boss?1.8:type==='bug'?4.2:2.6)*(isNight()?1.15:1),atk:(boss?22:type==='bug'?7:11)*nightBoost,cool:0,hitCool:0});
   log('👾 На базу движется '+(type==='bug'?'жук-камнеед':'кислотный слизень')+'!',true);
   toast('👾 Нападение! Защитите базу!');
   sndLose();
@@ -1678,7 +1680,7 @@ function updateMobs(dt){
       m.mesh.position.y=groundH(m.mesh.position.x,m.mesh.position.z);
       m.mesh.rotation.y=Math.atan2(dx,dz);
     } else if(m.cool<=0){
-      m.cool=1;
+      m.cool=isNight()?0.7:1.4;
       target.maxHp=target.maxHp||120;
       target.hp=Math.max(0,(target.hp??target.maxHp)-m.atk);
       target.damaged=target.hp<target.maxHp;
