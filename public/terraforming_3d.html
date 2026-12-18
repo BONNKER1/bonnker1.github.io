@@ -3923,6 +3923,7 @@ function gameOver(reason){
 function enterBuildMode(type){
   if(G.over)return;
   cancelBuild();
+  document.body.classList.add('panel-open');
   buildMode=type;
   buildGhost=makeGhost(type);
   const mh=document.getElementById('modehint');
