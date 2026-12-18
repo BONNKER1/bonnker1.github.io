@@ -637,6 +637,7 @@ const QUESTS=[
   {id:'newhome', title:'Новый дом', text:'Мир готов принять жизнь. Колонизируйте вторую планету.', test:()=>colonizedCount()>=2},
   {id:'three', title:'Три мира', text:'Три планеты, три новых дома. Завершите терраформирование галактики!', test:()=>colonizedCount()>=WIN_TARGET},
 ];
+function techDepth(t){ return t.req?1+techDepth(TECHS.find(x=>x.id===t.req)):0; }
 function checkQuests(){
   if(!G.quests)G.quests={};
   const quest=QUESTS.find(q=>!G.quests[q.id]&&q.test());
@@ -670,12 +671,20 @@ function renderBook(){
   if(bookTab==='missions'){
     html=QUESTS.map(q=>{ const done=G.quests[q.id]; return '<div class="bookcard '+(done?'done':'')+'"><b>'+(done?'✅ ':'🎯 ')+q.title+'</b><div class="meta">'+q.text+'</div></div>'; }).join('');
   } else if(bookTab==='techs'){
-    html='<div class="bookgrid">'+TECHS.map(t=>{
-      const done=G.techs[t.id], locked=t.req&&!G.techs[t.req], cost=techCost(t);
-      const dis=(done||locked||G.res.science<cost)?'disabled':'';
-      return '<div class="bookcard '+(done?'done':locked?'locked':'')+'"><b>'+t.icon+' '+t.label+'</b><div class="meta">'+t.desc+(locked?' · нужно: '+TECHS.find(x=>x.id===t.req).label:'')+'</div>'+
-        '<button class="btn" '+dis+' onclick="research(\''+t.id+'\');renderBook()">'+(done?'✓ Изучено':(locked?'🔒 Заблокировано':'Исследовать · 🔬'+cost))+'</button></div>';
-    }).join('')+'</div>';
+    const tiers={};
+    for(const t of TECHS){ const d=techDepth(t); (tiers[d]=tiers[d]||[]).push(t); }
+    html=Object.keys(tiers).sort((a,b)=>a-b).map(d=>{
+      const cards=tiers[d].map(t=>{
+        const done=G.techs[t.id], locked=t.req&&!G.techs[t.req], cost=techCost(t);
+        const dis=(done||locked||G.res.science<cost)?'disabled':'';
+        return '<div class="bookcard '+(done?'done':locked?'locked':'')+'"><b>'+t.icon+' '+t.label+'</b>'+
+          (t.req?'<div class="meta">↳ от «'+TECHS.find(x=>x.id===t.req).label+'»</div>':'')+
+          '<div class="meta">'+t.desc+'</div>'+
+          '<button class="btn" '+dis+' onclick="research(\''+t.id+'\');renderBook()">'+(done?'✓ Изучено':(locked?'🔒 Заблокировано':'Исследовать · 🔬'+cost))+'</button></div>';
+      }).join('');
+      return (Number(d)>0?'<div style="text-align:center;color:var(--acc);font-size:15px;margin:4px 0 2px">↓</div>':'')+
+        '<div class="bookgrid">'+cards+'</div>';
+    }).join('');
   } else if(bookTab==='buildings'){
     html='<div class="bookgrid">'+Object.keys(BUILD).map(id=>{
       const d=BUILD[id], locked=(id==='greenhouse'&&!G.techs.farming)||(id==='well'&&!G.techs.hydrology);
