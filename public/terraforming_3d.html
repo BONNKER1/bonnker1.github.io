@@ -3619,7 +3619,8 @@ function tick(){
   const popCap=120+rates.popCapBonus;
   const h=habitability(P());
   const sheltered=buildings.some(b=>b.type==='dome'&&!b.damaged);
-  const happyTarget=clamp(50+(r.food>0?10:-25)+((r.water||0)>0?5:-20)+rates.habitat*3-r.pollution*0.4+(sheltered?10:0)-(G.weather.type!=='clear'?10:0)+colonizedCount()*2,0,100);
+  const greenBonus=Math.min(8,floraItems.filter(f=>f.cur>0.5).length*0.5);
+  const happyTarget=clamp(50+(r.food>0?10:-25)+((r.water||0)>0?5:-20)+rates.habitat*3-r.pollution*0.4+(sheltered?16:0)-(G.weather.type!=='clear'?10:0)+colonizedCount()*2+greenBonus+((G.buildings.greenhouse||0)>0?4:0),0,100);
   G.happiness=clamp((G.happiness??60)+(happyTarget-(G.happiness??60))*0.2,0,100);
   const growth=(h>50?0.12:-0.03)+rates.habitat*0.08+(G.happiness-50)*0.003;
   r.population=clamp(r.population+growth,0,popCap);
