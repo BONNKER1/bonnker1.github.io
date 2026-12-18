@@ -3726,6 +3726,18 @@ function tick(){
   if(!gameStarted||G.over||photoMode||shipFlyTarget||expeditionDialog!==null) return;
   G.tickCount++;
   G.day=Math.floor(G.tickCount/60)+1; // новый день каждые 60 сек
+  const TIPS=[
+    [5,'🖱️ Кликните по земле — космонавт пойдёт туда. Здания ставятся из панели справа (☰).'],
+    [20,'📡 Tab — импульсный скан: находит скрытые ресурсы рядом.'],
+    [40,'🧭 J — журнал экспедиций: цели и маршруты к сигналам.'],
+    [60,'🤖 G — режим дронов · V — ровер · T — пушка.'],
+    [80,'📖 B — Книга развития: технологии, здания, миссии и достижения.'],
+    [100,'👾 Мобы атакуют базу! Ставьте забор и турели, чините здания кликом по ним.'],
+  ];
+  if(!G.tipsShown) G.tipsShown={};
+  for(const [at,text] of TIPS){
+    if(G.tickCount===at&&!G.tipsShown[at]){ G.tipsShown[at]=true; toast(text); log('💡 '+text); }
+  }
   const d=diff(), r=G.res, cap=resCap(), rates=productionRates();
   // еда и погода
   if(G.weather.timer>0){
@@ -3992,6 +4004,7 @@ function applySave(s){
   if(!G.wave)G.wave={killed:0,total:0};
   if(!G.worldData)G.worldData={};
   if(!G.quests)G.quests={};
+  if(!G.tipsShown)G.tipsShown={};
   if(G.score===undefined)G.score=0;
   if(G.day===undefined)G.day=1;
   planets=makePlanets();
