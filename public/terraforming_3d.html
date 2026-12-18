@@ -485,6 +485,7 @@ const MEDALS = [
   {id:'storm', title:'Выживший', desc:'Пережить любое стихийное бедствие.', test:()=>G.weatherSurvived>0},
   {id:'trader', title:'Торговец', desc:'Заключить 3 сделки с караваном.', test:()=>(G.stats.trades||0)>=3},
   {id:'happy', title:'Улыбки', desc:'Довести счастье колонистов до 80.', test:()=>(G.happiness||0)>=80},
+  {id:'defender', title:'Защитник базы', desc:'Уничтожить 10 мобов.', test:()=>(G.stats.mobKills||0)>=10},
 ];
 function checkMedals(){
   let unlocked=false;
@@ -1691,7 +1692,7 @@ function updateMobs(dt){
       spawnParticles(m.mesh.position.x,m.mesh.position.y+0.5,m.mesh.position.z,0x9b3b2e);
       const gain=Math.round(10+Math.random()*15);
       G.res.minerals=clamp(G.res.minerals+gain,0,resCap());
-      log('⚔️ Моб уничтожен: +'+gain+'⛏️'); addScore(15,'за моба');
+      log('⚔️ Моб уничтожен: +'+gain+'⛏️'); G.stats.mobKills=(G.stats.mobKills||0)+1; addScore(15,'за моба');
       if(m.boss){ G.res.science=clamp(G.res.science+50,0,resCap()); addScore(80,'за босса'); toast('💀 Босс повержен! +50🔬'); }
       G.wave.killed++;
       if(G.wave.killed>=G.wave.total){
@@ -1731,7 +1732,7 @@ function cannonImpact(x,z){
         spawnParticles(m.mesh.position.x,m.mesh.position.y+0.5,m.mesh.position.z,0x9b3b2e);
         G.res.minerals=clamp(G.res.minerals+20,0,resCap());
         removeWorldObject(m.mesh); mobs.splice(i,1);
-        addScore(20,'за моба');
+        G.stats.mobKills=(G.stats.mobKills||0)+1; addScore(20,'за моба');
       }
     }
   }
@@ -2752,7 +2753,7 @@ function updateDrones(dt){
           const gain=Math.round(10+Math.random()*15);
           G.res.minerals=clamp(G.res.minerals+gain,0,resCap());
           log('🤖 Дрон-охранник уничтожил моба: +'+gain+'⛏️');
-          addScore(15,'за моба');
+          G.stats.mobKills=(G.stats.mobKills||0)+1; addScore(15,'за моба');
           removeWorldObject(mob.mesh); mobs.splice(mobs.indexOf(mob),1);
         }
       }
