@@ -152,6 +152,9 @@
   @keyframes rock{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
   @keyframes modalIn{from{opacity:0;transform:scale(.96) translateY(10px)}to{opacity:1;transform:none}}
   .overlay .modal{animation:modalIn .18s ease-out;}
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{ animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+  }
   @media(pointer:coarse){
     .modal{position:relative;padding-top:22px;}
     .modal::before{content:'';position:absolute;top:6px;left:50%;transform:translateX(-50%);width:40px;height:4px;border-radius:2px;background:var(--line);}
@@ -773,7 +776,7 @@ const C=(hex)=>new THREE.Color(hex);
 let scene,camera,renderer,clock,raycaster,pointer,terrain,waterMesh,worldGroup,interactive=[];
 let astronaut,astMoveTarget,astMiningNode,miningAccum,ship,shipLandingT,particles=[],nodes=[],buildings=[];
 let camYaw=0.7,camPitch=0.95,camDist=42,camFocus=new THREE.Vector3(0,0,0),camTarget=new THREE.Vector3(0,0,0);
-let chaseCamera=false, chaseDist=8, photoMode=false, cinematic=null, camVelYaw=0, camVelPitch=0, lastInput=Date.now();
+let chaseCamera=false, chaseDist=8, photoMode=false, cinematic=null, camVelYaw=0, camVelPitch=0, lastInput=Date.now(), reducedMotion=false;
 let buildMode=null, dragging=false,downX=0,downY=0;
 let gameStarted=false;
 /* доп. визуал */
@@ -3188,7 +3191,7 @@ function loadPlanet(id,isRestore=false,arriving=false){
   document.body.classList.add('expedition-ready');
   saveWorldState();
   camFocus.copy(astronaut.position); camTarget.copy(camFocus);
-  cinematic={t:0,dur:4.5};
+  cinematic=reducedMotion?null:{t:0,dur:4.5};
   shipLandingT=isRestore&&!arriving?1:0; astMoveTarget=null;
   log((isRestore&&!arriving?'💾 Загружена ':'🛬 Прибытие на ')+P().icon+' '+P().name+'.');
 }
@@ -3652,7 +3655,7 @@ function animate(){
   updateSky();
   if(gameStarted&&!photoMode&&Date.now()-lastInput>8000) document.body.classList.add('hud-idle');
   if(worldGroup&&gameStarted){
-    if(!dragging&&(Math.abs(camVelYaw)>0.0005||Math.abs(camVelPitch)>0.0005)){
+    if(!dragging&&!reducedMotion&&(Math.abs(camVelYaw)>0.0005||Math.abs(camVelPitch)>0.0005)){
       camYaw+=camVelYaw;
       camPitch=clamp(camPitch+camVelPitch,0.15,1.4);
       camVelYaw*=0.92; camVelPitch*=0.92;
@@ -4242,6 +4245,7 @@ function ensureThree(){
 (function init(){
   try{
     if(safeGet(THEME_KEY)==='light')document.body.classList.add('light');
+    reducedMotion=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const PRIMARY=['triggerPulseScan','openBook','toggleDrone','togglePanel'];
     document.querySelectorAll('.toolbar .iconbtn').forEach(btn=>{
       const oc=btn.getAttribute('onclick')||'';
