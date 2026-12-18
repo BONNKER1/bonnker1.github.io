@@ -229,8 +229,8 @@
 
 <div id="panel"></div>
 
-<div id="logbox"><div class="logtitle" onclick="this.parentElement.classList.toggle('collapsed')" style="cursor:pointer" title="Свернуть/развернуть">📜 Журнал событий</div><div id="log"></div></div>
-<div id="toast"></div>
+<div id="logbox"><div class="logtitle" onclick="this.parentElement.classList.toggle('collapsed')" style="cursor:pointer" title="Свернуть/развернуть">📜 Журнал событий</div><div id="log" aria-live="polite"></div></div>
+<div id="toast" aria-live="polite"></div>
 <div id="flash"></div>
 <canvas id="minimap" width="170" height="170" aria-label="Мини-карта. Клик задаёт точку назначения" title="Клик — проложить маршрут"></canvas>
 <div id="joystick" aria-hidden="true"><div id="joystick-knob"></div></div>
@@ -244,7 +244,7 @@
   <button class="iconbtn" onclick="takePhoto()">Скачать PNG</button>
   <button class="iconbtn" onclick="togglePhoto()">Выйти (Esc)</button>
 </div>
-<div class="overlay" id="medal-screen">
+<div class="overlay" id="medal-screen" role="dialog" aria-modal="true">
   <div class="modal">
     <button class="closebtn" onclick="closeMedals()" aria-label="Закрыть достижения">✖</button>
     <h2><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="9" r="5"/><path d="m9 13-2 8 5-3 5 3-2-8"/></svg> Достижения</h2>
@@ -294,7 +294,7 @@
   </div>
 </div>
 
-<div class="overlay" id="starmap">
+<div class="overlay" id="starmap" role="dialog" aria-modal="true">
   <div class="modal">
     <button class="closebtn" onclick="closeStarMap()">✖</button>
     <h2>🛰️ Звёздная карта</h2>
@@ -303,7 +303,7 @@
   </div>
 </div>
 
-<div class="overlay" id="craft-screen">
+<div class="overlay" id="craft-screen" role="dialog" aria-modal="true">
   <div class="modal">
     <button class="closebtn" onclick="closeCraft()">✖</button>
     <h2><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z"/></svg> Мастерская</h2>
@@ -312,7 +312,7 @@
   </div>
 </div>
 
-<div class="overlay" id="upgrade-screen">
+<div class="overlay" id="upgrade-screen" role="dialog" aria-modal="true">
   <div class="modal">
     <button class="closebtn" onclick="closeUpgrade()">✖</button>
     <div class="big" id="upg-icon">🏗️</div>
@@ -322,7 +322,7 @@
   </div>
 </div>
 
-<div class="overlay" id="dilemma-screen">
+<div class="overlay" id="dilemma-screen" role="dialog" aria-modal="true">
   <div class="modal">
     <div class="big" id="dilemma-icon">⚖️</div>
     <h2 id="dilemma-title" style="text-align:center;">Событие</h2>
@@ -331,7 +331,7 @@
   </div>
 </div>
 
-<div class="overlay" id="win-screen">
+<div class="overlay" id="win-screen" role="dialog" aria-modal="true">
   <div class="modal win">
     <div class="big">🏆</div>
     <h2>ПОБЕДА!</h2>
@@ -342,7 +342,7 @@
   </div>
 </div>
 
-<div class="overlay" id="lose-screen">
+<div class="overlay" id="lose-screen" role="dialog" aria-modal="true">
   <div class="modal lose">
     <div class="big">☠️</div>
     <h2>ИГРА ОКОНЧЕНА</h2>
@@ -887,6 +887,9 @@ function initThree(){
       else if(document.getElementById('medal-screen').style.display==='flex') closeMedals();
       else if(document.getElementById('book-screen').style.display==='flex') closeBook();
       else if(document.getElementById('market-screen').style.display==='flex') closeMarket();
+      else if(document.getElementById('starmap').style.display==='flex') closeStarMap();
+      else if(document.getElementById('craft-screen').style.display==='flex') closeCraft();
+      else if(document.getElementById('upgrade-screen').style.display==='flex') closeUpgrade();
       else if(cannonMode) toggleCannon();
       else cancelBuild();
       return;
