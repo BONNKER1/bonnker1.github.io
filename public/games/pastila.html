@@ -1859,6 +1859,7 @@ function startStation(st) {
 }
 
 function interactStation(st) {
+  if (st.name === 'mill') { millInteract(); return; }
   if (st.inProgress) {
     sfx.error();
     addToast('Ещё готовится…');
@@ -1985,7 +1986,11 @@ function findNearest() {
       const d = Math.hypot(player.x - (st.x + st.w / 2), player.y - (st.y + st.h / 2));
       if (d < bestDist) {
         bestDist = d;
-        best = { kind: 'station', key, obj: st, glowX: st.x + st.w / 2, glowY: st.y + st.h / 2, glowR: st.w * 0.55, hx: st.x + st.w / 2, hy: st.y + 16 };
+        if (key === 'mill') {
+          best = { kind: 'mill', obj: st, glowX: st.x + st.w / 2, glowY: st.y + st.h / 2, glowR: st.w * 0.55, hx: st.x + st.w / 2, hy: st.y + 20 };
+        } else {
+          best = { kind: 'station', key, obj: st, glowX: st.x + st.w / 2, glowY: st.y + st.h / 2, glowR: st.w * 0.55, hx: st.x + st.w / 2, hy: st.y + 16 };
+        }
       }
     }
   }
@@ -2043,6 +2048,7 @@ function objectAt(x, y) {
   for (const key in stations) {
     const st = stations[key];
     if (x >= st.x && x <= st.x + st.w && y >= st.y && y <= st.y + st.h) {
+      if (key === 'mill') return { kind: 'mill', obj: st };
       return { kind: 'station', key, obj: st };
     }
   }
@@ -2085,6 +2091,7 @@ function interactObject(target, viaClick) {
   else if (target.kind === 'wheat') interactWheat(target.obj);
   else if (target.kind === 'berryBush') harvestBerryBush(target.obj);
   else if (target.kind === 'station') interactStation(target.obj);
+  else if (target.kind === 'mill') millInteract();
   else if (target.kind === 'factory') factoryAction(target.key);
   else if (target.kind === 'market') sellGoods();
   else if (target.kind === 'well') collectWater();
@@ -2490,6 +2497,158 @@ function factoryHint(st) {
 }
 
 // ============================================================
+// 12в. МУКОМОЛЬНЯ: ЗЕРНО → ПОМОЛ → ПРОСЕВ
+// ============================================================
+const MILL_STATIONS = [
+  { key: 'grain',  num: 1, label: 'Зерно', x: 710, y: 226, w: 54, h: 56 },
+  { key: 'stones', num: 2, label: 'Помол', x: 768, y: 226, w: 54, h: 56 },
+  { key: 'sift',   num: 3, label: 'Сито',  x: 826, y: 226, w: 54, h: 56 },
+];
+const MILL_GRIND_TIME = 2.4;
+const MILL_SIFT_NEED = 3;
+const MILL_YIELD = 2;
+
+const millCycle = {
+  stage: 'idle', // idle → grinding → ground → sifting → idle
+  timer: 0,
+  sift: 0,
+  emit: 0,
+  stone: 0,
+  shake: 0,
+  doneFlash: 0,
+  time: 0,
+};
+
+function millStageIndex() {
+  if (millCycle.doneFlash > 0) return 3;
+  if (millCycle.stage === 'idle') return 0;
+  if (millCycle.stage === 'grinding') return 1;
+  return 2;
+}
+
+function millActiveKey() {
+  if (millCycle.doneFlash > 0) return '';
+  if (millCycle.stage === 'idle') return 'grain';
+  if (millCycle.stage === 'grinding') return 'stones';
+  return 'sift';
+}
+
+function millProgress() {
+  return millCycle.stage === 'grinding' ? clamp(millCycle.timer / MILL_GRIND_TIME, 0, 1) : 0;
+}
+
+function millReset() {
+  millCycle.stage = 'idle';
+  millCycle.timer = 0;
+  millCycle.sift = 0;
+  millCycle.emit = 0;
+}
+
+function millInteract() {
+  if (millCycle.doneFlash > 0) { sfx.click(); addToast('Мука готова — забирай!'); return; }
+  millAction(millActiveKey());
+}
+
+function millAction(key) {
+  const st = stations.mill;
+
+  if (key === 'grain') {
+    if (millCycle.stage !== 'idle') { sfx.click(); addToast('Партия уже в работе — следи за подсказкой'); return; }
+    if (state.wheat < 2) {
+      sfx.error();
+      addToast('Для помола нужно 2🌾 — вырасти пшеницу в поле');
+      return;
+    }
+    state.wheat -= 2;
+    pulseSlot('wheat', '−2');
+    millCycle.stage = 'grinding';
+    millCycle.timer = 0;
+    millCycle.emit = 0;
+    sfx.bake();
+    addToast('Мельница: зерно засыпано, жернова мелют');
+    return;
+  }
+
+  if (key === 'stones') {
+    if (millCycle.stage === 'grinding') {
+      sfx.click();
+      addToast('Жернова мелют… ' + Math.round(millProgress() * 100) + '%');
+      return;
+    }
+    if (millCycle.stage === 'ground') {
+      sfx.click();
+      addToast('Мука смолота — просей через сито');
+      return;
+    }
+    sfx.error();
+    addToast('Сначала засыпь зерно в ковш');
+    return;
+  }
+
+  if (key === 'sift') {
+    if (millCycle.stage === 'ground' || millCycle.stage === 'sifting') {
+      millCycle.stage = 'sifting';
+      millCycle.sift++;
+      millCycle.shake = 0.35;
+      sfx.slice();
+      spawnSparkles(st.x + 183, st.y + 145, 5, '#FFF3D6');
+      if (millCycle.sift >= MILL_SIFT_NEED) finishMillBatch();
+      else addToast('Просеиваем: ' + millCycle.sift + ' / ' + MILL_SIFT_NEED);
+      return;
+    }
+    if (millCycle.stage === 'grinding') { sfx.click(); addToast('Жернова ещё мелют…'); return; }
+    sfx.error();
+    addToast('Сначала засыпь зерно и смели муку');
+  }
+}
+
+function finishMillBatch() {
+  const st = stations.mill;
+  millCycle.doneFlash = 1.2;
+  gain('flour', MILL_YIELD, st.x + 183, st.y + 140, '🥣');
+  spawnSparkles(st.x + 183, st.y + 152, 16, '#FFF3D6');
+  sfx.done();
+  shake = Math.max(shake, 1.1);
+  addToast('Готово: ' + MILL_YIELD + ' муки! Неси в пекарню');
+  millReset();
+}
+
+function updateMillCycle(dt) {
+  millCycle.time += dt;
+  millCycle.doneFlash = Math.max(0, millCycle.doneFlash - dt);
+  millCycle.shake = Math.max(0, millCycle.shake - dt);
+  const grinding = millCycle.stage === 'grinding';
+  millCycle.stone += dt * (grinding ? 4.2 : 0.35);
+  if (!grinding) return;
+  millCycle.timer += dt * (upgrades.oven ? 1.25 : 1);
+  millCycle.emit += dt;
+  if (millCycle.emit > 0.14) {
+    millCycle.emit = 0;
+    spawnParticle(stations.mill.x + 138 + rand(-5, 5), stations.mill.y + 148, {
+      vx: rand(0.4, 1.6), vy: rand(-0.5, 0.3), g: 0.02,
+      size: rand(2, 4), color: '#F5EFE0', type: 'flour', life: 0.9, decay: 0.03,
+    });
+  }
+  if (millCycle.timer >= MILL_GRIND_TIME) {
+    millCycle.stage = 'ground';
+    millCycle.timer = 0;
+    sfx.done();
+    spawnSparkles(stations.mill.x + 138, stations.mill.y + 148, 8, '#FFF3D6');
+    addToast('Мука смолота — просей через сито');
+  }
+}
+
+function millHint() {
+  const A = showTouchControls ? '✋' : 'E';
+  if (millCycle.doneFlash > 0) return 'Мука готова: +' + MILL_YIELD + ' 🥣';
+  if (millCycle.stage === 'idle') {
+    return state.wheat >= 2 ? A + ' · засыпать зерно (2🌾)' : 'Нужно 2🌾 — вырасти пшеницу в поле';
+  }
+  if (millCycle.stage === 'grinding') return 'Жернова мелют… ' + Math.round(millProgress() * 100) + '%';
+  return A + ' · просеять муку (' + millCycle.sift + '/' + MILL_SIFT_NEED + ')';
+}
+
+// ============================================================
 // 13. ОБНОВЛЕНИЕ МИРА
 // ============================================================
 function update(dt) {
@@ -2509,6 +2668,7 @@ function update(dt) {
   updateBerryBushes(dt);
   updateStations(dt);
   updateFactory(dt);
+  updateMillCycle(dt);
   updateCustomers(dt);
   updateRain(dt);
   updateCat(dt);
@@ -2687,7 +2847,8 @@ function updateStations(dt) {
       }
       if (st.progress >= st.duration) completeStation(st);
     } else {
-      st.wheel += dt * (key === 'mill' ? -0.9 : 1.3);
+      const spin = key === 'mill' ? (millCycle.stage === 'grinding' ? -11 : -0.9) : 1.3;
+      st.wheel += dt * spin;
     }
   }
 }
@@ -3917,10 +4078,11 @@ function drawMillWheel(st, time) {
   ctx.beginPath();
   ctx.ellipse(cx + 2, cy + 24, 32, 8, 0, Math.PI * 0.08, Math.PI * 0.92);
   ctx.stroke();
-  const foamRate = st.inProgress ? 0.0022 : 0.0011;
+  const busy = millCycle.stage === 'grinding';
+  const foamRate = busy ? 0.0022 : 0.0011;
   for (let i = 0; i < 3; i++) {
     const p = (time * foamRate + i / 3) % 1;
-    const a = (st.inProgress ? 0.75 : 0.5) * (1 - p);
+    const a = (busy ? 0.75 : 0.5) * (1 - p);
     ctx.strokeStyle = 'rgba(240,250,255,' + a.toFixed(3) + ')';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -3955,12 +4117,14 @@ function drawStation(st, time) {
 
   // труба (до крыши, чтобы крыша её немного перекрыла)
   const chx = x + w - 92, chy = y + 42, chw = 20, chh = 38;
-  ctx.fillStyle = '#7A4A38';
-  ctx.fillRect(chx, chy, chw, chh);
-  ctx.fillStyle = '#5A3326';
-  ctx.fillRect(chx + chw - 6, chy, 6, chh);
-  ctx.fillStyle = '#8E5A44';
-  ctx.fillRect(chx - 3, chy - 5, chw + 6, 7);
+  if (st.name !== 'mill') {
+    ctx.fillStyle = '#7A4A38';
+    ctx.fillRect(chx, chy, chw, chh);
+    ctx.fillStyle = '#5A3326';
+    ctx.fillRect(chx + chw - 6, chy, 6, chh);
+    ctx.fillStyle = '#8E5A44';
+    ctx.fillRect(chx - 3, chy - 5, chw + 6, 7);
+  }
 
   // стена
   const wg = ctx.createLinearGradient(0, by, 0, by + bh);
@@ -4011,40 +4175,44 @@ function drawStation(st, time) {
   ctx.stroke();
 
   // дым из трубы
-  for (let i = 0; i < 3; i++) {
-    const p = (time * 0.22 + i / 3) % 1;
-    ctx.globalAlpha = (1 - p) * 0.3;
-    ctx.fillStyle = '#FFF8EC';
+  if (st.name !== 'mill') {
+    for (let i = 0; i < 3; i++) {
+      const p = (time * 0.22 + i / 3) % 1;
+      ctx.globalAlpha = (1 - p) * 0.3;
+      ctx.fillStyle = '#FFF8EC';
+      ctx.beginPath();
+      ctx.arc(chx + chw / 2 + Math.sin(p * 7 + i) * 7, chy - 8 - p * 46, 4 + p * 9, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  if (st.name !== 'mill') {
+    // окна
+    drawWarmWindow(bx + 18, by + 36, 28, 22);
+    drawWarmWindow(bx + bw - 46, by + 36, 28, 22);
+
+    // дверь
+    const dx = x + w / 2 - 18, dy = by + 52;
+    ctx.fillStyle = '#4E2E1A';
+    rr(dx - 3, dy - 3, 42, 43, 6);
+    ctx.fill();
+    ctx.fillStyle = '#8A5A34';
+    rr(dx, dy, 36, 40, 4);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(60,34,16,0.6)';
+    ctx.lineWidth = 1.5;
+    for (let i = 1; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(dx + i * 12, dy + 2);
+      ctx.lineTo(dx + i * 12, dy + 38);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#F4C96B';
     ctx.beginPath();
-    ctx.arc(chx + chw / 2 + Math.sin(p * 7 + i) * 7, chy - 8 - p * 46, 4 + p * 9, 0, TAU);
+    ctx.arc(dx + 28, dy + 20, 2.2, 0, TAU);
     ctx.fill();
   }
-  ctx.globalAlpha = 1;
-
-  // окна
-  drawWarmWindow(bx + 18, by + 36, 28, 22);
-  drawWarmWindow(bx + bw - 46, by + 36, 28, 22);
-
-  // дверь
-  const dx = x + w / 2 - 18, dy = by + 52;
-  ctx.fillStyle = '#4E2E1A';
-  rr(dx - 3, dy - 3, 42, 43, 6);
-  ctx.fill();
-  ctx.fillStyle = '#8A5A34';
-  rr(dx, dy, 36, 40, 4);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(60,34,16,0.6)';
-  ctx.lineWidth = 1.5;
-  for (let i = 1; i < 3; i++) {
-    ctx.beginPath();
-    ctx.moveTo(dx + i * 12, dy + 2);
-    ctx.lineTo(dx + i * 12, dy + 38);
-    ctx.stroke();
-  }
-  ctx.fillStyle = '#F4C96B';
-  ctx.beginPath();
-  ctx.arc(dx + 28, dy + 20, 2.2, 0, TAU);
-  ctx.fill();
 
   // вывеска со значком станции
   const signLabel = st.label;
@@ -4072,7 +4240,10 @@ function drawStation(st, time) {
   ctx.fillText(st.icon, signX0, by + 21);
   textAt(signLabel, signX0 + signIconW + 6, by + 25, signFont, '#FFF3DC', 'left');
 
-  if (st.name === 'mill') drawMillWheel(st, time);
+  if (st.name === 'mill') {
+    drawMillMachines(time);
+    drawMillWheel(st, time);
+  }
 
   // прогресс
   if (st.inProgress) {
@@ -5435,6 +5606,9 @@ function hintLabel(hint) {
   if (hint.kind === 'factory') {
     return factoryHint(hint.obj);
   }
+  if (hint.kind === 'mill') {
+    return millHint();
+  }
   if (hint.kind === 'station') {
     const st = hint.obj;
     if (st.inProgress) return 'Готовится… ' + Math.round(st.progress / st.duration * 100) + '%';
@@ -6644,6 +6818,213 @@ function drawFactoryStation(st, time) {
 function drawFactory(time) {
   drawFactoryYard(time);
   for (const st of FACTORY_STATIONS) drawFactoryStation(st, time);
+}
+
+// --- Мукомольня: три машины на фасаде мельницы ---
+function drawMillPlaque(ms, active, done) {
+  const px = ms.x + 3, py = ms.y + ms.h - 17, pw = ms.w - 6, ph = 16;
+  rr(px, py, pw, ph, 4);
+  const g = ctx.createLinearGradient(0, py, 0, py + ph);
+  if (active) {
+    g.addColorStop(0, '#B98552');
+    g.addColorStop(1, '#7A4E2C');
+  } else if (done) {
+    g.addColorStop(0, '#2F7A52');
+    g.addColorStop(1, '#1F5B3C');
+  } else {
+    g.addColorStop(0, '#8A6A4A');
+    g.addColorStop(1, '#5E4028');
+  }
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = active ? BRAND.goldLight : 'rgba(60,34,16,0.6)';
+  ctx.lineWidth = active ? 1.5 : 1;
+  ctx.stroke();
+  textAt(ms.num + ' ' + ms.label, ms.x + ms.w / 2, py + 12, 'bold 9.5px Georgia',
+    active ? '#FFF6E2' : done ? '#FFE9BC' : 'rgba(255,246,226,0.78)');
+}
+
+function drawMillGrain(ms, time) {
+  const cx = ms.x + ms.w / 2;
+  const top = ms.y + 3;
+  // опора бункера
+  ctx.fillStyle = '#6D4C41';
+  ctx.fillRect(cx - 2, top + 19, 4, 11);
+  // бункер
+  ctx.beginPath();
+  ctx.moveTo(cx - 19, top);
+  ctx.lineTo(cx + 19, top);
+  ctx.lineTo(cx + 8, top + 19);
+  ctx.lineTo(cx - 8, top + 19);
+  ctx.closePath();
+  const hg = ctx.createLinearGradient(0, top, 0, top + 19);
+  hg.addColorStop(0, '#A9764A');
+  hg.addColorStop(1, '#7A4E2C');
+  ctx.fillStyle = hg;
+  ctx.fill();
+  ctx.strokeStyle = '#5D3A22';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  // зерно в бункере
+  const hasGrain = millCycle.stage === 'idle' ? state.wheat >= 2 : true;
+  if (hasGrain) {
+    ctx.fillStyle = '#FBC02D';
+    for (const [ox, oy] of [[-10, 5], [-4, 3], [3, 6], [10, 4], [-7, 10], [1, 11], [8, 11]]) {
+      ctx.beginPath();
+      ctx.ellipse(cx + ox, top + oy, 1.8, 1.1, 0.5, 0, TAU);
+      ctx.fill();
+    }
+  }
+  // поток зерна при помоле
+  if (millCycle.stage === 'grinding') {
+    const t = (time * 0.012) % 1;
+    for (let i = 0; i < 4; i++) {
+      const p = (t + i / 4) % 1;
+      ctx.fillStyle = 'rgba(251,192,45,' + (1 - p).toFixed(2) + ')';
+      ctx.beginPath();
+      ctx.arc(cx + 2 + p * 5, top + 19 + p * 20, 1.6, 0, TAU);
+      ctx.fill();
+    }
+  }
+}
+
+function drawMillStones(ms) {
+  const cx = ms.x + ms.w / 2;
+  const base = ms.y + 24;
+  // станина
+  ctx.fillStyle = '#7A4E2C';
+  rr(ms.x + 6, base, ms.w - 12, 5, 2);
+  ctx.fill();
+  ctx.fillStyle = '#5D3A22';
+  ctx.fillRect(ms.x + 10, base + 5, 5, 4);
+  ctx.fillRect(ms.x + ms.w - 15, base + 5, 5, 4);
+  // нижний жёрнов
+  ctx.beginPath();
+  ctx.ellipse(cx, base - 1, 18, 6, 0, 0, TAU);
+  ctx.fillStyle = '#B9AE9D';
+  ctx.fill();
+  ctx.strokeStyle = '#8D8274';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  // верхний жёрнов
+  ctx.beginPath();
+  ctx.ellipse(cx, base - 7, 15, 5, 0, 0, TAU);
+  ctx.fillStyle = '#D6CCBC';
+  ctx.fill();
+  ctx.strokeStyle = '#9A9082';
+  ctx.stroke();
+  // вращающиеся насечки
+  const ang = millCycle.stone;
+  ctx.strokeStyle = '#8D8274';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 8; i++) {
+    const a = ang + i * Math.PI / 4;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 5, base - 7 + Math.sin(a) * 1.8);
+    ctx.lineTo(cx + Math.cos(a) * 13, base - 7 + Math.sin(a) * 4.2);
+    ctx.stroke();
+  }
+  // ось и ручка
+  ctx.fillStyle = '#5D4037';
+  ctx.beginPath();
+  ctx.arc(cx, base - 7, 2, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = '#6D4C41';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx, base - 7);
+  ctx.lineTo(cx + 16, base - 12);
+  ctx.stroke();
+  // мучная пыль при помоле
+  if (millCycle.stage === 'grinding') {
+    for (let i = 0; i < 3; i++) {
+      const p = (millCycle.time * 0.5 + i / 3) % 1;
+      ctx.fillStyle = 'rgba(245,239,224,' + (0.7 * (1 - p)).toFixed(2) + ')';
+      ctx.beginPath();
+      ctx.arc(cx + 14 + p * 8, base - 2 - p * 12, 2 + p * 3, 0, TAU);
+      ctx.fill();
+    }
+  }
+}
+
+function drawMillSift(ms, time) {
+  const shakeAmt = millCycle.shake > 0 ? Math.sin(time * 0.09) * 2.2 * (millCycle.shake / 0.35) : 0;
+  const cx = ms.x + ms.w / 2 + shakeAmt;
+  const cy = ms.y + 13;
+  // подвес
+  ctx.strokeStyle = '#5D3A22';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(ms.x + 8, ms.y + 2);
+  ctx.lineTo(cx - 8, cy - 6);
+  ctx.moveTo(ms.x + ms.w - 8, ms.y + 2);
+  ctx.lineTo(cx + 8, cy - 6);
+  ctx.stroke();
+  // сито
+  ctx.beginPath();
+  ctx.arc(cx, cy, 10, 0, TAU);
+  const sg = ctx.createRadialGradient(cx - 3, cy - 3, 1, cx, cy, 10);
+  sg.addColorStop(0, '#E3C193');
+  sg.addColorStop(1, '#B98A58');
+  ctx.fillStyle = sg;
+  ctx.fill();
+  ctx.strokeStyle = '#7A4E2C';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // сетка
+  ctx.strokeStyle = 'rgba(90,58,30,0.5)';
+  ctx.lineWidth = 0.7;
+  for (let i = -2; i <= 2; i++) {
+    ctx.beginPath(); ctx.moveTo(cx - 8, cy + i * 3); ctx.lineTo(cx + 8, cy + i * 3); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + i * 3, cy - 8); ctx.lineTo(cx + i * 3, cy + 8); ctx.stroke();
+  }
+  // дуга прогресса просева
+  if (millCycle.sift > 0 && millCycle.doneFlash <= 0) {
+    const frac = millCycle.sift / MILL_SIFT_NEED;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 13, -Math.PI / 2, -Math.PI / 2 + frac * TAU);
+    ctx.strokeStyle = '#FFD54F';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+  // горка муки внизу
+  const pile = millCycle.doneFlash > 0 ? 3 : millCycle.sift;
+  if (pile > 0) {
+    const px = ms.x + ms.w / 2, py = ms.y + 34;
+    ctx.beginPath();
+    ctx.moveTo(px - 16, py);
+    ctx.quadraticCurveTo(px - 6, py - pile * 2.6, px, py - pile * 2.8);
+    ctx.quadraticCurveTo(px + 6, py - pile * 2.6, px + 16, py);
+    ctx.closePath();
+    ctx.fillStyle = '#FBF6EA';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(160,140,110,0.5)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+}
+
+function drawMillMachines(time) {
+  const idx = millStageIndex();
+  for (const ms of MILL_STATIONS) {
+    const active = idx === ms.num - 1 && idx < 3;
+    const done = idx > ms.num - 1;
+    if (active) drawFactoryGlow(ms, time);
+    if (ms.key === 'grain') drawMillGrain(ms, time);
+    else if (ms.key === 'stones') drawMillStones(ms);
+    else drawMillSift(ms, time);
+    if (active && millCycle.stage === 'grinding') {
+      const frac = millProgress();
+      const bx = ms.x + 6, by = ms.y + ms.h - 22, bw = ms.w - 12;
+      rr(bx, by, bw, 4, 2);
+      ctx.fillStyle = 'rgba(40,24,12,0.45)';
+      ctx.fill();
+      rr(bx, by, bw * frac, 4, 2);
+      ctx.fillStyle = '#FFD54F';
+      ctx.fill();
+    }
+    drawMillPlaque(ms, active, done);
+  }
 }
 
 function drawWinOverlay(time) {
