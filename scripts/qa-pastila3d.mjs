@@ -117,10 +117,14 @@ try {
   // ходьба вперёд
   const before = await evalJS('({ x: __dbg3d.player.x, z: __dbg3d.player.z })');
   await evalJS('__dbg3d.teleport(0, 12, 0); __dbg3d.setKey("w", true); true');
-  await sleep(700);
+  let moved = false;
+  for (let i = 0; i < 20; i++) {
+    await sleep(200);
+    if ((await evalJS('__dbg3d.player.z')) < 11) { moved = true; break; }
+  }
   await evalJS('__dbg3d.setKey("w", false); true');
   const after = await evalJS('({ x: __dbg3d.player.x, z: __dbg3d.player.z })');
-  check('W moves the player forward', after.z < before.z - 1, { before, after });
+  check('W moves the player forward', moved, { before, after });
   await shot('02_walk');
 
   // коллизия: идём в стену мукомольни
@@ -159,6 +163,14 @@ try {
   await evalJS('__dbg3d.teleport(14, -8, -0.9); true');
   await sleep(250);
   await shot('05_bakery_view');
+
+  // лавка улучшений и трава
+  await evalJS('__dbg3d.teleport(14, 20, 0); true');
+  await sleep(250);
+  await shot('06_shop');
+  await evalJS('__dbg3d.teleport(-30, 22, 0.5); true');
+  await sleep(250);
+  await shot('07_orchard');
 
   // мобильный вид
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });

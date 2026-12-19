@@ -149,13 +149,22 @@ export function initPastila3D() {
     roof.position.y = wallH;
     group.add(roof);
 
-    // дверь
-    const door = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.1, 0.24), darkWood);
-    door.position.set(0, 1.55, d / 2 + 0.05);
-    group.add(door);
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.5, 0.12), woodMat);
-    frame.position.set(0, 1.75, d / 2 + 0.02);
-    group.add(frame);
+    // дверной проём: тёмная глубина, наличник и ступень
+    const doorway = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.1, 0.08), new THREE.MeshStandardMaterial({ color: '#221107' }));
+    doorway.position.set(0, 1.55, d / 2 + 0.03);
+    group.add(doorway);
+    for (const ox of [-1.45, 1.45]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.34, 3.5, 0.3), woodMat);
+      post.position.set(ox, 1.75, d / 2 + 0.08);
+      group.add(post);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.4, 0.32), darkWood);
+    lintel.position.set(0, 3.55, d / 2 + 0.08);
+    group.add(lintel);
+    const step = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.26, 1.0), new THREE.MeshStandardMaterial({ color: '#9a9082' }));
+    step.position.set(0, 0.13, d / 2 + 0.55);
+    step.receiveShadow = true;
+    group.add(step);
 
     // окна
     const winMat = new THREE.MeshStandardMaterial({ color: '#ffe7a3', emissive: '#f5a94e', emissiveIntensity: 0.35 });
@@ -189,9 +198,14 @@ export function initPastila3D() {
       g.lineWidth = 4;
       g.strokeRect(5, 5, 246, 54);
       g.fillStyle = '#fff3d6';
-      g.font = 'bold 27px Georgia, serif';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
+      let fs = 27;
+      g.font = `bold ${fs}px Georgia, serif`;
+      while (fs > 12 && g.measureText(text).width > 232) {
+        fs -= 1;
+        g.font = `bold ${fs}px Georgia, serif`;
+      }
       g.fillText(text, 128, 34);
     }
     const tex = new THREE.CanvasTexture(cv);
@@ -288,6 +302,58 @@ export function initPastila3D() {
   addStall(0, 16, '#d9a54a');
   addStall(8, 16, '#f0d18a');
 
+  // --- лавка улучшений ---
+  const shop = new THREE.Group();
+  shop.position.set(14, 0, 8);
+  const shopCounter = new THREE.Mesh(new THREE.BoxGeometry(5, 1.1, 2), woodMat);
+  shopCounter.position.y = 0.55;
+  shopCounter.castShadow = true;
+  shopCounter.receiveShadow = true;
+  shop.add(shopCounter);
+  for (const ox of [-2.2, 2.2]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.2, 0.2), darkWood);
+    post.position.set(ox, 1.6, -0.8);
+    shop.add(post);
+  }
+  const shopTop = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.2, 2.8), new THREE.MeshStandardMaterial({ color: '#d9a54a' }));
+  shopTop.position.set(0, 3.2, 0);
+  shopTop.castShadow = true;
+  shop.add(shopTop);
+  addSign(shop, 'ЛАВКА УЛУЧШЕНИЙ', '#1f5b3c', 3.0, 1.02);
+  shop.userData.interact = 'Лавка улучшений';
+  scene.add(shop);
+  addCollider(14, 8, 5.6, 2.6, 'shop');
+
+  // --- указатель ---
+  const signpost = new THREE.Group();
+  signpost.position.set(-7, 0, 10);
+  const signPost = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.2, 0.3), darkWood);
+  signPost.position.y = 1.6;
+  signPost.castShadow = true;
+  signpost.add(signPost);
+  const board = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.85, 0.16), woodMat);
+  board.position.set(1.25, 2.6, 0);
+  signpost.add(board);
+  const scv = document.createElement('canvas');
+  scv.width = 256;
+  scv.height = 80;
+  const sg2 = scv.getContext('2d');
+  if (sg2) {
+    sg2.fillStyle = '#a9764a';
+    sg2.fillRect(0, 0, 256, 80);
+    sg2.fillStyle = '#3e2412';
+    sg2.font = 'bold 30px Georgia, serif';
+    sg2.textAlign = 'center';
+    sg2.textBaseline = 'middle';
+    sg2.fillText('ЯРМАРКА →', 128, 42);
+  }
+  const stex = new THREE.CanvasTexture(scv);
+  stex.colorSpace = THREE.SRGBColorSpace;
+  const slabel = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 0.78), new THREE.MeshBasicMaterial({ map: stex }));
+  slabel.position.set(1.25, 2.6, 0.09);
+  signpost.add(slabel);
+  scene.add(signpost);
+
   // --- сад ---
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#6d4c41' });
   const leafMat = new THREE.MeshStandardMaterial({ color: '#4f8a3d', flatShading: true });
@@ -319,6 +385,43 @@ export function initPastila3D() {
   }
   wheat.castShadow = true;
   scene.add(wheat);
+
+  // --- трава и цветы ---
+  let seed = 1729;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const tuftGeo = new THREE.ConeGeometry(0.24, 0.34, 5);
+  const tuftMat = new THREE.MeshStandardMaterial({ color: '#5f9142' });
+  const tufts = new THREE.InstancedMesh(tuftGeo, tuftMat, 260);
+  const flowerGeo = new THREE.SphereGeometry(0.12, 6, 4);
+  const flowerMats = ['#f2d06b', '#f08fb0', '#fbf6ea'].map(c => new THREE.MeshStandardMaterial({ color: c }));
+  const flowers = flowerMats.map(m => new THREE.InstancedMesh(flowerGeo, m, 40));
+  const flowerCount = [0, 0, 0];
+  let tcount = 0;
+  let guard = 0;
+  while ((tcount < 260 || flowerCount.some(n => n < 40)) && guard++ < 5000) {
+    const x = -72 + rnd() * 144;
+    const z = -52 + rnd() * 112;
+    if (Math.hypot(x, z) < 26) continue;
+    if (z > -42 && z < -30) continue;
+    if (colliders.some(c => x > c.minX - 1.2 && x < c.maxX + 1.2 && z > c.minZ - 1.2 && z < c.maxZ + 1.2)) continue;
+    if (tcount < 260) {
+      m4.makeTranslation(x, 0.17, z);
+      tufts.setMatrixAt(tcount++, m4);
+    } else {
+      const fi = Math.floor(rnd() * 3);
+      if (flowerCount[fi] < 40) {
+        m4.makeTranslation(x, 0.5, z);
+        flowers[fi].setMatrixAt(flowerCount[fi]++, m4);
+      }
+    }
+  }
+  tufts.count = tcount;
+  tufts.castShadow = true;
+  scene.add(tufts);
+  for (let i = 0; i < 3; i++) {
+    flowers[i].count = flowerCount[i];
+    scene.add(flowers[i]);
+  }
 
   // --- игрок ---
   const player = {
