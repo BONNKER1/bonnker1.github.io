@@ -14,6 +14,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
         <span class="game3d-title">БЕЛЁВСКАЯ ПАСТИЛА · 3D</span>
         <span id="game3d-hint" class="game3d-hint">Кликни «Войти во двор»</span>
       </div>
+      <div id="game3d-hud" class="game3d-hud"></div>
       <button id="game3d-start" class="game3d-start" type="button">Войти во двор</button>
       <div id="game3d-prompt" class="game3d-prompt"></div>
       <div id="game3d-toast" class="game3d-toast"></div>
@@ -70,6 +71,30 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
     background: rgba(25, 15, 8, 0.42);
     padding: 5px 10px;
     border-radius: 999px;
+  }
+  .game3d-hud {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    top: 46px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .game3d-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: rgba(25, 15, 8, 0.55);
+    border: 1px solid rgba(226, 198, 117, 0.35);
+    color: #fff3d6;
+    font: 600 12px/1 'Segoe UI', system-ui, sans-serif;
+  }
+  .game3d-chip .ico {
+    font-size: 13px;
   }
   .game3d-crosshair {
     position: absolute;

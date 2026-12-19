@@ -108,6 +108,12 @@ try {
   await sleep(400);
   check('game started', await evalJS('__dbg3d.isStarted() === true'));
 
+  const hud = await evalJS('(() => ({ chips: document.querySelectorAll("#game3d-hud .game3d-chip").length, money: document.querySelector("#game3d-hud .game3d-chip[data-key=money] .val")?.textContent }))()');
+  check('HUD shows 8 resource chips with money 50', hud.chips === 8 && hud.money === '50', hud);
+  await evalJS('__dbg3d.add("apples", 2); true');
+  const hud2 = await evalJS('document.querySelector("#game3d-hud .game3d-chip[data-key=apples] .val")?.textContent');
+  check('HUD updates when resources change', hud2 === '2', hud2);
+
   // ходьба вперёд
   const before = await evalJS('({ x: __dbg3d.player.x, z: __dbg3d.player.z })');
   await evalJS('__dbg3d.teleport(0, 12, 0); __dbg3d.setKey("w", true); true');

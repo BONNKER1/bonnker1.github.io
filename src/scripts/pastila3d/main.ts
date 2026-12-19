@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createGameState, HUD_RESOURCES, addResource, type ResourceKey } from './game-core';
 
 type Collider = { minX: number; maxX: number; minZ: number; maxZ: number; name: string };
 
@@ -18,6 +19,39 @@ export function initPastila3D() {
   const startBtn = document.getElementById('game3d-start') as HTMLButtonElement | null;
   const hintEl = document.getElementById('game3d-hint');
   if (!host || !canvas) return;
+
+  const state = createGameState();
+  const hudEl = document.getElementById('game3d-hud');
+
+  function updateHud() {
+    if (!hudEl) return;
+    for (const chip of hudEl.querySelectorAll<HTMLElement>('.game3d-chip')) {
+      const key = chip.dataset.key as ResourceKey | undefined;
+      const val = chip.querySelector('.val');
+      if (key && val) val.textContent = String(Math.round(state[key]));
+    }
+  }
+
+  function buildHud() {
+    if (!hudEl) return;
+    hudEl.innerHTML = '';
+    for (const r of HUD_RESOURCES) {
+      const chip = document.createElement('span');
+      chip.className = 'game3d-chip';
+      chip.dataset.key = r.key;
+      chip.title = r.label;
+      const icon = document.createElement('span');
+      icon.className = 'ico';
+      icon.textContent = r.icon;
+      const val = document.createElement('span');
+      val.className = 'val';
+      val.textContent = '0';
+      chip.append(icon, val);
+      hudEl.append(chip);
+    }
+    updateHud();
+  }
+  buildHud();
 
   canvas.setAttribute('tabindex', '0');
 
@@ -574,5 +608,8 @@ export function initPastila3D() {
     prompt: () => prompt,
     interact: doInteract,
     setLook: (yaw: number, pitch: number) => { player.yaw = yaw; player.pitch = pitch; },
+    state,
+    add: (k: ResourceKey, n: number) => { addResource(state, k, n); updateHud(); },
+    updateHud,
   };
 }
