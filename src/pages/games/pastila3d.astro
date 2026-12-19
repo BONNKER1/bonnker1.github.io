@@ -15,6 +15,9 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
         <span id="game3d-hint" class="game3d-hint">Кликни «Войти во двор»</span>
       </div>
       <button id="game3d-start" class="game3d-start" type="button">Войти во двор</button>
+      <div id="game3d-prompt" class="game3d-prompt"></div>
+      <div id="game3d-toast" class="game3d-toast"></div>
+      <button id="game3d-action" class="game3d-action" type="button" aria-label="Действие">✋</button>
     </div>
   </section>
 </BaseLayout>
@@ -99,5 +102,62 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
   }
   .game3d-start.hidden {
     display: none;
+  }
+  .game3d-prompt {
+    position: absolute;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: rgba(255, 247, 228, 0.94);
+    border: 1.5px solid rgba(110, 70, 35, 0.55);
+    color: #4a2c14;
+    font: 600 14px/1 'Segoe UI', system-ui, sans-serif;
+    box-shadow: 0 6px 18px rgba(20, 12, 4, 0.3);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+  }
+  .game3d-prompt.show {
+    opacity: 1;
+  }
+  .game3d-toast {
+    position: absolute;
+    left: 50%;
+    bottom: 66px;
+    transform: translateX(-50%);
+    padding: 9px 18px;
+    border-radius: 12px;
+    background: rgba(25, 15, 8, 0.82);
+    color: #fff3d6;
+    font: 500 13px/1.2 'Segoe UI', system-ui, sans-serif;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .game3d-toast.show {
+    opacity: 1;
+  }
+  .game3d-action {
+    display: none;
+    position: absolute;
+    right: 20px;
+    bottom: 20px;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 225, 170, 0.8);
+    background: radial-gradient(circle at 35% 30%, #c96a45, #8a3a24);
+    color: #fff3d6;
+    font-size: 26px;
+    cursor: pointer;
+    box-shadow: 0 8px 22px rgba(10, 6, 2, 0.4);
+  }
+  @media (pointer: coarse) {
+    .game3d-action.show {
+      display: grid;
+      place-items: center;
+    }
   }
 </style>

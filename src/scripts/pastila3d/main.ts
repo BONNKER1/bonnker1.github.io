@@ -132,6 +132,7 @@ export function initPastila3D() {
     }
 
     scene.add(group);
+    group.userData.interact = name === 'manufacture' ? 'Мануфактура' : name === 'mill' ? 'Мукомольня' : 'Пекарня';
     addCollider(x, z, w, d, name);
     return group;
   }
@@ -224,6 +225,7 @@ export function initPastila3D() {
     well.add(post);
   }
   scene.add(well);
+  well.userData.interact = 'Колодец';
   addCollider(-13, 8, 4, 4, 'well');
 
   // --- ярмарочные прилавки ---
@@ -244,6 +246,7 @@ export function initPastila3D() {
     top.position.set(0, 3.4, 0);
     top.castShadow = true;
     g.add(top);
+    g.userData.interact = 'Ярмарка';
     scene.add(g);
     addCollider(x, z, 6.6, 2.6, 'stall');
   }
@@ -287,6 +290,9 @@ export function initPastila3D() {
   const player = {
     x: 0,
     z: 12,
+    y: 0,
+    vy: 0,
+    onGround: true,
     vx: 0,
     vz: 0,
     yaw: 0,
@@ -294,12 +300,40 @@ export function initPastila3D() {
     eye: 1.7,
     speed: 5.2,
     run: 8.6,
+    bob: 0,
+    stepDist: 0,
   };
   const radius = 0.55;
 
   const keys: Record<string, boolean> = {};
   let started = false;
   const isTouch = window.matchMedia('(pointer: coarse)').matches;
+
+  // --- звук шагов (WebAudio, без файлов) ---
+  let audioCtx: AudioContext | null = null;
+  function initAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') void audioCtx.resume();
+  }
+  function stepSound() {
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(130, t);
+    osc.frequency.exponentialRampToValueAtTime(58, t + 0.09);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.07, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+    osc.connect(g);
+    g.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + 0.13);
+  }
 
   const setHint = (text: string) => {
     if (hintEl) hintEl.textContent = text;
@@ -315,6 +349,7 @@ export function initPastila3D() {
   function startGame() {
     started = true;
     startBtn?.classList.add('hidden');
+    initAudio();
     setHint(isTouch ? 'Джойстик — слева, обзор — свайп справа' : 'WASD — идти, мышь — обзор, Shift — бег');
     if (!isTouch) requestLock();
   }
@@ -337,6 +372,7 @@ export function initPastila3D() {
   window.addEventListener('keydown', (e) => {
     keys[e.key.toLowerCase()] = true;
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(e.key.toLowerCase())) e.preventDefault();
+    if (!e.repeat && e.key.toLowerCase() === 'e') doInteract();
   });
   window.addEventListener('keyup', (e) => {
     keys[e.key.toLowerCase()] = false;
@@ -388,6 +424,51 @@ export function initPastila3D() {
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
 
+  // --- взаимодействие: прицел, подсказка, кнопка действия ---
+  const raycaster = new THREE.Raycaster();
+  const screenCenter = new THREE.Vector2(0, 0);
+  const promptEl = document.getElementById('game3d-prompt');
+  const toastEl = document.getElementById('game3d-toast');
+  const actionBtn = document.getElementById('game3d-action');
+  let prompt = '';
+  let toastTimer = 0;
+
+  function showToast(text: string) {
+    if (!toastEl) return;
+    toastEl.textContent = text;
+    toastEl.classList.add('show');
+    toastTimer = 2.2;
+  }
+
+  function updateInteraction() {
+    raycaster.setFromCamera(screenCenter, camera);
+    const hits = raycaster.intersectObjects(scene.children, true);
+    let found = '';
+    for (const h of hits) {
+      if (h.distance > 6) break;
+      let o: THREE.Object3D | null = h.object;
+      while (o) {
+        if (o.userData && typeof o.userData.interact === 'string') { found = o.userData.interact; break; }
+        o = o.parent;
+      }
+      if (found) break;
+    }
+    prompt = found;
+    if (promptEl) {
+      promptEl.textContent = found ? '[E] ' + found : '';
+      promptEl.classList.toggle('show', !!found);
+    }
+    actionBtn?.classList.toggle('show', !!found);
+  }
+
+  function doInteract() {
+    if (!prompt) return;
+    showToast(prompt + ': внутри ещё строим');
+    // здесь появится вход в интерьеры (M3)
+  }
+
+  actionBtn?.addEventListener('click', doInteract);
+
   // --- размер ---
   function resize() {
     const w = host!.clientWidth || 1280;
@@ -432,8 +513,32 @@ export function initPastila3D() {
     player.x = clamp(nx, -78, 78);
     player.z = clamp(nz, -78, 78);
 
-    camera.position.set(player.x, player.eye, player.z);
+    // гравитация и прыжок
+    if (keys[' '] && player.onGround) { player.vy = 8.2; player.onGround = false; }
+    player.vy -= 24 * dt;
+    player.y += player.vy * dt;
+    if (player.y <= 0) { player.y = 0; player.vy = 0; player.onGround = true; }
+
+    // покачивание и шаги
+    const planar = Math.hypot(player.vx, player.vz);
+    if (planar > 0.6) {
+      player.bob += dt * planar * 1.5;
+      player.stepDist += planar * dt;
+      if (player.stepDist > 2.4) { player.stepDist = 0; stepSound(); }
+    } else {
+      player.bob = 0;
+      player.stepDist = 0;
+    }
+    const bobY = Math.sin(player.bob * 2.2) * 0.035 * Math.min(planar / 6, 1);
+
+    camera.position.set(player.x, player.eye + player.y + bobY, player.z);
     camera.rotation.set(player.pitch, player.yaw, 0);
+
+    updateInteraction();
+    if (toastTimer > 0) {
+      toastTimer -= dt;
+      if (toastTimer <= 0) toastEl?.classList.remove('show');
+    }
 
     wheel.rotation.x += dt * 1.4;
     sun.target.position.set(player.x, 0, player.z);
@@ -466,5 +571,8 @@ export function initPastila3D() {
     teleport: (x: number, z: number, yaw = 0) => { player.x = x; player.z = z; player.yaw = yaw; player.vx = 0; player.vz = 0; },
     hitAt: (x: number, z: number) => colliders.filter((c) => circleHits(x, z, 0.01, c)).map((c) => c.name),
     setKey: (k: string, v: boolean) => { keys[k] = v; },
+    prompt: () => prompt,
+    interact: doInteract,
+    setLook: (yaw: number, pitch: number) => { player.yaw = yaw; player.pitch = pitch; },
   };
 }
