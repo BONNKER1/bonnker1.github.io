@@ -1,13 +1,26 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
+// Отдельная страница игры: без шапки и подвала магазина, на весь экран.
+const title = 'Белёвская пастила 3D';
+const description = '3D-игра от первого лица: двор пастильной мануфактуры, мукомольня и пекарня. Ходи, заходи в здания, вари пастилу.';
 ---
 
-<BaseLayout
-  title="Белёвская пастила 3D"
-  description="3D-игра от первого лица: двор пастильной мануфактуры, мукомольня и пекарня. Прототип."
->
-  <section class="game3d-section">
-    <div id="game3d" class="game3d">
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#1F5B3C" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:locale" content="ru_RU" />
+    <meta name="twitter:card" content="summary" />
+  </head>
+  <body>
+    <main id="game3d" class="game3d">
       <canvas id="game3d-canvas"></canvas>
       <div class="game3d-crosshair" aria-hidden="true"></div>
       <div class="game3d-top">
@@ -19,30 +32,29 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
       <div id="game3d-prompt" class="game3d-prompt"></div>
       <div id="game3d-toast" class="game3d-toast"></div>
       <button id="game3d-action" class="game3d-action" type="button" aria-label="Действие">✋</button>
-    </div>
-  </section>
-</BaseLayout>
+    </main>
+  </body>
+</html>
 
 <script>
   import { initPastila3D } from '../../scripts/pastila3d/main';
   initPastila3D();
 </script>
 
-<style>
-  .game3d-section {
-    max-width: 1180px;
-    margin: 0 auto;
-    padding: 18px 16px 30px;
+<style is:global>
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: #0d0906;
   }
   .game3d {
-    position: relative;
-    aspect-ratio: 16 / 9;
-    max-height: calc(100dvh - 150px);
-    border-radius: 18px;
+    position: fixed;
+    inset: 0;
     overflow: hidden;
-    border: 4px solid #1f5b3c;
-    box-shadow: 0 18px 44px rgba(30, 20, 8, 0.3);
     background: #bfe3f2;
+    font-family: 'Segoe UI', system-ui, sans-serif;
   }
   #game3d-canvas {
     display: block;

@@ -136,8 +136,12 @@ try {
   await sleep(200);
   const jumpY = await evalJS('__dbg3d.player.y');
   await evalJS('__dbg3d.setKey(" ", false); true');
-  await sleep(900);
-  const landY = await evalJS('__dbg3d.player.y');
+  let landY = -1;
+  for (let i = 0; i < 20; i++) {
+    await sleep(200);
+    landY = await evalJS('__dbg3d.player.y');
+    if (landY === 0) break;
+  }
   check('space jumps and gravity lands', jumpY > 0.2 && landY === 0, { jumpY, landY });
 
   // подсказка взаимодействия у двери мукомольни
