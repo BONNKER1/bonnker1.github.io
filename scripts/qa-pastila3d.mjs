@@ -153,11 +153,39 @@ try {
   await sleep(350);
   const nearPrompt = await evalJS('__dbg3d.prompt()');
   check('door prompt appears when aiming at the mill', nearPrompt === 'Мукомольня', nearPrompt);
-  await evalJS('__dbg3d.interact(); true');
-  await sleep(150);
-  const toastText = await evalJS('document.getElementById("game3d-toast")?.textContent || ""');
-  check('E/action shows the interaction toast', /Мукомольня/.test(toastText) && /строим/.test(toastText), toastText);
   await shot('04_door_prompt');
+  // вход в мукомольню и выход
+  await evalJS('__dbg3d.interact(); true');
+  await sleep(700);
+  check('entered the mill interior', (await evalJS('__dbg3d.inside()')) === 'mill');
+  const insideToast = await evalJS('document.getElementById("game3d-toast")?.textContent || ""');
+  check('entering shows the interior toast', /Внутри/.test(insideToast), insideToast);
+  await shot('04_mill_inside');
+  await evalJS('__dbg3d.setLook(Math.PI, 0); true');
+  await sleep(350);
+  const exitPrompt = await evalJS('__dbg3d.prompt()');
+  check('exit door prompt inside the mill', exitPrompt === 'Выйти во двор', exitPrompt);
+  await evalJS('__dbg3d.interact(); true');
+  await sleep(700);
+  check('exited back to the yard', (await evalJS('__dbg3d.inside()')) === null);
+
+  // вход в мануфактуру и пекарню
+  await evalJS('__dbg3d.teleport(-28, -13, 0); __dbg3d.setLook(0, 0); true');
+  await sleep(350);
+  await evalJS('__dbg3d.interact(); true');
+  await sleep(700);
+  check('entered the manufactory interior', (await evalJS('__dbg3d.inside()')) === 'manufacture');
+  await shot('05_manufactory_inside');
+  await evalJS('__dbg3d.exit(); true');
+  await sleep(700);
+  await evalJS('__dbg3d.teleport(27, -13, 0); __dbg3d.setLook(0, 0); true');
+  await sleep(350);
+  await evalJS('__dbg3d.interact(); true');
+  await sleep(700);
+  check('entered the bakery interior', (await evalJS('__dbg3d.inside()')) === 'bakery');
+  await shot('06_bakery_inside');
+  await evalJS('__dbg3d.exit(); true');
+  await sleep(700);
 
   // поворот и вид на пекарню
   await evalJS('__dbg3d.teleport(14, -8, -0.9); true');

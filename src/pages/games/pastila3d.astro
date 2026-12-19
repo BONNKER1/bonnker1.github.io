@@ -32,6 +32,7 @@ const description = '3D-игра от первого лица: двор паст
       <button id="game3d-start" class="game3d-start" type="button">Войти во двор</button>
       <div id="game3d-prompt" class="game3d-prompt"></div>
       <div id="game3d-toast" class="game3d-toast"></div>
+      <div id="game3d-fade" class="game3d-fade"></div>
       <button id="game3d-action" class="game3d-action" type="button" aria-label="Действие">✋</button>
     </main>
   </body>
@@ -175,6 +176,17 @@ const description = '3D-игра от первого лица: двор паст
     transition: opacity 0.2s;
   }
   .game3d-toast.show {
+    opacity: 1;
+  }
+  .game3d-fade {
+    position: absolute;
+    inset: 0;
+    background: #0d0906;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.24s ease;
+  }
+  .game3d-fade.on {
     opacity: 1;
   }
   .game3d-action {

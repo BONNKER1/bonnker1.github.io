@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createGameState, HUD_RESOURCES, addResource, type ResourceKey } from './game-core';
+import { buildInteriors } from './interiors';
 
 type Collider = { minX: number; maxX: number; minZ: number; maxZ: number; name: string };
 
@@ -176,6 +177,7 @@ export function initPastila3D() {
 
     scene.add(group);
     group.userData.interact = name === 'manufacture' ? 'Мануфактура' : name === 'mill' ? 'Мукомольня' : 'Пекарня';
+    group.userData.interior = name;
     addCollider(x, z, w, d, name);
     return group;
   }
@@ -184,6 +186,14 @@ export function initPastila3D() {
   const manufacture = addBuilding(-28, -22, 18, 11, 6.2, 4.2, '#f3e3c6', '#8e3b2e', 'manufacture');
   const mill = addBuilding(0, -26, 14, 10, 6.6, 4.6, '#efe9dc', '#4f5c3a', 'mill');
   const bakery = addBuilding(27, -22, 14, 10, 5.6, 4.0, '#ffe3b8', '#7c3b24', 'bakery');
+
+  // --- интерьеры зданий (вход через дверь) ---
+  const interiors = buildInteriors(scene, addCollider, {
+    manufacture: { x: -28, z: -13 },
+    mill: { x: 0, z: -18.5 },
+    bakery: { x: 27, z: -13 },
+  });
+  let insideId: string | null = null;
 
   // вывески над дверями
   function addSign(parent: THREE.Group, text: string, color: string, y: number, depth: number) {
@@ -567,7 +577,10 @@ export function initPastila3D() {
   const promptEl = document.getElementById('game3d-prompt');
   const toastEl = document.getElementById('game3d-toast');
   const actionBtn = document.getElementById('game3d-action');
+  const fadeEl = document.getElementById('game3d-fade');
   let prompt = '';
+  let promptInterior: string | null = null;
+  let promptExit = false;
   let toastTimer = 0;
 
   function showToast(text: string) {
@@ -577,20 +590,67 @@ export function initPastila3D() {
     toastTimer = 2.2;
   }
 
+  function fadeTo(fn: () => void) {
+    if (!fadeEl) { fn(); return; }
+    fadeEl.classList.add('on');
+    window.setTimeout(() => {
+      fn();
+      fadeEl.classList.remove('on');
+    }, 260);
+  }
+
+  function enterInterior(id: string) {
+    const it = interiors.get(id);
+    if (!it) return;
+    fadeTo(() => {
+      insideId = id;
+      player.x = it.entry.x;
+      player.z = it.entry.z;
+      player.yaw = 0;
+      player.pitch = 0;
+      player.vx = 0;
+      player.vz = 0;
+      showToast('Внутри: ' + it.label);
+    });
+  }
+
+  function exitInterior() {
+    const it = insideId ? interiors.get(insideId) : null;
+    if (!it) return;
+    fadeTo(() => {
+      insideId = null;
+      player.x = it.outside.x;
+      player.z = it.outside.z;
+      player.yaw = Math.PI;
+      player.pitch = 0;
+      player.vx = 0;
+      player.vz = 0;
+    });
+  }
+
   function updateInteraction() {
     raycaster.setFromCamera(screenCenter, camera);
     const hits = raycaster.intersectObjects(scene.children, true);
     let found = '';
+    let interior: string | null = null;
+    let isExit = false;
     for (const h of hits) {
       if (h.distance > 6) break;
       let o: THREE.Object3D | null = h.object;
       while (o) {
-        if (o.userData && typeof o.userData.interact === 'string') { found = o.userData.interact; break; }
+        if (o.userData && typeof o.userData.interact === 'string') {
+          found = o.userData.interact;
+          interior = typeof o.userData.interior === 'string' ? o.userData.interior : null;
+          isExit = !!o.userData.exit;
+          break;
+        }
         o = o.parent;
       }
       if (found) break;
     }
     prompt = found;
+    promptInterior = interior;
+    promptExit = isExit;
     if (promptEl) {
       promptEl.textContent = found ? '[E] ' + found : '';
       promptEl.classList.toggle('show', !!found);
@@ -600,8 +660,9 @@ export function initPastila3D() {
 
   function doInteract() {
     if (!prompt) return;
-    showToast(prompt + ': внутри ещё строим');
-    // здесь появится вход в интерьеры (M3)
+    if (promptInterior) { enterInterior(promptInterior); return; }
+    if (promptExit) { exitInterior(); return; }
+    showToast(prompt + ': скоро откроется');
   }
 
   actionBtn?.addEventListener('click', doInteract);
@@ -647,8 +708,13 @@ export function initPastila3D() {
     for (const c of colliders) if (circleHits(nx, player.z, radius, c)) nx = player.x;
     let nz = player.z + player.vz * dt;
     for (const c of colliders) if (circleHits(nx, nz, radius, c)) nz = player.z;
-    player.x = clamp(nx, -78, 78);
-    player.z = clamp(nz, -78, 78);
+    if (!insideId) {
+      player.x = clamp(nx, -78, 78);
+      player.z = clamp(nz, -78, 78);
+    } else {
+      player.x = nx;
+      player.z = nz;
+    }
 
     // гравитация и прыжок
     if (keys[' '] && player.onGround) { player.vy = 8.2; player.onGround = false; }
@@ -714,5 +780,9 @@ export function initPastila3D() {
     state,
     add: (k: ResourceKey, n: number) => { addResource(state, k, n); updateHud(); },
     updateHud,
+    inside: () => insideId,
+    enter: enterInterior,
+    exit: exitInterior,
+    interiors,
   };
 }
