@@ -500,11 +500,15 @@ try {
   await sleep(450);
   const noon = await evalJS('__dbg3d.dayNight()');
   check('noon is bright with the day sky and no stars', noon.night < 0.02 && noon.isNight === false && noon.sky === '#bfe3f2' && noon.sunIntensity > 1.6 && noon.stars === 0 && noon.moon === 0, noon);
+  const noonAmb = await evalJS('__dbg3d.ambient()');
+  check('day butterflies flutter, fireflies hide', noonAmb.butterflies >= 5 && noonAmb.butterfliesVisible > 0 && noonAmb.firefliesVisible === 0, noonAmb);
   await shot('17_day_noon');
   await evalJS('__dbg3d.setDayPhase(0.5); true');
   await sleep(450);
   const midnight = await evalJS('__dbg3d.dayNight()');
   check('midnight is dark with stars and moon', midnight.night > 0.99 && midnight.isNight === true && midnight.sky === '#101b38' && midnight.sunIntensity < 0.4 && midnight.hemiIntensity < 0.35 && midnight.stars === 1 && midnight.moon === 1, midnight);
+  const nightAmb = await evalJS('__dbg3d.ambient()');
+  check('night fireflies glow, butterflies sleep', nightAmb.firefliesVisible > 0 && nightAmb.butterfliesVisible === 0 && nightAmb.night === true, nightAmb);
   await shot('18_night_moon');
 
   // ночная надбавка ярмарки +25%

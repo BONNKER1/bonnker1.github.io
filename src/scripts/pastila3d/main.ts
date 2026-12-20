@@ -26,6 +26,7 @@ import { buildGarden, type WorldHandler, type WorldRegister, type WorldResult } 
 import { buildCustomers } from './customers';
 import { buildDayNight } from './daynight';
 import { buildCat } from './cat';
+import { buildAmbient } from './ambient';
 import { drawPostcard, downloadPostcard, shareResult, type PostcardStats } from './postcard';
 
 type Collider = { minX: number; maxX: number; minZ: number; maxZ: number; name: string };
@@ -459,6 +460,7 @@ export function initPastila3D() {
   // --- сад, земляника, пшеница (интерактивные) ---
   const garden = buildGarden(scene, addCollider, registerWorld, state);
   const cat = buildCat(scene, registerWorld, state, garden.catTakeApple, (x, z) => colliders.some((c) => circleHits(x, z, 0.4, c)));
+  const ambient = buildAmbient(scene);
   const m4 = new THREE.Matrix4();
 
   // --- трава и цветы ---
@@ -1065,6 +1067,7 @@ export function initPastila3D() {
     }
 
     dayNight.update(dt, player.x, player.z);
+    ambient.update(dt, isNight(dayPhaseRef.value), player.x, player.z);
     wheel.rotation.x += dt * 1.4;
     animateScene(dt);
     sun.target.position.set(player.x, 0, player.z);
@@ -1281,6 +1284,7 @@ export function initPastila3D() {
     },
     dayNight: () => dayNight.snapshot(),
     setDayPhase: (phase: number) => dayNight.setPhase(phase),
+    ambient: () => ambient.snapshot(),
     cat: () => cat.snapshot(),
     advanceCat: (seconds: number) => {
       let left = seconds;
