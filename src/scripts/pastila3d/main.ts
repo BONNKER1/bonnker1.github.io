@@ -1,5 +1,17 @@
 import * as THREE from 'three';
-import { createGameState, HUD_RESOURCES, addResource, type ResourceKey } from './game-core';
+import {
+  createGameState,
+  HUD_RESOURCES,
+  addResource,
+  collectWaterAction,
+  sellGoods,
+  sellValue,
+  buyUpgrade,
+  isNight,
+  maxWater,
+  UPGRADES,
+  type ResourceKey,
+} from './game-core';
 import { buildInteriors } from './interiors';
 import {
   createFactoryState,
@@ -9,6 +21,8 @@ import {
   stationAction,
   tickCycles,
 } from './cycles';
+import { buildGarden, type WorldHandler, type WorldRegister, type WorldResult } from './garden';
+import { buildCustomers } from './customers';
 
 type Collider = { minX: number; maxX: number; minZ: number; maxZ: number; name: string };
 
@@ -33,6 +47,13 @@ export function initPastila3D() {
   const factoryCycle = createFactoryState();
   const millCycle = createMillState();
   const bakeryCycle = createBakeryState();
+  const dayPhaseRef = { value: 0.17 };
+  let shopOpen = false;
+  const worldHandlers = new Map<string, WorldHandler>();
+  const registerWorld: WorldRegister = (id, handler) => {
+    if (handler) worldHandlers.set(id, handler);
+    else worldHandlers.delete(id);
+  };
   const hudEl = document.getElementById('game3d-hud');
 
   function updateHud() {
@@ -295,9 +316,18 @@ export function initPastila3D() {
   }
   scene.add(well);
   well.userData.interact = 'Колодец';
+  well.userData.world = 'well';
+  registerWorld('well', {
+    hint: () => 'Набрать воды (' + state.water + '/' + maxWater(state) + ')',
+    act: () => {
+      const r = collectWaterAction(state);
+      return { ok: r.ok, message: r.message };
+    },
+  });
   addCollider(-13, 8, 4, 4, 'well');
 
   // --- ярмарочные прилавки ---
+  const interactHitMat = new THREE.MeshBasicMaterial({ visible: false });
   function addStall(x: number, z: number, awning: string) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
@@ -315,13 +345,34 @@ export function initPastila3D() {
     top.position.set(0, 3.4, 0);
     top.castShadow = true;
     g.add(top);
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(6.6, 3.4, 3.0), interactHitMat);
+    hit.position.y = 1.7;
+    hit.userData.world = 'market';
+    hit.userData.interact = 'Ярмарка';
+    g.add(hit);
     g.userData.interact = 'Ярмарка';
+    g.userData.world = 'market';
     scene.add(g);
     addCollider(x, z, 6.6, 2.6, 'stall');
   }
   addStall(-8, 16, '#1f5b3c');
   addStall(0, 16, '#d9a54a');
   addStall(8, 16, '#f0d18a');
+
+  registerWorld('market', {
+    hint: () => {
+      const total = sellValue(state, state.upgrades.scales ? 1.2 : 1, isNight(dayPhaseRef.value));
+      return total > 0 ? 'Продать товар на ярмарке (' + total + ' ₽)' : 'Ярмарка: нечего продавать';
+    },
+    act: () => {
+      const r = sellGoods(state, isNight(dayPhaseRef.value));
+      if (r.ok) checkWin();
+      return { ok: r.ok, message: r.message };
+    },
+  });
+
+  // --- покупатели у прилавков ---
+  const customers = buildCustomers(scene, registerWorld, state);
 
   // --- лавка улучшений ---
   const shop = new THREE.Group();
@@ -341,9 +392,22 @@ export function initPastila3D() {
   shopTop.castShadow = true;
   shop.add(shopTop);
   addSign(shop, 'ЛАВКА УЛУЧШЕНИЙ', '#1f5b3c', 3.0, 1.02);
+  const shopHit = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.2, 2.8), interactHitMat);
+  shopHit.position.y = 1.6;
+  shopHit.userData.world = 'shop';
+  shopHit.userData.interact = 'Лавка улучшений';
+  shop.add(shopHit);
   shop.userData.interact = 'Лавка улучшений';
+  shop.userData.world = 'shop';
   scene.add(shop);
   addCollider(14, 8, 5.6, 2.6, 'shop');
+  registerWorld('shop', {
+    hint: () => 'Лавка улучшений — купить улучшения',
+    act: () => {
+      openShop();
+      return { ok: true, message: '' };
+    },
+  });
 
   // --- указатель ---
   const signpost = new THREE.Group();
@@ -375,37 +439,9 @@ export function initPastila3D() {
   signpost.add(slabel);
   scene.add(signpost);
 
-  // --- сад ---
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#6d4c41' });
-  const leafMat = new THREE.MeshStandardMaterial({ color: '#4f8a3d', flatShading: true });
-  for (let i = 0; i < 6; i++) {
-    const tx = -48 + (i % 3) * 7;
-    const tz = 8 + Math.floor(i / 3) * 8;
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.4, 6), trunkMat);
-    trunk.position.set(tx, 1.2, tz);
-    trunk.castShadow = true;
-    scene.add(trunk);
-    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.7, 0), leafMat);
-    crown.position.set(tx, 3.3, tz);
-    crown.castShadow = true;
-    scene.add(crown);
-    addCollider(tx, tz, 1.2, 1.2, 'tree');
-  }
-
-  // --- поле пшеницы ---
-  const wheatMat = new THREE.MeshStandardMaterial({ color: '#e0b84a' });
-  const wheatGeo = new THREE.ConeGeometry(0.16, 1.1, 5);
-  const wheat = new THREE.InstancedMesh(wheatGeo, wheatMat, 120);
+  // --- сад, земляника, пшеница (интерактивные) ---
+  const garden = buildGarden(scene, addCollider, registerWorld, state);
   const m4 = new THREE.Matrix4();
-  let wi = 0;
-  for (let r = 0; r < 10; r++) {
-    for (let c = 0; c < 12; c++) {
-      m4.makeTranslation(36 + c * 0.9, 0.55, 8 + r * 0.9);
-      wheat.setMatrixAt(wi++, m4);
-    }
-  }
-  wheat.castShadow = true;
-  scene.add(wheat);
 
   // --- трава и цветы ---
   let seed = 1729;
@@ -515,6 +551,7 @@ export function initPastila3D() {
   startBtn?.addEventListener('click', startGame);
 
   document.addEventListener('pointerlockchange', () => {
+    if (shopOpen) return;
     if (document.pointerLockElement !== canvas && started && !isTouch) {
       setHint('Пауза — нажми «Продолжить», чтобы вернуться');
       startBtn?.classList.remove('hidden');
@@ -528,9 +565,14 @@ export function initPastila3D() {
 
   // --- клавиатура ---
   window.addEventListener('keydown', (e) => {
-    keys[e.key.toLowerCase()] = true;
-    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(e.key.toLowerCase())) e.preventDefault();
-    if (!e.repeat && e.key.toLowerCase() === 'e') doInteract();
+    const k = e.key.toLowerCase();
+    if (shopOpen) {
+      if (k === 'escape') closeShop();
+      return;
+    }
+    keys[k] = true;
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+    if (!e.repeat && k === 'e') doInteract();
   });
   window.addEventListener('keyup', (e) => {
     keys[e.key.toLowerCase()] = false;
@@ -592,6 +634,7 @@ export function initPastila3D() {
   let prompt = '';
   let promptInterior: string | null = null;
   let promptStation: string | null = null;
+  let promptWorld: string | null = null;
   let promptExit = false;
   let toastTimer = 0;
 
@@ -657,37 +700,63 @@ export function initPastila3D() {
     return result;
   }
 
+  function useWorld(id: string): WorldResult {
+    const handler = worldHandlers.get(id);
+    if (!handler) return { ok: false, message: '' };
+    const result = handler.act();
+    if (result.message) showToast(result.message);
+    updateHud();
+    if (result.ok) checkWin();
+    return result;
+  }
+
   function updateInteraction() {
     raycaster.setFromCamera(screenCenter, camera);
     const hits = raycaster.intersectObjects(scene.children, true);
     let found = '';
     let interior: string | null = null;
     let station: string | null = null;
+    let world: string | null = null;
     let isExit = false;
     let hitPoint: THREE.Vector3 | null = null;
-    for (const h of hits) {
+    outer: for (const h of hits) {
       if (h.distance > 6) break;
       let o: THREE.Object3D | null = h.object;
       while (o) {
-        if (o.userData && (typeof o.userData.interact === 'string' || typeof o.userData.station === 'string')) {
-          interior = typeof o.userData.interior === 'string' ? o.userData.interior : null;
-          isExit = !!o.userData.exit;
-          if (typeof o.userData.station === 'string') {
-            station = o.userData.station;
-            found = stationHint(station, factoryCycle, millCycle, bakeryCycle, state) || String(o.userData.interact || '');
-          } else {
-            found = String(o.userData.interact);
+        const ud = o.userData;
+        if (ud) {
+          if (typeof ud.world === 'string') {
+            const wh = worldHandlers.get(ud.world);
+            const text = wh ? wh.hint() : '';
+            if (text) {
+              world = ud.world;
+              found = text;
+              hitPoint = h.point;
+              break outer;
+            }
+            break;
           }
-          hitPoint = h.point;
-          break;
+          if (typeof ud.station === 'string') {
+            station = ud.station;
+            found = stationHint(station, factoryCycle, millCycle, bakeryCycle, state) || String(ud.interact || '');
+            hitPoint = h.point;
+            break outer;
+          }
+          if (typeof ud.interact === 'string') {
+            interior = typeof ud.interior === 'string' ? ud.interior : null;
+            isExit = !!ud.exit;
+            found = String(ud.interact);
+            hitPoint = h.point;
+            break outer;
+          }
         }
         o = o.parent;
       }
-      if (found) break;
     }
     prompt = found;
     promptInterior = interior;
     promptStation = station;
+    promptWorld = world;
     promptExit = isExit;
     if (promptEl) {
       promptEl.textContent = found ? '[E] ' + found : '';
@@ -706,7 +775,8 @@ export function initPastila3D() {
   }
 
   function doInteract() {
-    if (!prompt) return;
+    if (!prompt || shopOpen) return;
+    if (promptWorld) { useWorld(promptWorld); return; }
     if (promptStation) { useStation(promptStation); return; }
     if (promptInterior) { enterInterior(promptInterior); return; }
     if (promptExit) { exitInterior(); return; }
@@ -714,6 +784,79 @@ export function initPastila3D() {
   }
 
   actionBtn?.addEventListener('click', doInteract);
+
+  // --- лавка улучшений и экран победы (заполним в M4-12) ---
+  const shopEl = document.getElementById('game3d-shop');
+  const shopListEl = document.getElementById('game3d-shop-list');
+  const shopMsgEl = document.getElementById('game3d-shop-msg');
+  const shopCloseBtn = document.getElementById('game3d-shop-close');
+
+  function checkWin() {
+    // победа при 1000 ₽ — разметка и логика в M4-12
+  }
+
+  function renderShop() {
+    if (!shopListEl) return;
+    shopListEl.innerHTML = '';
+    for (const u of UPGRADES) {
+      const bought = state.upgrades[u.id];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'game3d-upgrade' + (bought ? ' bought' : '') + (!bought && state.money < u.price ? ' locked' : '');
+      btn.dataset.id = u.id;
+      btn.disabled = bought;
+      const ico = document.createElement('span');
+      ico.className = 'u-icon';
+      ico.textContent = u.icon;
+      const body = document.createElement('span');
+      body.className = 'u-body';
+      const nm = document.createElement('span');
+      nm.className = 'u-name';
+      nm.textContent = u.name;
+      const ds = document.createElement('span');
+      ds.className = 'u-desc';
+      ds.textContent = u.desc;
+      body.append(nm, ds);
+      const price = document.createElement('span');
+      price.className = 'u-price';
+      price.textContent = bought ? 'Куплено' : u.price + ' ₽';
+      btn.append(ico, body, price);
+      btn.addEventListener('click', () => {
+        const res = buyUpgrade(state, u.id);
+        if (shopMsgEl) shopMsgEl.textContent = res.message;
+        if (res.ok) showToast(res.message);
+        updateHud();
+        renderShop();
+      });
+      shopListEl.append(btn);
+    }
+  }
+
+  function openShop() {
+    if (shopOpen) return;
+    shopOpen = true;
+    for (const k in keys) keys[k] = false;
+    player.vx = 0;
+    player.vz = 0;
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+    renderShop();
+    if (shopMsgEl) shopMsgEl.textContent = 'Монеты: ' + Math.floor(state.money) + ' ₽';
+    if (shopEl) shopEl.hidden = false;
+    promptEl?.classList.remove('show');
+    actionBtn?.classList.remove('show');
+    if (focusRing) focusRing.visible = false;
+    setHint('Лавка улучшений — выбери покупку');
+  }
+
+  function closeShop() {
+    if (!shopOpen) return;
+    shopOpen = false;
+    if (shopEl) shopEl.hidden = true;
+    setHint(isTouch ? 'Джойстик — слева, обзор — свайп справа' : 'WASD — идти, мышь — обзор, Shift — бег');
+    if (!isTouch) requestLock();
+  }
+
+  shopCloseBtn?.addEventListener('click', closeShop);
 
   // --- размер ---
   function resize() {
@@ -729,6 +872,22 @@ export function initPastila3D() {
   let lastTime = performance.now();
 
   function update(dt: number) {
+    if (shopOpen) {
+      player.vx = 0;
+      player.vz = 0;
+      prompt = '';
+      promptInterior = null;
+      promptStation = null;
+      promptWorld = null;
+      promptExit = false;
+      camera.position.set(player.x, player.eye + player.y, player.z);
+      camera.rotation.set(player.pitch, player.yaw, 0);
+      if (toastTimer > 0) {
+        toastTimer -= dt;
+        if (toastTimer <= 0) toastEl?.classList.remove('show');
+      }
+      return;
+    }
     let ix = 0;
     let iz = 0;
     if (keys['w'] || keys['ц'] || keys['arrowup']) iz += 1;
@@ -791,6 +950,8 @@ export function initPastila3D() {
       updateHud();
       showToast(tick.messages[tick.messages.length - 1]);
     }
+    garden.update(dt);
+    customers.update(dt);
     if (toastTimer > 0) {
       toastTimer -= dt;
       if (toastTimer <= 0) toastEl?.classList.remove('show');
@@ -885,5 +1046,33 @@ export function initPastila3D() {
     enter: enterInterior,
     exit: exitInterior,
     interiors,
+    openShop,
+    closeShop,
+    isShopOpen: () => shopOpen,
+    worldHint: (id: string) => worldHandlers.get(id)?.hint() ?? '',
+    useWorld,
+    garden: () => garden.snapshot(),
+    customers: () => customers.snapshot(),
+    customerSpawn: (slot?: number) => {
+      const c = customers.spawn(slot);
+      return c ? c.id : null;
+    },
+    customerClear: () => customers.clear(),
+    advanceGarden: (seconds: number) => {
+      let left = seconds;
+      while (left > 1e-6) {
+        const step = Math.min(0.1, left);
+        left -= step;
+        garden.update(step);
+      }
+    },
+    advanceCustomers: (seconds: number) => {
+      let left = seconds;
+      while (left > 1e-6) {
+        const step = Math.min(0.1, left);
+        left -= step;
+        customers.update(step);
+      }
+    },
   };
 }

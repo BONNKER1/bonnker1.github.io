@@ -33,6 +33,17 @@ const description = '3D-игра от первого лица: двор паст
       <div id="game3d-prompt" class="game3d-prompt"></div>
       <div id="game3d-toast" class="game3d-toast"></div>
       <div id="game3d-fade" class="game3d-fade"></div>
+      <div id="game3d-shop" class="game3d-overlay" hidden>
+        <div class="game3d-shop-card" role="dialog" aria-modal="true" aria-label="Лавка улучшений">
+          <div class="game3d-shop-head">
+            <h2>Лавка улучшений</h2>
+            <button id="game3d-shop-close" class="game3d-shop-close" type="button" aria-label="Закрыть">✕</button>
+          </div>
+          <p class="game3d-shop-sub">Улучшения действуют до конца игры. Закрыть — ✕ или Esc.</p>
+          <div id="game3d-shop-list" class="game3d-shop-list"></div>
+          <div id="game3d-shop-msg" class="game3d-shop-msg"></div>
+        </div>
+      </div>
       <button id="game3d-action" class="game3d-action" type="button" aria-label="Действие">✋</button>
     </main>
   </body>
@@ -163,9 +174,12 @@ const description = '3D-игра от первого лица: двор паст
   }
   .game3d-toast {
     position: absolute;
+    z-index: 30;
     left: 50%;
     bottom: 66px;
     transform: translateX(-50%);
+    max-width: min(92vw, 560px);
+    text-align: center;
     padding: 9px 18px;
     border-radius: 12px;
     background: rgba(25, 15, 8, 0.82);
@@ -188,6 +202,128 @@ const description = '3D-игра от первого лица: двор паст
   }
   .game3d-fade.on {
     opacity: 1;
+  }
+  .game3d-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    padding: 14px;
+    background: rgba(16, 10, 5, 0.62);
+    box-sizing: border-box;
+  }
+  .game3d-overlay[hidden] {
+    display: none;
+  }
+  .game3d-shop-card {
+    width: min(740px, 100%);
+    max-height: 100%;
+    overflow: auto;
+    background: linear-gradient(180deg, #fff6e2, #ecd5ab);
+    border: 2px solid #c9a052;
+    border-radius: 18px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+    padding: 14px 16px 16px;
+    color: #3e2412;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    box-sizing: border-box;
+  }
+  .game3d-shop-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .game3d-shop-head h2 {
+    margin: 0;
+    font: 700 22px/1.1 Georgia, serif;
+    color: #1f5b3c;
+  }
+  .game3d-shop-close {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1.5px solid #b98b4a;
+    background: #fffaf0;
+    color: #6b4a2e;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .game3d-shop-sub {
+    margin: 6px 0 12px;
+    font-size: 13px;
+    color: #6b4a2e;
+  }
+  .game3d-shop-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .game3d-upgrade {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1.5px solid #b98b4a;
+    background: #fffaf0;
+    color: #3e2412;
+    cursor: pointer;
+    font: 500 13px/1.25 'Segoe UI', system-ui, sans-serif;
+  }
+  .game3d-upgrade:hover:not(:disabled) {
+    filter: brightness(0.97);
+    border-color: #1f5b3c;
+  }
+  .game3d-upgrade.locked {
+    opacity: 0.62;
+  }
+  .game3d-upgrade.bought {
+    background: #e3f1e4;
+    border-color: #1f5b3c;
+    opacity: 0.88;
+    cursor: default;
+  }
+  .game3d-upgrade .u-icon {
+    font-size: 24px;
+  }
+  .game3d-upgrade .u-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .game3d-upgrade .u-name {
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .game3d-upgrade .u-desc {
+    font-size: 12px;
+    color: #6b4a2e;
+  }
+  .game3d-upgrade .u-price {
+    font-weight: 700;
+    font-size: 13px;
+    white-space: nowrap;
+    color: #1f5b3c;
+  }
+  .game3d-upgrade.bought .u-price {
+    color: #6b4a2e;
+  }
+  .game3d-shop-msg {
+    margin-top: 12px;
+    min-height: 18px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1f5b3c;
+  }
+  @media (max-width: 640px) {
+    .game3d-shop-list {
+      grid-template-columns: 1fr;
+    }
   }
   .game3d-action {
     display: none;

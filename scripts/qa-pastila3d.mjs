@@ -273,6 +273,191 @@ try {
   await evalJS('__dbg3d.exit(); true');
   await sleep(700);
 
+  // ============================================================
+  // M4-07: колодец, вода, яблони, земляника, пшеница
+  // ============================================================
+  await evalJS('Object.assign(__dbg3d.state, { money: 50, water: 0, apples: 0, berries: 0, wheat: 0 }); __dbg3d.updateHud(); __dbg3d.teleport(-10.4, 5.4); __dbg3d.lookAt(-13, 1.1, 8); true');
+  await sleep(400);
+  const wellPrompt = await evalJS('__dbg3d.prompt()');
+  check('well prompt shows the bucket capacity', /Набрать воды \(0\/5\)/.test(wellPrompt), wellPrompt);
+  await shot('08_well_prompt');
+  await evalJS('__dbg3d.interact(); true');
+  await sleep(120);
+  check('well pours one bucket of water', (await evalJS('__dbg3d.state.water')) === 1);
+  for (let i = 0; i < 4; i++) await evalJS('__dbg3d.useWorld("well"); true');
+  const wellFull = await evalJS('({ water: __dbg3d.state.water, res: __dbg3d.useWorld("well") })');
+  check('bucket caps at 5 water and refuses more', wellFull.water === 5 && wellFull.res.ok === false && /полно \(5\/5\)/.test(wellFull.res.message || ''), wellFull);
+
+  // яблоня: посадка → полив → рост → сбор
+  await evalJS('Object.assign(__dbg3d.state, { money: 50 }); __dbg3d.updateHud(); __dbg3d.teleport(-48, 6.2); __dbg3d.lookAt(-48, 1.2, 8); true');
+  await sleep(400);
+  const treePrompt0 = await evalJS('__dbg3d.prompt()');
+  check('bare tree bed offers planting for 15 ₽', /Посадить яблоню \(15 ₽\)/.test(treePrompt0), treePrompt0);
+  await shot('09_tree_bed');
+  await evalJS('__dbg3d.interact(); true');
+  await sleep(120);
+  const treePlanted = await evalJS('({ stage: __dbg3d.garden().trees[0].stage, money: __dbg3d.state.money })');
+  check('planting a tree costs 15 and starts growth', treePlanted.stage === 1 && treePlanted.money === 35, treePlanted);
+  await evalJS('__dbg3d.advanceGarden(2.2); true');
+  await sleep(350);
+  const treeDry = await evalJS('({ prompt: __dbg3d.prompt(), water: __dbg3d.state.water })');
+  check('dry tree offers watering from the bucket', /Полить яблоню 💧/.test(treeDry.prompt) && treeDry.water === 5, treeDry);
+  await evalJS('__dbg3d.interact(); true');
+  await sleep(120);
+  const treeWatered = await evalJS('({ water: __dbg3d.state.water, moisture: __dbg3d.garden().trees[0].moisture })');
+  check('watering the tree spends 1 water and wets the soil', treeWatered.water === 4 && treeWatered.moisture > 0.95, treeWatered);
+  await evalJS('__dbg3d.advanceGarden(8.4); true');
+  const treeStage2 = await evalJS('__dbg3d.garden().trees[0].stage');
+  await evalJS('__dbg3d.advanceGarden(10.2); true');
+  await evalJS('__dbg3d.teleport(-48, 3.8); __dbg3d.lookAt(-48, 1.9, 8); true');
+  await sleep(350);
+  const treeRipe = await evalJS('({ stage: __dbg3d.garden().trees[0].stage, fruits: __dbg3d.garden().trees[0].fruits, prompt: __dbg3d.prompt() })');
+  check('tree grows through both stages and bears 5 apples', treeStage2 === 2 && treeRipe.stage === 3 && treeRipe.fruits === 5 && /Собрать яблоки \(5 🍎\)/.test(treeRipe.prompt), { treeStage2, treeRipe });
+  await shot('09_tree_grown');
+  await evalJS('__dbg3d.interact(); true');
+  await sleep(120);
+  const treePicked = await evalJS('({ apples: __dbg3d.state.apples, fruits: __dbg3d.garden().trees[0].fruits })');
+  check('harvesting the tree gives 5 apples and empties it', treePicked.apples === 5 && treePicked.fruits === 0, treePicked);
+  await evalJS('__dbg3d.advanceGarden(17.6); true');
+  const treeRegrown = await evalJS('__dbg3d.garden().trees[0].fruits');
+  check('tree rests and then regrows apples', treeRegrown === 5, treeRegrown);
+
+  // земляника: 2 🍓 и повторный рост за 9 с
+  await evalJS('__dbg3d.teleport(-34.1, 24.3); __dbg3d.lookAt(-34.1, 0.55, 22); true');
+  await sleep(400);
+  const berryPrompt = await evalJS('__dbg3d.prompt()');
+  check('ripe berry bush offers 2 berries', /Собрать землянику \(2 🍓\)/.test(berryPrompt), berryPrompt);
+  await shot('10_berry_bush');
+  await evalJS('__dbg3d.interact(); true');
+  await sleep(120);
+  const berryPicked = await evalJS('({ berries: __dbg3d.state.berries, ripe: __dbg3d.garden().bushes[0].ripe })');
+  check('berry bush yields 2 berries and turns bare', berryPicked.berries === 2 && berryPicked.ripe === false, berryPicked);
+  await evalJS('__dbg3d.advanceGarden(9.3); true');
+  check('berry bush regrows after 9 seconds', (await evalJS('__dbg3d.garden().bushes[0].ripe')) === true);
+
+  // пшеница: посев 5 ₽ → полив → рост → 4 🌾
+  await evalJS('Object.assign(__dbg3d.state, { money: 50, water: 5 }); __dbg3d.updateHud(); __dbg3d.teleport(38, 6.4); __dbg3d.lookAt(38, 0.6, 8.8); true');
+  await sleep(400);
+  const wheatPrompt0 = await evalJS('__dbg3d.prompt()');
+  check('wheat plot offers sowing for 5 ₽', /Посеять пшеницу \(5 ₽\)/.test(wheatPrompt0), wheatPrompt0);
+  await shot('11_wheat_field');
+  await evalJS('__dbg3d.interact(); true');
+  await sleep(120);
+  const wheatSown = await evalJS('({ stage: __dbg3d.garden().plots[0].stage, money: __dbg3d.state.money })');
+  check('sowing wheat costs 5 and starts growth', wheatSown.stage === 1 && wheatSown.money === 45, wheatSown);
+  await evalJS('__dbg3d.advanceGarden(2.8); true');
+  await sleep(350);
+  const wheatDry = await evalJS('({ prompt: __dbg3d.prompt(), water: __dbg3d.state.water })');
+  check('wheat offers watering while growing', /Полить пшеницу 💧/.test(wheatDry.prompt), wheatDry);
+  await evalJS('__dbg3d.interact(); true');
+  await sleep(120);
+  const wheatWatered = await evalJS('({ water: __dbg3d.state.water, moisture: __dbg3d.garden().plots[0].moisture })');
+  check('watering wheat spends 1 water', wheatWatered.water === 4 && wheatWatered.moisture > 0.95, wheatWatered);
+  await evalJS('__dbg3d.advanceGarden(6.0); true');
+  const wheatStage2 = await evalJS('__dbg3d.garden().plots[0].stage');
+  await evalJS('__dbg3d.advanceGarden(6.2); true');
+  await sleep(300);
+  const wheatRipe = await evalJS('({ stage: __dbg3d.garden().plots[0].stage, prompt: __dbg3d.prompt() })');
+  check('wheat ripens and offers a 4-sheaf harvest', wheatStage2 === 2 && wheatRipe.stage === 3 && /Собрать пшеницу \(4 🌾\)/.test(wheatRipe.prompt), { wheatStage2, wheatRipe });
+  await shot('11_wheat_ripe');
+  await evalJS('__dbg3d.interact(); true');
+  await sleep(120);
+  const wheatPicked = await evalJS('({ wheat: __dbg3d.state.wheat, stage: __dbg3d.garden().plots[0].stage })');
+  check('harvesting wheat gives 4 wheat and clears the plot', wheatPicked.wheat === 4 && wheatPicked.stage === 0, wheatPicked);
+
+  // ============================================================
+  // M4-08: ярмарка, продажа и покупатели
+  // ============================================================
+  await evalJS('Object.assign(__dbg3d.state, { money: 100, pastila: 1, berryPastila: 0, bread: 2, totalEarned: 0 }); __dbg3d.updateHud(); __dbg3d.teleport(0, 18.6); __dbg3d.lookAt(0, 1.0, 16); true');
+  await sleep(400);
+  const marketPrompt = await evalJS('__dbg3d.prompt()');
+  check('market prompt shows the sale total (40 + 2×18 = 76 ₽)', /Продать товар на ярмарке \(76 ₽\)/.test(marketPrompt), marketPrompt);
+  await shot('12_market_prompt');
+  await evalJS('__dbg3d.interact(); true');
+  await sleep(150);
+  const sold = await evalJS('({ money: __dbg3d.state.money, earned: __dbg3d.state.totalEarned, pastila: __dbg3d.state.pastila, bread: __dbg3d.state.bread, toast: document.getElementById("game3d-toast")?.textContent || "" })');
+  check('selling on the market pays 76 ₽ and clears the goods', sold.money === 176 && sold.earned === 76 && sold.pastila === 0 && sold.bread === 0 && /76 ₽/.test(sold.toast), sold);
+
+  // покупатель: приходит, ждёт, покупает
+  await evalJS('__dbg3d.customerClear(); true');
+  const custId = await evalJS('__dbg3d.customerSpawn()');
+  check('a customer spawns for the fair', typeof custId === 'number', custId);
+  await evalJS('__dbg3d.advanceCustomers(5.5); true');
+  const custWait = await evalJS(`(() => __dbg3d.customers().find((c) => c.id === ${custId}) || null)()`);
+  check('customer reaches the stall and waits with an order', !!custWait && custWait.state === 'waiting' && custWait.reward > 0, custWait);
+  const spotX = custWait ? [-8, 0, 8][custWait.slot] : 0;
+  await evalJS(`__dbg3d.teleport(${spotX}, 10.0); __dbg3d.lookAt(${spotX}, 1.2, 13); true`);
+  await sleep(400);
+  const custPrompt = await evalJS('__dbg3d.prompt()');
+  check('customer prompt shows the wish and reward', new RegExp('→ ' + (custWait ? custWait.reward : 0) + ' ₽').test(custPrompt) && /[🍬🍞🍓]/.test(custPrompt), custPrompt);
+  await shot('14_customer_prompt');
+  await evalJS('Object.assign(__dbg3d.state, { pastila: 10, berryPastila: 10, bread: 10, money: 200 }); __dbg3d.updateHud(); true');
+  const needs = custWait ? custWait.needs : {};
+  const needTotal = Object.values(needs).reduce((a, b) => a + b, 0);
+  const reward1 = custWait ? custWait.reward : -1;
+  await evalJS('__dbg3d.interact(); true');
+  await sleep(150);
+  const served = await evalJS(`(() => { const c = __dbg3d.customers().find((x) => x.id === ${custId}); return { money: __dbg3d.state.money, pastila: __dbg3d.state.pastila, berryPastila: __dbg3d.state.berryPastila, bread: __dbg3d.state.bread, served: __dbg3d.state.totalServed, state: c ? c.state : null, toast: document.getElementById("game3d-toast")?.textContent || "" }; })()`);
+  const leftGoods = served.pastila + served.berryPastila + served.bread;
+  check('serving the customer pays the reward and takes the goods', served.state === 'out' && served.served === 1 && served.money === 200 + reward1 && leftGoods === 30 - needTotal && /спасибо/.test(served.toast), { served, needTotal, reward: reward1 });
+  await shot('14_customer_served');
+  await evalJS('__dbg3d.advanceCustomers(6.5); true');
+  const custGone = await evalJS(`!__dbg3d.customers().some((x) => x.id === ${custId})`);
+  check('served customer leaves the fair', custGone === true);
+
+  // покупатель без нужного товара: отказ и он остаётся ждать
+  await evalJS('__dbg3d.customerClear(); true');
+  const custId2 = await evalJS('__dbg3d.customerSpawn(1)');
+  await evalJS('__dbg3d.advanceCustomers(4.5); true');
+  const custWait2 = await evalJS(`(() => __dbg3d.customers().find((c) => c.id === ${custId2}) || null)()`);
+  await evalJS('Object.assign(__dbg3d.state, { apples: 0, pastila: 0, berryPastila: 0, bread: 0, money: 200 }); __dbg3d.updateHud(); __dbg3d.teleport(0, 10.0); __dbg3d.lookAt(0, 1.2, 13); true');
+  await sleep(400);
+  await evalJS('__dbg3d.interact(); true');
+  await sleep(150);
+  const refused = await evalJS(`(() => { const c = __dbg3d.customers().find((x) => x.id === ${custId2}); return { state: c ? c.state : null, money: __dbg3d.state.money, toast: document.getElementById("game3d-toast")?.textContent || "" }; })()`);
+  check('customer without goods refuses politely and keeps waiting', !!custWait2 && refused.state === 'waiting' && refused.money === 200 && /не хватает/.test(refused.toast), refused);
+
+  // ============================================================
+  // M4-09: лавка улучшений и большое ведро (9 воды)
+  // ============================================================
+  await evalJS('Object.assign(__dbg3d.state, { money: 100, water: 5 }); __dbg3d.state.upgrades = { bucket: false, garden: false, field: false, scales: false, oven: false, cat: false }; __dbg3d.updateHud(); __dbg3d.teleport(14, 11.3); __dbg3d.lookAt(14, 1.3, 8); true');
+  await sleep(400);
+  const shopPrompt = await evalJS('__dbg3d.prompt()');
+  check('upgrade shop stall shows its prompt', /Лавка улучшений/.test(shopPrompt), shopPrompt);
+  await shot('15_shop_prompt');
+  await evalJS('__dbg3d.interact(); true');
+  await sleep(250);
+  const shopState = await evalJS('(() => ({ open: __dbg3d.isShopOpen(), hidden: document.getElementById("game3d-shop").hidden, count: document.querySelectorAll("#game3d-shop-list .game3d-upgrade").length, locked: document.querySelectorAll("#game3d-shop-list .game3d-upgrade.locked").length }))()');
+  check('shop overlay opens with all 6 upgrades and locked ones marked', shopState.open === true && shopState.hidden === false && shopState.count === 6 && shopState.locked === 3, shopState);
+  await shot('13_shop_overlay');
+  const posShopBefore = await evalJS('({ x: __dbg3d.player.x, z: __dbg3d.player.z })');
+  await evalJS('__dbg3d.setKey("w", true); true');
+  await sleep(500);
+  await evalJS('__dbg3d.setKey("w", false); true');
+  const posShopAfter = await evalJS('({ x: __dbg3d.player.x, z: __dbg3d.player.z })');
+  check('game is frozen while the shop is open', posShopBefore.x === posShopAfter.x && posShopBefore.z === posShopAfter.z, { posShopBefore, posShopAfter });
+  await evalJS('document.querySelector("#game3d-shop-list .game3d-upgrade[data-id=bucket]").click(); true');
+  await sleep(150);
+  const bucketBought = await evalJS('(() => { const b = document.querySelector("#game3d-shop-list .game3d-upgrade[data-id=bucket]"); return { bucket: __dbg3d.state.upgrades.bucket, money: __dbg3d.state.money, disabled: b.disabled, bought: b.classList.contains("bought"), price: b.querySelector(".u-price")?.textContent, msg: document.getElementById("game3d-shop-msg")?.textContent || "" }; })()');
+  check('buying the big bucket costs 100 ₽ and marks it bought', bucketBought.bucket === true && bucketBought.money === 0 && bucketBought.disabled === true && bucketBought.bought === true && bucketBought.price === 'Куплено', bucketBought);
+  await shot('16_shop_bought');
+  await evalJS('document.querySelector("#game3d-shop-list .game3d-upgrade[data-id=field]").click(); true');
+  await sleep(120);
+  const shopDenied = await evalJS('({ field: __dbg3d.state.upgrades.field, msg: document.getElementById("game3d-shop-msg")?.textContent || "" })');
+  check('an unaffordable upgrade is refused with a message', shopDenied.field === false && /Не хватает монет/.test(shopDenied.msg), shopDenied);
+  await evalJS('window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); true');
+  await sleep(200);
+  const shopClosed = await evalJS('({ open: __dbg3d.isShopOpen(), hidden: document.getElementById("game3d-shop").hidden })');
+  check('Escape closes the shop overlay', shopClosed.open === false && shopClosed.hidden === true, shopClosed);
+
+  // большое ведро поднимает запас до 9
+  await evalJS('__dbg3d.useWorld("well"); true');
+  const wellAfterUpgrade = await evalJS('({ water: __dbg3d.state.water, hint: __dbg3d.worldHint("well") })');
+  check('big bucket raises the well limit to 9', wellAfterUpgrade.water === 6 && wellAfterUpgrade.hint === 'Набрать воды (6/9)', wellAfterUpgrade);
+  for (let i = 0; i < 3; i++) await evalJS('__dbg3d.useWorld("well"); true');
+  const wellCap9 = await evalJS('({ water: __dbg3d.state.water, res: __dbg3d.useWorld("well") })');
+  check('big bucket stores 9 water and refuses a 10th', wellCap9.water === 9 && wellCap9.res.ok === false && /полно \(9\/9\)/.test(wellCap9.res.message || ''), wellCap9);
+
   // поворот и вид на пекарню
   await evalJS('__dbg3d.teleport(14, -8, -0.9); true');
   await sleep(250);
@@ -282,7 +467,7 @@ try {
   await evalJS('__dbg3d.teleport(14, 20, 0); true');
   await sleep(250);
   await shot('06_shop');
-  await evalJS('__dbg3d.teleport(-30, 22, 0.5); true');
+  await evalJS('__dbg3d.teleport(-30, 26.5, 0); true');
   await sleep(250);
   await shot('07_orchard');
 
