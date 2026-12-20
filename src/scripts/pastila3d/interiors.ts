@@ -10,7 +10,14 @@ export interface InteriorDef {
   outside: { x: number; z: number };
 }
 
-type ColliderAdder = (x: number, z: number, w: number, d: number, name: string) => void;
+export interface InteriorSpec {
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  h: number;
+  outside: { x: number; z: number };
+}
 
 const mat = (color: string, extra: THREE.MeshStandardMaterialParameters = {}) =>
   new THREE.MeshStandardMaterial({ color, ...extra });
@@ -37,26 +44,24 @@ type StationAdder = (key: string, w: number, h: number, d: number, x: number, y:
 
 export function buildInteriors(
   scene: THREE.Scene,
-  addCollider: ColliderAdder,
-  outsideSpots: Record<string, { x: number; z: number }>,
+  specs: Record<string, InteriorSpec>,
 ): Map<string, InteriorDef> {
   const interiors = new Map<string, InteriorDef>();
   const wood = mat('#a9764a');
   const darkWood = mat('#6d4c41');
-  const wallMat = mat('#e8d3ae');
   const floorMat = mat('#8a5a34');
-  const ceilMat = mat('#5d3a22');
   const stone = mat('#9a9082');
   const brick = mat('#b5563b');
 
   function room(
     id: string,
     label: string,
-    w: number,
-    d: number,
-    h: number,
+    spec: InteriorSpec,
     furnish: (g: THREE.Group, station: StationAdder) => void,
   ) {
+    const { x: bx, z: bz, w, d, h } = spec;
+    const g = new THREE.Group();
+    g.position.set(bx, 0, bz);
     const station: StationAdder = (key, sw, sh, sd, sx, sy, sz) => {
       const hit = new THREE.Mesh(
         new THREE.BoxGeometry(sw, sh, sd),
@@ -67,63 +72,49 @@ export function buildInteriors(
       hit.userData.station = id + ':' + key;
       g.add(hit);
     };
-    const n = interiors.size;
-    const bx = 1000 + n * 46;
-    const bz = 0;
-    const g = new THREE.Group();
-    g.position.set(bx, 0, bz);
 
-    // пол, потолок
-    box(g, w, 0.3, d, 0, -0.15, 0, floorMat);
-    box(g, w, 0.3, d, 0, h + 0.15, 0, ceilMat);
-    // доски пола
-    for (let i = -Math.floor(d / 2); i < d / 2; i += 1.4) {
-      const line = new THREE.Mesh(new THREE.BoxGeometry(w - 0.2, 0.02, 0.08), mat('#6d4c41'));
-      line.position.set(0, 0.01, i);
+    // пол вровень с землёй: интерьер стоит прямо внутри здания, без переходов
+    const floorW = w - 1.0;
+    const floorD = d - 1.0;
+    box(g, floorW, 0.12, floorD, 0, 0.06, 0, floorMat);
+    for (let i = -Math.floor(floorD / 2) + 1; i < floorD / 2; i += 1.6) {
+      const line = new THREE.Mesh(new THREE.BoxGeometry(floorW - 0.2, 0.02, 0.08), mat('#6d4c41'));
+      line.position.set(0, 0.13, i);
       g.add(line);
     }
 
-    // стены: задняя, боковые, передняя с проёмом
-    box(g, w, h, 0.4, 0, h / 2, -d / 2, wallMat);
-    addCollider(bx, bz - d / 2, w, 0.4, id + '-back');
-    box(g, 0.4, h, d, -w / 2, h / 2, 0, wallMat);
-    addCollider(bx - w / 2, bz, 0.4, d, id + '-left');
-    box(g, 0.4, h, d, w / 2, h / 2, 0, wallMat);
-    addCollider(bx + w / 2, bz, 0.4, d, id + '-right');
-
-    const gap = 3.4;
-    const side = (w - gap) / 2;
-    for (const ox of [-(w / 2 - side / 2), w / 2 - side / 2]) {
-      box(g, side, h, 0.4, ox, h / 2, d / 2, wallMat);
-      addCollider(bx + ox, bz + d / 2, side, 0.4, id + '-front');
-    }
-    box(g, gap, h - 3.4, 0.4, 0, 3.4 + (h - 3.4) / 2, d / 2, wallMat);
-
-    // тёплый свет и лампа
-    const lamp = new THREE.PointLight('#ffd9a0', 26, Math.max(w, d) * 1.8, 2);
-    lamp.position.set(0, h - 1, 0);
+    // тёплый свет и подвесные лампы
+    const lamp = new THREE.PointLight('#ffd9a0', 34, Math.max(w, d) * 1.7, 2);
+    lamp.position.set(0, h - 1.5, 0);
     g.add(lamp);
-    cyl(g, 0.16, 0.16, 0.55, 0, h - 0.5, 0, mat('#fff3d6', { emissive: '#ffcf7a', emissiveIntensity: 1.4 }), 8);
+    for (const ox of [-w * 0.24, w * 0.24]) {
+      cyl(g, 0.05, 0.05, 0.95, ox, h - 0.48, 0, darkWood, 6);
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 10, 8),
+        mat('#fff3d6', { emissive: '#ffcf7a', emissiveIntensity: 1.5 }),
+      );
+      bulb.position.set(ox, h - 1.02, 0);
+      g.add(bulb);
+    }
 
     furnish(g, station);
 
     scene.add(g);
-    const spot = outsideSpots[id] || { x: 0, z: 0 };
     interiors.set(id, {
       id,
       label,
       base: { x: bx, z: bz },
       w,
       d,
-      entry: { x: bx, z: bz + d / 2 - 2.4 },
-      outside: spot,
+      entry: { x: bx, z: bz + d / 2 - 3 },
+      outside: spec.outside,
     });
   }
 
   // ============================================================
   // МАНУФАКТУРА: мойка, котёл, сито, сушилки, нарезка
   // ============================================================
-  room('manufacture', 'Мануфактура', 14, 9, 4.4, (g, station) => {
+  room('manufacture', 'Мануфактура', specs.manufacture, (g, station) => {
     // корыто мойки с водой
     cyl(g, 1.5, 1.25, 0.9, -4.6, 0.45, 2.2, wood);
     station('wash', 2.8, 1.5, 2.8, -4.6, 0.8, 2.2);
@@ -197,7 +188,7 @@ export function buildInteriors(
   // ============================================================
   // МУКОМОЛЬНЯ: бункер, жернова, сито, мешки, вал
   // ============================================================
-  room('mill', 'Мукомольня', 11, 8, 4.6, (g, station) => {
+  room('mill', 'Мукомольня', specs.mill, (g, station) => {
     // бункер с зерном
     const hopper = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.35, 1.8, 4), wood);
     hopper.position.set(-3.2, 2.6, -2.2);
@@ -256,7 +247,7 @@ export function buildInteriors(
   // ============================================================
   // ПЕКАРНЯ: квашня, печь, противни, полка хлеба
   // ============================================================
-  room('bakery', 'Пекарня', 11, 8, 4.4, (g, station) => {
+  room('bakery', 'Пекарня', specs.bakery, (g, station) => {
     // квашня
     box(g, 2.8, 0.8, 1.3, -2.6, 0.4, 1.6, wood);
     station('dough', 3.0, 1.4, 1.8, -2.6, 0.85, 1.6);

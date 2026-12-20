@@ -127,15 +127,15 @@ try {
   check('W moves the player forward', moved, { before, after });
   await shot('02_walk');
 
-  // коллизия: идём в фасад мукомольни мимо проёма
-  await evalJS('__dbg3d.teleport(5, -18, 0); __dbg3d.setKey("w", true); true');
+  // коллизия: идём в боковую стену мукомольни
+  await evalJS('__dbg3d.teleport(12, -26, Math.PI / 2); __dbg3d.setKey("w", true); true');
   for (let i = 0; i < 20; i++) {
     await sleep(150);
-    if ((await evalJS('__dbg3d.player.z')) <= -20.35) break;
+    if ((await evalJS('__dbg3d.player.x')) <= 9.7) break;
   }
   await evalJS('__dbg3d.setKey("w", false); true');
-  const wall = await evalJS('({ z: __dbg3d.player.z, hit: __dbg3d.hitAt(5, -21.1) })');
-  check('mill wall blocks the player outside the open doorway', wall.z > -20.7 && wall.z < -20.2 && wall.hit.includes('mill-front-right'), wall);
+  const wall = await evalJS('({ x: __dbg3d.player.x, z: __dbg3d.player.z, hit: __dbg3d.hitAt(8.8, -26) })');
+  check('mill side wall blocks the player', wall.x > 9.4 && wall.x < 9.8 && wall.z < -25.5 && wall.z > -26.5 && wall.hit.includes('mill-right'), wall);
   await shot('03_mill');
 
   // прыжок и гравитация
@@ -165,9 +165,9 @@ try {
   }
   await evalJS('__dbg3d.setKey("w", false); true');
   await sleep(350);
-  check('walking through the open archway enters the mill', enteredMill && (await evalJS('__dbg3d.inside()')) === 'mill');
-  const insideToast = await evalJS('document.getElementById("game3d-toast")?.textContent || ""');
-  check('entering shows the interior toast', /Внутри/.test(insideToast), insideToast);
+  check('walking through the wide-open front enters the mill', enteredMill && (await evalJS('__dbg3d.inside()')) === 'mill');
+  const millInside = await evalJS('({ inside: __dbg3d.inside(), x: __dbg3d.player.x, z: __dbg3d.player.z, fade: !!document.getElementById("game3d-fade") })');
+  check('mill walk-in is seamless: no fade and no teleport', millInside.inside === 'mill' && millInside.fade === false && Math.abs(millInside.x) < 1 && millInside.z > -23 && millInside.z < -20.7, millInside);
   await shot('04_mill_inside');
 
   // --- M4-05: цикл муки (зерно → помол → просев → мешок) ---
@@ -192,8 +192,8 @@ try {
   const millDone = await evalJS('({ stage: __dbg3d.cycles().mill.stage, flour: __dbg3d.state.flour })');
   check('sack yields 2 flour and resets the mill', millDone.stage === 'idle' && millDone.flour === 2, millDone);
 
-  // выход из мукомольни шагом через открытый проём, без E
-  await evalJS('__dbg3d.teleport(1046, 1.6, Math.PI); true');
+  // выход из мукомольни шагом через открытый фасад, без E
+  await evalJS('__dbg3d.teleport(0, -25, Math.PI); true');
   await sleep(350);
   const exitPrompt = await evalJS('__dbg3d.prompt()');
   check('open exit has no E prompt', exitPrompt === '', exitPrompt);
@@ -205,14 +205,14 @@ try {
   }
   await evalJS('__dbg3d.setKey("w", false); true');
   await sleep(350);
-  const millOut = await evalJS('({ inside: __dbg3d.inside(), x: __dbg3d.player.x, z: __dbg3d.player.z })');
-  check('walking out through the open exit returns to the yard', exitedMill && millOut.inside === null && Math.abs(millOut.x) < 1 && millOut.z > -19, millOut);
+  const millOut = await evalJS('({ inside: __dbg3d.inside(), x: __dbg3d.player.x, z: __dbg3d.player.z, fade: !!document.getElementById("game3d-fade") })');
+  check('walking out through the open front returns to the yard', exitedMill && millOut.inside === null && millOut.fade === false && Math.abs(millOut.x) < 1 && millOut.z > -21 && millOut.z < -19, millOut);
 
-  // вход в мануфактуру шагом через открытый проём
+  // вход в мануфактуру шагом через широкий открытый фасад
   await evalJS('__dbg3d.teleport(-28, -13, 0); __dbg3d.setLook(0, 0); true');
   await sleep(500);
   const manPrompt = await evalJS('__dbg3d.prompt()');
-  check('doorless manufactory has no interact prompt', manPrompt === '', manPrompt);
+  check('open manufactory has no interact prompt at the entrance', manPrompt === '', manPrompt);
   await evalJS('__dbg3d.setKey("w", true); true');
   let enteredMan = false;
   for (let i = 0; i < 25; i++) {
@@ -221,8 +221,8 @@ try {
   }
   await evalJS('__dbg3d.setKey("w", false); true');
   await sleep(450);
-  const manState = await evalJS('({ inside: __dbg3d.inside(), prompt: __dbg3d.prompt(), fade: document.getElementById("game3d-fade")?.className || "", toast: document.getElementById("game3d-toast")?.textContent || "" })');
-  check('walking through the open archway enters the manufactory', enteredMan && manState.inside === 'manufacture', manState);
+  const manState = await evalJS('({ inside: __dbg3d.inside(), x: __dbg3d.player.x, z: __dbg3d.player.z, fade: !!document.getElementById("game3d-fade") })');
+  check('walk-in manufactory is seamless: no fade and no teleport', enteredMan && manState.inside === 'manufacture' && manState.fade === false && Math.abs(manState.x + 28) < 1 && manState.z > -18.5 && manState.z < -15.7, manState);
   await shot('05_manufactory_inside');
 
   // --- M4-01..04: цикл классической пастилы через реальный прицел и E ---
@@ -280,7 +280,8 @@ try {
   }
   await evalJS('__dbg3d.setKey("w", false); true');
   await sleep(450);
-  check('walking through the open archway enters the bakery', enteredBakery && (await evalJS('__dbg3d.inside()')) === 'bakery');
+  const bakeryIn = await evalJS('({ inside: __dbg3d.inside(), x: __dbg3d.player.x, z: __dbg3d.player.z, fade: !!document.getElementById("game3d-fade") })');
+  check('walk-in bakery is seamless: no fade and no teleport', enteredBakery && bakeryIn.inside === 'bakery' && bakeryIn.fade === false && Math.abs(bakeryIn.x - 27) < 1 && bakeryIn.z > -18.5 && bakeryIn.z < -16.7, bakeryIn);
   await shot('06_bakery_inside');
 
   // --- M4-06: цикл хлеба (тесто → печь → полка) ---

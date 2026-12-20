@@ -1,7 +1,7 @@
 ---
 // Отдельная страница игры: без шапки и подвала магазина, на весь экран.
 const title = 'Белёвская пастила 3D';
-const description = '3D-игра от первого лица: двор пастильной мануфактуры, мукомольня и пекарня. Ходи, заходи в здания, вари пастилу.';
+const description = '3D-игра от первого лица: двор пастильной мануфактуры, мукомольня и пекарня. Открытые здания без дверей — с улицы видно всё, заходи и вари пастилу.';
 ---
 
 <!doctype html>
@@ -32,7 +32,6 @@ const description = '3D-игра от первого лица: двор паст
       <button id="game3d-start" class="game3d-start" type="button">Войти во двор</button>
       <div id="game3d-prompt" class="game3d-prompt"></div>
       <div id="game3d-toast" class="game3d-toast"></div>
-      <div id="game3d-fade" class="game3d-fade"></div>
       <div id="game3d-shop" class="game3d-overlay" hidden>
         <div class="game3d-shop-card" role="dialog" aria-modal="true" aria-label="Лавка улучшений">
           <div class="game3d-shop-head">
@@ -223,17 +222,6 @@ const description = '3D-игра от первого лица: двор паст
     transition: opacity 0.2s;
   }
   .game3d-toast.show {
-    opacity: 1;
-  }
-  .game3d-fade {
-    position: absolute;
-    inset: 0;
-    background: #0d0906;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.24s ease;
-  }
-  .game3d-fade.on {
     opacity: 1;
   }
   .game3d-overlay {

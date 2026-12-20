@@ -171,13 +171,18 @@ export function initPastila3D() {
     return mesh;
   }
 
-  // Здания без дверей: широкий открытый проём, вход и выход — просто шагом
-  const DOOR_GAP = 4.0;
-  const DOOR_HEIGHT = 3.6;
-  type BuildingEntrance = { id: string; x: number; z: number; frontZ: number; gap: number };
-  const buildingEntrances: BuildingEntrance[] = [];
+  // Здания — просторные открытые мастерские: фасада с дверями нет,
+  // с улицы видно всё внутри, а заходишь и выходишь просто шагом, без переходов.
+  const FRONT_PIER = 1.4;
+  const FASCIA = 1.3;
+  const SIZES = {
+    manufacture: { x: -28, z: -22, w: 22, d: 14, wallH: 5.8, roofH: 4.2, wallColor: '#f3e3c6', roofColor: '#8e3b2e' },
+    mill: { x: 0, z: -26, w: 18, d: 12, wallH: 5.8, roofH: 4.4, wallColor: '#efe9dc', roofColor: '#4f5c3a' },
+    bakery: { x: 27, z: -22, w: 18, d: 12, wallH: 5.2, roofH: 4.0, wallColor: '#ffe3b8', roofColor: '#7c3b24' },
+  } as const;
 
-  function addBuilding(x: number, z: number, w: number, d: number, wallH: number, roofH: number, wallColor: string, roofColor: string, name: string) {
+  function addBuilding(def: (typeof SIZES)[keyof typeof SIZES], name: string) {
+    const { x, z, w, d, wallH, roofH, wallColor, roofColor } = def;
     const group = new THREE.Group();
     group.position.set(x, 0, z);
     const t = 0.5;
@@ -190,100 +195,56 @@ export function initPastila3D() {
       group.add(m);
     };
 
-    // стены-оболочка: задняя, боковые и фасад с открытым проёмом (без дверного полотна)
+    // задняя и боковые стены; фасад — только угловые простенки и верхняя балка с вывеской
     addWall(w, wallH, t, 0, wallH / 2, -d / 2 + t / 2);
     addWall(t, wallH, d, -w / 2 + t / 2, wallH / 2, 0);
     addWall(t, wallH, d, w / 2 - t / 2, wallH / 2, 0);
-    const frontSide = (w - DOOR_GAP) / 2;
-    if (frontSide > 0) {
-      addWall(frontSide, wallH, t, -(DOOR_GAP / 2 + frontSide / 2), wallH / 2, d / 2 - t / 2);
-      addWall(frontSide, wallH, t, DOOR_GAP / 2 + frontSide / 2, wallH / 2, d / 2 - t / 2);
-    }
-    const lintelH = wallH - DOOR_HEIGHT;
-    if (lintelH > 0) {
-      addWall(DOOR_GAP, lintelH, t, 0, DOOR_HEIGHT + lintelH / 2, d / 2 - t / 2);
-    }
+    const openW = w - FRONT_PIER * 2;
+    const openH = wallH - FASCIA;
+    addWall(FRONT_PIER, wallH, t, -(w / 2 - FRONT_PIER / 2), wallH / 2, d / 2 - t / 2);
+    addWall(FRONT_PIER, wallH, t, w / 2 - FRONT_PIER / 2, wallH / 2, d / 2 - t / 2);
+    addWall(openW, FASCIA, t, 0, openH + FASCIA / 2, d / 2 - t / 2);
 
     const roof = gableRoof(w + 1.2, d + 1.2, roofH, roofColor);
     roof.position.y = wallH;
     group.add(roof);
 
-    // деревянная рама открытого проёма и каменная ступень
-    for (const ox of [-(DOOR_GAP / 2 + 0.17), DOOR_GAP / 2 + 0.17]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.34, DOOR_HEIGHT + 0.4, 0.3), woodMat);
-      post.position.set(ox, (DOOR_HEIGHT + 0.4) / 2, d / 2 + 0.08);
+    // деревянные столбы по краям широкого открытого фасада и каменный порог
+    for (const ox of [-(openW / 2 + 0.18), openW / 2 + 0.18]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.36, openH, 0.34), woodMat);
+      post.position.set(ox, openH / 2, d / 2 + 0.08);
       post.castShadow = true;
       group.add(post);
     }
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(DOOR_GAP + 0.72, 0.4, 0.32), darkWood);
-    lintel.position.set(0, DOOR_HEIGHT + 0.2, d / 2 + 0.08);
-    lintel.castShadow = true;
-    group.add(lintel);
-    const step = new THREE.Mesh(new THREE.BoxGeometry(DOOR_GAP - 0.2, 0.16, 1.1), new THREE.MeshStandardMaterial({ color: '#9a9082' }));
-    step.position.set(0, 0.08, d / 2 + 0.55);
-    step.receiveShadow = true;
-    group.add(step);
-
-    // тёплый открытый тамбур за проёмом: видно уютный вход, а не пустую оболочку
-    const innerMat = new THREE.MeshStandardMaterial({ color: '#dcc09a' });
-    const innerFloorMat = new THREE.MeshStandardMaterial({ color: '#8a5a34' });
-    const innerCeilMat = new THREE.MeshStandardMaterial({ color: '#5d3a22' });
-    const addInner = (bw: number, bh: number, bd: number, px: number, py: number, pz: number, m: THREE.Material) => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m);
-      mesh.position.set(px, py, pz);
-      mesh.receiveShadow = true;
-      group.add(mesh);
-    };
-    const vestDepth = 1.8;
-    const vestCenterZ = d / 2 - t / 2 - vestDepth / 2;
-    addInner(DOOR_GAP, DOOR_HEIGHT, 0.22, 0, DOOR_HEIGHT / 2, d / 2 - t - vestDepth, innerMat);
-    addInner(0.25, DOOR_HEIGHT, vestDepth, -(DOOR_GAP / 2 - 0.125), DOOR_HEIGHT / 2, vestCenterZ, innerMat);
-    addInner(0.25, DOOR_HEIGHT, vestDepth, DOOR_GAP / 2 - 0.125, DOOR_HEIGHT / 2, vestCenterZ, innerMat);
-    addInner(DOOR_GAP, 0.12, vestDepth, 0, 0.06, vestCenterZ, innerFloorMat);
-    addInner(DOOR_GAP, 0.12, vestDepth, 0, DOOR_HEIGHT - 0.06, vestCenterZ, innerCeilMat);
-    const porchLamp = new THREE.Mesh(
-      new THREE.SphereGeometry(0.14, 10, 8),
-      new THREE.MeshStandardMaterial({ color: '#fff3d6', emissive: '#ffcf7a', emissiveIntensity: 1.2 }),
-    );
-    porchLamp.position.set(0, DOOR_HEIGHT - 0.5, d / 2 - 1.15);
-    group.add(porchLamp);
-
-    // окна
-    const winMat = new THREE.MeshStandardMaterial({ color: '#ffe7a3', emissive: '#f5a94e', emissiveIntensity: 0.35 });
-    for (const ox of [-w / 3, w / 3]) {
-      const win = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.5, 0.16), winMat);
-      win.position.set(ox, wallH * 0.58, d / 2 + 0.06);
-      group.add(win);
-    }
+    const threshold = new THREE.Mesh(new THREE.BoxGeometry(openW, 0.1, 0.6), new THREE.MeshStandardMaterial({ color: '#9a9082' }));
+    threshold.position.set(0, 0.05, d / 2 + 0.2);
+    threshold.receiveShadow = true;
+    group.add(threshold);
 
     scene.add(group);
-    // коллайдеры только по стенам: в проём можно войти ногами
+    // коллайдеры только по стенам: широкий фасад полностью открыт для входа
     addCollider(x, z - d / 2 + t / 2, w, t, name + '-back');
     addCollider(x - w / 2 + t / 2, z, t, d, name + '-left');
     addCollider(x + w / 2 - t / 2, z, t, d, name + '-right');
-    if (frontSide > 0) {
-      addCollider(x - (DOOR_GAP / 2 + frontSide / 2), z + d / 2 - t / 2, frontSide, t, name + '-front-left');
-      addCollider(x + (DOOR_GAP / 2 + frontSide / 2), z + d / 2 - t / 2, frontSide, t, name + '-front-right');
-    }
-    buildingEntrances.push({ id: name, x, z, frontZ: z + d / 2, gap: DOOR_GAP });
+    addCollider(x - (w / 2 - FRONT_PIER / 2), z + d / 2 - t / 2, FRONT_PIER, t, name + '-front-left');
+    addCollider(x + (w / 2 - FRONT_PIER / 2), z + d / 2 - t / 2, FRONT_PIER, t, name + '-front-right');
     return group;
   }
 
   // --- здания двора ---
-  const manufacture = addBuilding(-28, -22, 18, 11, 6.2, 4.2, '#f3e3c6', '#8e3b2e', 'manufacture');
-  const mill = addBuilding(0, -26, 14, 10, 6.6, 4.6, '#efe9dc', '#4f5c3a', 'mill');
-  const bakery = addBuilding(27, -22, 14, 10, 5.6, 4.0, '#ffe3b8', '#7c3b24', 'bakery');
+  const manufacture = addBuilding(SIZES.manufacture, 'manufacture');
+  const mill = addBuilding(SIZES.mill, 'mill');
+  const bakery = addBuilding(SIZES.bakery, 'bakery');
 
-  // --- интерьеры зданий (вход через открытый проём) ---
-  const interiors = buildInteriors(scene, addCollider, {
-    manufacture: { x: -28, z: -13 },
-    mill: { x: 0, z: -18.5 },
-    bakery: { x: 27, z: -13 },
+  // --- интерьеры стоят прямо внутри зданий: никаких телепортов и затемнений ---
+  const interiors = buildInteriors(scene, {
+    manufacture: { x: SIZES.manufacture.x, z: SIZES.manufacture.z, w: SIZES.manufacture.w, d: SIZES.manufacture.d, h: SIZES.manufacture.wallH, outside: { x: -28, z: -13 } },
+    mill: { x: SIZES.mill.x, z: SIZES.mill.z, w: SIZES.mill.w, d: SIZES.mill.d, h: SIZES.mill.wallH, outside: { x: 0, z: -18.5 } },
+    bakery: { x: SIZES.bakery.x, z: SIZES.bakery.z, w: SIZES.bakery.w, d: SIZES.bakery.d, h: SIZES.bakery.wallH, outside: { x: 27, z: -13 } },
   });
   let insideId: string | null = null;
-  let transitioning = false;
 
-  // вывески над дверями
+  // вывески на фасадах
   function addSign(parent: THREE.Group, text: string, color: string, y: number, depth: number) {
     const cv = document.createElement('canvas');
     cv.width = 256;
@@ -315,13 +276,13 @@ export function initPastila3D() {
     sign.position.set(0, y, depth + 0.1);
     parent.add(sign);
   }
-  addSign(manufacture, 'МАНУФАКТУРА', '#1f5b3c', 4.6, 5.55);
-  addSign(mill, 'МУКОМОЛЬНЯ', '#1f5b3c', 4.9, 5.05);
-  addSign(bakery, 'ПЕКАРНЯ', '#1f5b3c', 4.1, 5.05);
+  addSign(manufacture, 'МАНУФАКТУРА', '#1f5b3c', SIZES.manufacture.wallH - FASCIA / 2, SIZES.manufacture.d / 2);
+  addSign(mill, 'МУКОМОЛЬНЯ', '#1f5b3c', SIZES.mill.wallH - FASCIA / 2, SIZES.mill.d / 2);
+  addSign(bakery, 'ПЕКАРНЯ', '#1f5b3c', SIZES.bakery.wallH - FASCIA / 2, SIZES.bakery.d / 2);
 
   // --- водяное колесо мукомольни ---
   const wheel = new THREE.Group();
-  wheel.position.set(8.6, 3.1, -26);
+  wheel.position.set(10.6, 3.1, -26);
   const wheelMat = new THREE.MeshStandardMaterial({ color: '#6d4c41' });
   const rim = new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.18, 8, 28), wheelMat);
   rim.castShadow = true;
@@ -350,7 +311,7 @@ export function initPastila3D() {
     new THREE.MeshStandardMaterial({ color: '#4d9cc4', roughness: 0.25, metalness: 0.1 }),
   );
   river.rotation.x = -Math.PI / 2;
-  river.position.set(0, 0.05, -36);
+  river.position.set(0, 0.05, -39);
   river.receiveShadow = true;
   scene.add(river);
 
@@ -516,7 +477,7 @@ export function initPastila3D() {
     const x = -72 + rnd() * 144;
     const z = -52 + rnd() * 112;
     if (Math.hypot(x, z) < 26) continue;
-    if (z > -42 && z < -30) continue;
+    if (z > -45 && z < -32) continue;
     if (colliders.some(c => x > c.minX - 1.2 && x < c.maxX + 1.2 && z > c.minZ - 1.2 && z < c.maxZ + 1.2)) continue;
     if (tcount < 260) {
       m4.makeTranslation(x, 0.17, z);
@@ -695,7 +656,6 @@ export function initPastila3D() {
   const promptEl = document.getElementById('game3d-prompt');
   const toastEl = document.getElementById('game3d-toast');
   const actionBtn = document.getElementById('game3d-action');
-  const fadeEl = document.getElementById('game3d-fade');
   let prompt = '';
   let promptStation: string | null = null;
   let promptWorld: string | null = null;
@@ -718,66 +678,37 @@ export function initPastila3D() {
     toastTimer = 2.2;
   }
 
-  function fadeTo(fn: () => void) {
-    transitioning = true;
-    if (!fadeEl) {
-      fn();
-      window.setTimeout(() => { transitioning = false; }, 120);
-      return;
+  // игрок внутри здания, только если физически стоит под крышей
+  function insideAt(x: number, z: number): string | null {
+    for (const it of interiors.values()) {
+      if (Math.abs(x - it.base.x) < it.w / 2 - 0.8 && Math.abs(z - it.base.z) < it.d / 2 - 0.8) return it.id;
     }
-    fadeEl.classList.add('on');
-    window.setTimeout(() => {
-      fn();
-      fadeEl.classList.remove('on');
-      window.setTimeout(() => { transitioning = false; }, 120);
-    }, 260);
+    return null;
   }
 
+  // отладочные хуки для QA: в самой игре никаких телепортов и переходов нет
   function enterInterior(id: string) {
     const it = interiors.get(id);
     if (!it) return;
-    fadeTo(() => {
-      insideId = id;
-      player.x = it.entry.x;
-      player.z = it.entry.z;
-      player.yaw = 0;
-      player.pitch = 0;
-      player.vx = 0;
-      player.vz = 0;
-      showToast('Внутри: ' + it.label);
-    });
+    player.x = it.entry.x;
+    player.z = it.entry.z;
+    player.yaw = 0;
+    player.pitch = 0;
+    player.vx = 0;
+    player.vz = 0;
+    insideId = insideAt(player.x, player.z);
   }
 
   function exitInterior() {
     const it = insideId ? interiors.get(insideId) : null;
     if (!it) return;
-    fadeTo(() => {
-      insideId = null;
-      player.x = it.outside.x;
-      player.z = it.outside.z;
-      player.yaw = Math.PI;
-      player.pitch = 0;
-      player.vx = 0;
-      player.vz = 0;
-    });
-  }
-
-  // Здания без дверей: вошёл в открытый проём — оказался внутри, вышел в проём — снова во дворе
-  function updateDoorways() {
-    if (transitioning) return;
-    if (insideId) {
-      const it = interiors.get(insideId);
-      if (!it) return;
-      const frontZ = it.base.z + it.d / 2;
-      if (Math.abs(player.x - it.base.x) < 1.25 && player.z > frontZ - 0.65) exitInterior();
-      return;
-    }
-    for (const b of buildingEntrances) {
-      if (Math.abs(player.x - b.x) < b.gap / 2 - 0.4 && player.z < b.frontZ + 0.45 && player.z > b.frontZ - 1.2) {
-        enterInterior(b.id);
-        return;
-      }
-    }
+    player.x = it.outside.x;
+    player.z = it.outside.z;
+    player.yaw = Math.PI;
+    player.pitch = 0;
+    player.vx = 0;
+    player.vz = 0;
+    insideId = insideAt(player.x, player.z);
   }
 
   function useStation(id: string) {
@@ -851,7 +782,7 @@ export function initPastila3D() {
   }
 
   function doInteract() {
-    if (!prompt || transitioning || shopOpen || state.showWin) return;
+    if (!prompt || shopOpen || state.showWin) return;
     if (promptWorld) { useWorld(promptWorld); return; }
     if (promptStation) { useStation(promptStation); return; }
     showToast(prompt + ': скоро откроется');
@@ -1090,18 +1021,9 @@ export function initPastila3D() {
     for (const c of colliders) if (circleHits(nx, player.z, radius, c)) nx = player.x;
     let nz = player.z + player.vz * dt;
     for (const c of colliders) if (circleHits(nx, nz, radius, c)) nz = player.z;
-    if (!insideId) {
-      player.x = clamp(nx, -78, 78);
-      player.z = clamp(nz, -78, 78);
-    } else {
-      player.x = nx;
-      player.z = nz;
-    }
-    updateDoorways();
-    if (transitioning) {
-      player.vx = 0;
-      player.vz = 0;
-    }
+    player.x = clamp(nx, -78, 78);
+    player.z = clamp(nz, -78, 78);
+    insideId = insideAt(player.x, player.z);
 
     // гравитация и прыжок
     if (keys[' '] && player.onGround) { player.vy = 8.2; player.onGround = false; }
