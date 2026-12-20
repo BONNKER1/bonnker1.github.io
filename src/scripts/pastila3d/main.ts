@@ -28,6 +28,7 @@ import { buildDayNight } from './daynight';
 import { buildCat } from './cat';
 import { buildAmbient } from './ambient';
 import { buildWeather } from './weather';
+import { createAudio } from './audio';
 import { drawPostcard, downloadPostcard, shareResult, type PostcardStats } from './postcard';
 
 type Collider = { minX: number; maxX: number; minZ: number; maxZ: number; name: string };
@@ -525,30 +526,13 @@ export function initPastila3D() {
   let started = false;
   const isTouch = window.matchMedia('(pointer: coarse)').matches;
 
-  // --- звук шагов (WebAudio, без файлов) ---
-  let audioCtx: AudioContext | null = null;
+  // --- звук: синтезированный эмбиент, шаги и звуки станков (WebAudio, без файлов) ---
+  const audio = createAudio();
   function initAudio() {
-    if (!audioCtx) {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (AC) audioCtx = new AC();
-    }
-    if (audioCtx && audioCtx.state === 'suspended') void audioCtx.resume();
+    audio.start();
   }
   function stepSound() {
-    if (!audioCtx || audioCtx.state !== 'running') return;
-    const t = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(130, t);
-    osc.frequency.exponentialRampToValueAtTime(58, t + 0.09);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.07, t + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
-    osc.connect(g);
-    g.connect(audioCtx.destination);
-    osc.start(t);
-    osc.stop(t + 0.13);
+    audio.sfx('step');
   }
 
   const setHint = (text: string) => {
@@ -717,6 +701,7 @@ export function initPastila3D() {
 
   function useStation(id: string) {
     const result = stationAction(id, factoryCycle, millCycle, bakeryCycle, state);
+    if (result.ok) audio.sfx('ok');
     if (result.ok || result.message) showToast(result.message);
     updateHud();
     return result;
@@ -727,7 +712,7 @@ export function initPastila3D() {
     if (!handler) return { ok: false, message: '' };
     const result = handler.act();
     updateHud();
-    if (result.ok) checkWin();
+    if (result.ok) { audio.sfx('coin'); checkWin(); }
     if (result.message && !state.showWin) showToast(result.message);
     return result;
   }
@@ -873,6 +858,7 @@ export function initPastila3D() {
     setWinMsg('Открытка с QR-кодом готова');
     if (winEl) winEl.hidden = false;
     setHint('Победа! Ты — Пастильный магнат');
+    audio.sfx('win');
     void startPostcard();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     winContinueBtn?.focus({ preventScroll: true });
@@ -1071,6 +1057,7 @@ export function initPastila3D() {
     dayNight.update(dt, player.x, player.z);
     ambient.update(dt, isNight(dayPhaseRef.value), player.x, player.z);
     weather.update(dt, player.x, player.z);
+    audio.update(dt, { rain: weather.snapshot().amount, night: isNight(dayPhaseRef.value) });
     wheel.rotation.x += dt * 1.4;
     animateScene(dt);
     sun.target.position.set(player.x, 0, player.z);
@@ -1290,6 +1277,8 @@ export function initPastila3D() {
     ambient: () => ambient.snapshot(),
     weather: () => weather.snapshot(),
     setRain: (on: boolean) => weather.setRain(on),
+    audio: () => audio.snapshot(),
+    sfx: (k: 'step' | 'ok' | 'err' | 'coin' | 'win') => audio.sfx(k),
     cat: () => cat.snapshot(),
     advanceCat: (seconds: number) => {
       let left = seconds;

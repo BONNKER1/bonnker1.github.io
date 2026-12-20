@@ -107,6 +107,10 @@ try {
   await evalJS('__dbg3d.start(); true');
   await sleep(400);
   check('game started', await evalJS('__dbg3d.isStarted() === true'));
+  const aud = await evalJS('__dbg3d.audio()');
+  check('synth audio starts with ambient music', aud.ok === true && aud.music === true, aud);
+  const sfxRes = await evalJS('(() => { try { __dbg3d.sfx("ok"); __dbg3d.sfx("coin"); __dbg3d.sfx("win"); return "done"; } catch (e) { return String(e); } })()');
+  check('sound cues fire without errors', sfxRes === 'done', sfxRes);
 
   const hud = await evalJS('(() => ({ chips: document.querySelectorAll("#game3d-hud .game3d-chip").length, money: document.querySelector("#game3d-hud .game3d-chip[data-key=money] .val")?.textContent }))()');
   check('HUD shows 9 resource chips with money 50', hud.chips === 9 && hud.money === '50', hud);
