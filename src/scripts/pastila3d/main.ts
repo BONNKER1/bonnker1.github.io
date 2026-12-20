@@ -115,12 +115,13 @@ export function initPastila3D() {
   const sun = new THREE.DirectionalLight('#fff2d6', 1.7);
   sun.position.set(-34, 48, 26);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -60;
-  sun.shadow.camera.right = 60;
-  sun.shadow.camera.top = 60;
-  sun.shadow.camera.bottom = -60;
-  sun.shadow.camera.far = 160;
+  // M6-03: тени только рядом с игроком — узкая камера тени, солнце следует за игроком
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -34;
+  sun.shadow.camera.right = 34;
+  sun.shadow.camera.top = 34;
+  sun.shadow.camera.bottom = -34;
+  sun.shadow.camera.far = 120;
   sun.shadow.bias = -0.0004;
   scene.add(sun);
   scene.add(sun.target);
@@ -1146,6 +1147,13 @@ export function initPastila3D() {
   batchStatic(mill, staticExclude);
   batchStatic(bakery, staticExclude);
   for (const it of interiors.values()) batchStatic(it.group, staticExclude);
+  // интерьеры освещены лампами — их меши не пишем в карту теней (меньше draw calls)
+  for (const it of interiors.values()) {
+    it.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) m.castShadow = false;
+    });
+  }
 
   // --- «живые» эффекты двора: пламя, дым из труб, пар и тесто ---
   // Видно и с улицы, и внутри: дым поднимается над крышами, пар идёт от печей/котла,
