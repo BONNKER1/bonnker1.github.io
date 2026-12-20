@@ -520,7 +520,7 @@ try {
   check('triangle budget stays under 150k', hiInfo.triangles < 150000, hiInfo);
   check('low quality drops shadows & DPR and cuts draw calls', loInfo.quality === 'low' && loInfo.dpr === 1 && loInfo.calls < hiInfo.calls, { hi: hiInfo, lo: loInfo });
   const noonAmb = await evalJS('__dbg3d.ambient()');
-  check('day butterflies flutter, fireflies hide', noonAmb.butterflies >= 5 && noonAmb.butterfliesVisible > 0 && noonAmb.firefliesVisible === 0, noonAmb);
+  check('day butterflies flutter, birds & leaves live, fireflies hide', noonAmb.butterflies >= 5 && noonAmb.butterfliesVisible > 0 && noonAmb.birds >= 4 && noonAmb.leaves >= 18 && noonAmb.firefliesVisible === 0, noonAmb);
   await shot('17_day_noon');
   await evalJS('__dbg3d.setDayPhase(0.5); true');
   await sleep(450);

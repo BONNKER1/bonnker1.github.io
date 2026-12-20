@@ -5,7 +5,30 @@ import * as THREE from 'three';
 
 export interface AmbientHandle {
   update: (dt: number, night: boolean, camX: number, camZ: number) => void;
-  snapshot: () => { butterflies: number; fireflies: number; night: boolean };
+  snapshot: () => { butterflies: number; fireflies: number; birds: number; leaves: number; night: boolean };
+}
+
+interface Bird {
+  group: THREE.Group;
+  wingL: THREE.Group;
+  wingR: THREE.Group;
+  cx: number;
+  cz: number;
+  radius: number;
+  speed: number;
+  phase: number;
+  baseY: number;
+}
+
+interface Leaf {
+  mesh: THREE.Mesh;
+  x: number;
+  z: number;
+  y: number;
+  vy: number;
+  sway: number;
+  phase: number;
+  spin: number;
 }
 
 interface Butterfly {
@@ -116,6 +139,65 @@ export function buildAmbient(scene: THREE.Scene): AmbientHandle {
     });
   }
 
+  // птицы — кружат высоко над двором днём
+  const birds: Bird[] = [];
+  function makeBird(): { group: THREE.Group; wingL: THREE.Group; wingR: THREE.Group } {
+    const g = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: '#3a3f46' });
+    const body = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.5, 5), bodyMat);
+    body.rotation.x = -Math.PI / 2;
+    g.add(body);
+    const wingMat = new THREE.MeshStandardMaterial({ color: '#2b2f35', side: THREE.DoubleSide });
+    const wingGeo = new THREE.PlaneGeometry(0.7, 0.28);
+    const wingL = new THREE.Group();
+    const lw = new THREE.Mesh(wingGeo, wingMat);
+    lw.position.x = -0.32;
+    wingL.add(lw);
+    const wingR = new THREE.Group();
+    const rw = new THREE.Mesh(wingGeo, wingMat);
+    rw.position.x = 0.32;
+    wingR.add(rw);
+    g.add(wingL);
+    g.add(wingR);
+    g.traverse((o) => { o.castShadow = false; o.raycast = () => {}; });
+    return { group: g, wingL, wingR };
+  }
+  for (let i = 0; i < 4; i++) {
+    const b = makeBird();
+    scene.add(b.group);
+    birds.push({
+      group: b.group,
+      wingL: b.wingL,
+      wingR: b.wingR,
+      cx: -14 + i * 9,
+      cz: -14 + i * 4,
+      radius: 26 + (i % 3) * 8,
+      speed: 0.12 + (i % 4) * 0.02,
+      phase: i * 1.9,
+      baseY: 15 + (i % 3) * 3,
+    });
+  }
+
+  // опавшие листья — кружат и падают у сада, всегда
+  const leaves: Leaf[] = [];
+  const leafColors = ['#c9772f', '#d99a4e', '#b5542f', '#e0b64a', '#a9743a'];
+  const leafGeo = new THREE.PlaneGeometry(0.2, 0.13);
+  for (let i = 0; i < 18; i++) {
+    const mesh = new THREE.Mesh(leafGeo, new THREE.MeshStandardMaterial({ color: leafColors[i % leafColors.length], side: THREE.DoubleSide }));
+    mesh.raycast = () => {};
+    scene.add(mesh);
+    leaves.push({
+      mesh,
+      x: -52 + ((i * 53) % 40),
+      z: 2 + ((i * 37) % 30),
+      y: 1 + ((i * 29) % 70) / 10,
+      vy: 0.5 + (i % 4) * 0.15,
+      sway: 0.6 + (i % 3) * 0.4,
+      phase: i * 1.1,
+      spin: 0.6 + (i % 5) * 0.3,
+    });
+  }
+
   let time = 0;
   let night = false;
 
@@ -154,6 +236,37 @@ export function buildAmbient(scene: THREE.Scene): AmbientHandle {
         f.mesh.scale.setScalar(0.8 + 0.5 * pulse);
       }
     }
+
+    // птицы кружат по кругу высоко в небе, машут крыльями; ночью прячутся
+    for (const b of birds) {
+      const t = time * b.speed + b.phase;
+      const x = b.cx + Math.cos(t) * b.radius;
+      const z = b.cz + Math.sin(t) * b.radius;
+      const y = b.baseY + Math.sin(t * 2.2) * 1.2;
+      b.group.visible = !night;
+      b.group.position.set(x, y, z);
+      // нос по направлению движения (по касательной к кругу)
+      b.group.rotation.y = Math.atan2(-Math.sin(t), Math.cos(t));
+      const flap = Math.sin(time * 8 + b.phase) * 0.7;
+      b.wingL.rotation.z = flap;
+      b.wingR.rotation.z = -flap;
+    }
+
+    // листья медленно падают и покачиваются, у земли — поднимаются заново
+    for (const l of leaves) {
+      l.y -= l.vy * dt;
+      if (l.y < 0.15) {
+        l.y = 7 + Math.random() * 2;
+        l.x = -52 + Math.random() * 40;
+        l.z = 2 + Math.random() * 30;
+      }
+      const swayX = Math.sin(time * 1.5 + l.phase) * l.sway;
+      const swayZ = Math.cos(time * 1.2 + l.phase) * l.sway * 0.5;
+      l.mesh.position.set(l.x + swayX, l.y, l.z + swayZ);
+      l.mesh.rotation.x = time * l.spin + l.phase;
+      l.mesh.rotation.y = time * l.spin * 0.7 + l.phase;
+      l.mesh.visible = !night;
+    }
   }
 
   return {
@@ -161,6 +274,8 @@ export function buildAmbient(scene: THREE.Scene): AmbientHandle {
     snapshot: () => ({
       butterflies: butterflies.length,
       fireflies: fireflies.length,
+      birds: birds.length,
+      leaves: leaves.length,
       butterfliesVisible: butterflies.filter((b) => b.group.visible).length,
       firefliesVisible: fireflies.filter((f) => f.mesh.visible).length,
       night,
