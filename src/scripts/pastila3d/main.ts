@@ -237,7 +237,7 @@ export function initPastila3D() {
   const bakery = addBuilding(SIZES.bakery, 'bakery');
 
   // --- интерьеры стоят прямо внутри зданий: никаких телепортов и затемнений ---
-  const interiors = buildInteriors(scene, {
+  const { map: interiors, fx } = buildInteriors(scene, {
     manufacture: { x: SIZES.manufacture.x, z: SIZES.manufacture.z, w: SIZES.manufacture.w, d: SIZES.manufacture.d, h: SIZES.manufacture.wallH, outside: { x: -28, z: -13 } },
     mill: { x: SIZES.mill.x, z: SIZES.mill.z, w: SIZES.mill.w, d: SIZES.mill.d, h: SIZES.mill.wallH, outside: { x: 0, z: -18.5 } },
     bakery: { x: SIZES.bakery.x, z: SIZES.bakery.z, w: SIZES.bakery.w, d: SIZES.bakery.d, h: SIZES.bakery.wallH, outside: { x: 27, z: -13 } },
@@ -1066,8 +1066,105 @@ export function initPastila3D() {
 
     dayNight.update(dt, player.x, player.z);
     wheel.rotation.x += dt * 1.4;
+    animateScene(dt);
     sun.target.position.set(player.x, 0, player.z);
     sun.position.set(player.x - 34, 48, player.z + 26);
+  }
+
+  // --- «живые» эффекты двора: пламя, дым из труб, пар и тесто ---
+  // Видно и с улицы, и внутри: дым поднимается над крышами, пар идёт от печей/котла,
+  // огонь мерцает, тесто «дышит» при замесе.
+  const PUFF_MAX = 64;
+  const puffGeo = new THREE.SphereGeometry(1, 8, 6);
+  const puffPool: THREE.Mesh[] = [];
+  const puffState = new Map<THREE.Mesh, { vx: number; vy: number; vz: number; age: number; ttl: number; s0: number; s1: number; op: number }>();
+  for (let i = 0; i < PUFF_MAX; i++) {
+    const m = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color: '#ece7dd', transparent: true, opacity: 0.5, depthWrite: false }));
+    m.visible = false;
+    m.renderOrder = 2;
+    m.raycast = () => {};
+    scene.add(m);
+    puffPool.push(m);
+  }
+  function emitPuff(x: number, y: number, z: number, color: string, rise: number, spread: number, ttl: number, s0: number, s1: number, op: number) {
+    for (const m of puffPool) {
+      if (m.visible) continue;
+      m.visible = true;
+      m.position.set(x + (Math.random() - 0.5) * spread, y, z + (Math.random() - 0.5) * spread);
+      const mat = m.material as THREE.MeshBasicMaterial;
+      mat.color.set(color);
+      mat.opacity = op;
+      m.scale.setScalar(s0);
+      puffState.set(m, {
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: rise * (0.85 + Math.random() * 0.3),
+        vz: (Math.random() - 0.5) * 0.35,
+        age: 0,
+        ttl: ttl * (0.8 + Math.random() * 0.4),
+        s0,
+        s1,
+        op,
+      });
+      return;
+    }
+  }
+  const steamTimers: Record<string, number> = {};
+  const smokeTimers: Record<string, number> = {};
+  const steamActive: Record<string, () => boolean> = {
+    stove: () => factoryCycle.stage === 'steaming',
+    oven: () => bakeryCycle.stage === 'baking',
+    mill: () => millCycle.stage === 'grinding',
+  };
+  function animateScene(dt: number) {
+    const t = performance.now() * 0.001;
+    // мерцание огня
+    for (let i = 0; i < fx.fires.length; i++) {
+      const f = fx.fires[i];
+      const fl = 0.78 + Math.sin(t * 11 + i * 1.7) * 0.16 + Math.sin(t * 23 + i) * 0.08;
+      f.scale.set(1, fl, 1);
+      const mat = f.material as THREE.MeshStandardMaterial;
+      if (mat && 'emissiveIntensity' in mat) mat.emissiveIntensity = 1.4 + Math.sin(t * 17 + i) * 0.5;
+    }
+    // тесто «дышит» при замесе
+    if (fx.dough) {
+      if (bakeryCycle.stage === 'kneading') {
+        const p = 1 + Math.sin(t * 9) * 0.12;
+        fx.dough.scale.set(1.3 * p, 0.55 / p, 0.7);
+      } else {
+        fx.dough.scale.set(1.3, 0.55, 0.7);
+      }
+    }
+    // пар от работающих станков
+    for (const s of fx.steam) {
+      const active = steamActive[s.id] ? steamActive[s.id]() : false;
+      if (!active) { steamTimers[s.id] = 0; continue; }
+      steamTimers[s.id] = (steamTimers[s.id] || 0) + dt;
+      if (steamTimers[s.id] >= 0.1) {
+        steamTimers[s.id] = 0;
+        emitPuff(s.x, s.y, s.z, '#f2efe8', 1.2, 0.5, 1.3, 0.26, 0.85, 0.5);
+      }
+    }
+    // дым из труб — всегда
+    for (const s of fx.smoke) {
+      smokeTimers[s.id] = (smokeTimers[s.id] || 0) + dt;
+      if (smokeTimers[s.id] >= 0.2) {
+        smokeTimers[s.id] = 0;
+        emitPuff(s.x, s.y, s.z, '#c9c6c0', 1.7, 0.45, 2.8, 0.5, 1.8, 0.3);
+      }
+    }
+    // жизнь и затухание частиц
+    for (const m of puffPool) {
+      const st = puffState.get(m);
+      if (!m.visible || !st) continue;
+      st.age += dt;
+      if (st.age >= st.ttl) { m.visible = false; puffState.delete(m); continue; }
+      const k = st.age / st.ttl;
+      m.position.x += st.vx * dt;
+      m.position.y += st.vy * dt;
+      m.position.z += st.vz * dt;
+      m.scale.setScalar(st.s0 + (st.s1 - st.s0) * k);
+      (m.material as THREE.MeshBasicMaterial).opacity = st.op * (1 - k);
+    }
   }
 
   function frame() {

@@ -19,6 +19,20 @@ export interface InteriorSpec {
   outside: { x: number; z: number };
 }
 
+// Ссылки на «живые» части интерьеров, чтобы сцена могла их анимировать.
+export interface PuffSource {
+  x: number;
+  y: number;
+  z: number;
+  id: string;
+}
+export interface InteriorFX {
+  fires: THREE.Mesh[];
+  dough?: THREE.Mesh;
+  steam: PuffSource[];
+  smoke: PuffSource[];
+}
+
 const mat = (color: string, extra: THREE.MeshStandardMaterialParameters = {}) =>
   new THREE.MeshStandardMaterial({ color, ...extra });
 
@@ -45,8 +59,9 @@ type StationAdder = (key: string, w: number, h: number, d: number, x: number, y:
 export function buildInteriors(
   scene: THREE.Scene,
   specs: Record<string, InteriorSpec>,
-): Map<string, InteriorDef> {
+): { map: Map<string, InteriorDef>; fx: InteriorFX } {
   const interiors = new Map<string, InteriorDef>();
+  const fx: InteriorFX = { fires: [], steam: [], smoke: [] };
   const wood = mat('#a9764a');
   const darkWood = mat('#6d4c41');
   const floorMat = mat('#8a5a34');
@@ -111,6 +126,13 @@ export function buildInteriors(
     });
   }
 
+  const world = (g: THREE.Group, lx: number, ly: number, lz: number, id: string): PuffSource => ({
+    x: g.position.x + lx,
+    y: ly,
+    z: g.position.z + lz,
+    id,
+  });
+
   // ============================================================
   // МАНУФАКТУРА: мойка, котёл, сито, сушилки, нарезка
   // ============================================================
@@ -142,6 +164,9 @@ export function buildInteriors(
     const fire = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.6, 6), mat('#ff8a3c', { emissive: '#ff6a1c', emissiveIntensity: 1.6 }));
     fire.position.set(3.6, 0.85, 2.3);
     g.add(fire);
+    fx.fires.push(fire);
+    fx.steam.push(world(g, 3.6, 2.0, 2.3, 'stove'));
+    fx.smoke.push(world(g, 3.6, 4.3, 2.6, 'chimney-m'));
     // дымоход от очага
     box(g, 1.0, 3.4, 1.0, 3.6, 2.4, 2.6, stone);
     // сито на балке
@@ -242,6 +267,7 @@ export function buildInteriors(
     // лопата в углу
     const shovel = box(g, 0.14, 2.0, 0.14, -4.7, 1.0, 0.2, darkWood);
     shovel.rotation.z = 0.16;
+    fx.steam.push(world(g, 1.2, 1.5, -2.0, 'mill'));
   });
 
   // ============================================================
@@ -255,6 +281,7 @@ export function buildInteriors(
     dough.scale.set(1.3, 0.55, 0.7);
     dough.position.set(-2.6, 0.95, 1.6);
     g.add(dough);
+    fx.dough = dough;
     // скалка
     const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.6, 8), mat('#c9a171'));
     pin.rotation.z = Math.PI / 2;
@@ -269,6 +296,9 @@ export function buildInteriors(
     const fire = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.8, 6), mat('#ff8a3c', { emissive: '#ff6a1c', emissiveIntensity: 1.8 }));
     fire.position.set(2.4, 0.85, -1.0);
     g.add(fire);
+    fx.fires.push(fire);
+    fx.steam.push(world(g, 2.4, 1.7, -1.0, 'oven'));
+    fx.smoke.push(world(g, 2.4, 4.8, -3.0, 'chimney-b'));
     box(g, 1.1, 3.2, 1.1, 2.4, 3.0, -3.0, brick);
     // противни
     for (let i = 0; i < 2; i++) {
@@ -291,5 +321,5 @@ export function buildInteriors(
     g.add(sack);
   });
 
-  return interiors;
+  return { map: interiors, fx };
 }
