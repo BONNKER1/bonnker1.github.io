@@ -33,6 +33,8 @@ function cyl(g: THREE.Group, r1: number, r2: number, h: number, x: number, y: nu
   return m;
 }
 
+type StationAdder = (key: string, w: number, h: number, d: number, x: number, y: number, z: number) => void;
+
 export function buildInteriors(
   scene: THREE.Scene,
   addCollider: ColliderAdder,
@@ -53,8 +55,18 @@ export function buildInteriors(
     w: number,
     d: number,
     h: number,
-    furnish: (g: THREE.Group) => void,
+    furnish: (g: THREE.Group, station: StationAdder) => void,
   ) {
+    const station: StationAdder = (key, sw, sh, sd, sx, sy, sz) => {
+      const hit = new THREE.Mesh(
+        new THREE.BoxGeometry(sw, sh, sd),
+        new THREE.MeshBasicMaterial({ visible: false }),
+      );
+      hit.position.set(sx, sy, sz);
+      hit.userData.interact = key;
+      hit.userData.station = id + ':' + key;
+      g.add(hit);
+    };
     const n = interiors.size;
     const bx = 1000 + n * 46;
     const bz = 0;
@@ -98,7 +110,7 @@ export function buildInteriors(
     g.add(lamp);
     cyl(g, 0.16, 0.16, 0.55, 0, h - 0.5, 0, mat('#fff3d6', { emissive: '#ffcf7a', emissiveIntensity: 1.4 }), 8);
 
-    furnish(g);
+    furnish(g, station);
 
     scene.add(g);
     const spot = outsideSpots[id] || { x: 0, z: 0 };
@@ -116,9 +128,10 @@ export function buildInteriors(
   // ============================================================
   // МАНУФАКТУРА: мойка, котёл, сито, сушилки, нарезка
   // ============================================================
-  room('manufacture', 'Мануфактура', 14, 9, 4.4, (g) => {
+  room('manufacture', 'Мануфактура', 14, 9, 4.4, (g, station) => {
     // корыто мойки с водой
     cyl(g, 1.5, 1.25, 0.9, -4.6, 0.45, 2.2, wood);
+    station('wash', 2.8, 1.5, 2.8, -4.6, 0.8, 2.2);
     const water = new THREE.Mesh(new THREE.CircleGeometry(1.35, 20), mat('#4d9cc4', { roughness: 0.2 }));
     water.rotation.x = -Math.PI / 2;
     water.position.set(-4.6, 0.92, 2.2);
@@ -134,6 +147,7 @@ export function buildInteriors(
     }
     // очаг и котёл
     box(g, 2.4, 0.7, 1.7, 3.6, 0.35, 2.3, brick);
+    station('stove', 2.7, 2.0, 2.0, 3.6, 1.3, 2.3);
     const cauldron = new THREE.Mesh(new THREE.SphereGeometry(0.75, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), mat('#3b3b3b', { roughness: 0.4, metalness: 0.5 }));
     cauldron.position.set(3.6, 1.05, 2.3);
     cauldron.rotation.x = Math.PI;
@@ -153,6 +167,7 @@ export function buildInteriors(
     meshDisc.rotation.x = -Math.PI / 2;
     meshDisc.position.set(1.2, 3.0, 0.4);
     g.add(meshDisc);
+    station('sieve', 1.6, 0.9, 1.4, 1.2, 2.95, 0.4);
     // сушильные решётки
     for (let r = 0; r < 2; r++) {
       const rack = new THREE.Group();
@@ -164,8 +179,10 @@ export function buildInteriors(
       for (let s = 0; s < 3; s++) box(rack, 2.6, 0.08, 1.1, 0, 0.7 + s * 0.55, 0, wood);
       g.add(rack);
     }
+    station('dry', 6.4, 2.4, 1.7, -0.8, 1.2, -3.1);
     // стол нарезки и нож
     box(g, 2.8, 0.9, 1.4, 4.8, 0.45, -2.8, wood);
+    station('cut', 3.0, 1.4, 1.8, 4.8, 0.9, -2.8);
     const knife = box(g, 0.9, 0.05, 0.18, 4.6, 0.95, -2.8, mat('#d8d8d8', { metalness: 0.8, roughness: 0.2 }));
     knife.rotation.y = 0.6;
     // мешки и бочка
@@ -185,13 +202,14 @@ export function buildInteriors(
   // ============================================================
   // МУКОМОЛЬНЯ: бункер, жернова, сито, мешки, вал
   // ============================================================
-  room('mill', 'Мукомольня', 11, 8, 4.6, (g) => {
+  room('mill', 'Мукомольня', 11, 8, 4.6, (g, station) => {
     // бункер с зерном
     const hopper = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.35, 1.8, 4), wood);
     hopper.position.set(-3.2, 2.6, -2.2);
     hopper.rotation.y = Math.PI / 4;
     hopper.castShadow = true;
     g.add(hopper);
+    station('grain', 2.5, 2.5, 2.5, -3.2, 2.2, -2.2);
     const grains = new THREE.Mesh(new THREE.CircleGeometry(0.95, 8), mat('#fbc02d'));
     grains.rotation.x = -Math.PI / 2;
     grains.position.set(-3.2, 3.5, -2.2);
@@ -203,6 +221,7 @@ export function buildInteriors(
     cyl(g, 1.45, 1.5, 0.55, 1.2, 0.95, -2.0, mat('#cfc6b8'), 20);
     box(g, 0.22, 1.6, 0.22, 1.2, 1.8, -2.0, darkWood);
     box(g, 2.2, 0.18, 0.18, 2.2, 1.9, -2.0, darkWood);
+    station('stones', 3.5, 1.8, 3.4, 1.2, 0.95, -2.0);
     // мука у жерновов
     const flourPile = new THREE.Mesh(new THREE.ConeGeometry(0.9, 0.35, 12), mat('#fbf6ea'));
     flourPile.position.set(2.9, 0.17, -1.6);
@@ -212,6 +231,7 @@ export function buildInteriors(
     const sieve = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.16, 16), wood);
     sieve.position.set(2.6, 3.0, 1.6);
     g.add(sieve);
+    station('sift', 1.6, 0.9, 1.6, 2.6, 2.95, 1.6);
     // мешки с мукой
     for (let i = 0; i < 3; i++) {
       const sack = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8), mat('#e6d3a8'));
@@ -220,6 +240,7 @@ export function buildInteriors(
       sack.castShadow = true;
       g.add(sack);
     }
+    station('sack', 3.6, 1.7, 1.7, -3.25, 0.85, 2.4);
     // вал и шестерня от колеса
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 5.4, 10), darkWood);
     shaft.rotation.z = Math.PI / 2;
@@ -240,9 +261,10 @@ export function buildInteriors(
   // ============================================================
   // ПЕКАРНЯ: квашня, печь, противни, полка хлеба
   // ============================================================
-  room('bakery', 'Пекарня', 11, 8, 4.4, (g) => {
+  room('bakery', 'Пекарня', 11, 8, 4.4, (g, station) => {
     // квашня
     box(g, 2.8, 0.8, 1.3, -2.6, 0.4, 1.6, wood);
+    station('dough', 3.0, 1.4, 1.8, -2.6, 0.85, 1.6);
     const dough = new THREE.Mesh(new THREE.SphereGeometry(0.85, 12, 8), mat('#f3dcae'));
     dough.scale.set(1.3, 0.55, 0.7);
     dough.position.set(-2.6, 0.95, 1.6);
@@ -254,6 +276,7 @@ export function buildInteriors(
     g.add(pin);
     // кирпичная печь с устьем
     box(g, 3.4, 2.6, 2.6, 2.4, 1.3, -2.4, brick);
+    station('oven', 3.4, 2.7, 2.6, 2.4, 1.4, -2.2);
     const mouth = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.1), mat('#2a130a'));
     mouth.position.set(2.4, 1.15, -1.08);
     g.add(mouth);
@@ -267,6 +290,7 @@ export function buildInteriors(
     }
     // полка хлеба
     box(g, 4.2, 0.14, 0.6, 0, 2.2, 3.2, darkWood);
+    station('bread', 4.4, 1.2, 1.0, 0, 2.35, 3.05);
     for (let i = 0; i < 4; i++) {
       const loaf = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.5, 4, 8), mat('#d99a4e'));
       loaf.rotation.z = Math.PI / 2;

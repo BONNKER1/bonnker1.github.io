@@ -1,6 +1,14 @@
 import * as THREE from 'three';
 import { createGameState, HUD_RESOURCES, addResource, type ResourceKey } from './game-core';
 import { buildInteriors } from './interiors';
+import {
+  createFactoryState,
+  createMillState,
+  createBakeryState,
+  stationHint,
+  stationAction,
+  tickCycles,
+} from './cycles';
 
 type Collider = { minX: number; maxX: number; minZ: number; maxZ: number; name: string };
 
@@ -22,6 +30,9 @@ export function initPastila3D() {
   if (!host || !canvas) return;
 
   const state = createGameState();
+  const factoryCycle = createFactoryState();
+  const millCycle = createMillState();
+  const bakeryCycle = createBakeryState();
   const hudEl = document.getElementById('game3d-hud');
 
   function updateHud() {
@@ -580,8 +591,19 @@ export function initPastila3D() {
   const fadeEl = document.getElementById('game3d-fade');
   let prompt = '';
   let promptInterior: string | null = null;
+  let promptStation: string | null = null;
   let promptExit = false;
   let toastTimer = 0;
+
+  // маркер подсветки объекта под прицелом
+  const focusRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.09, 0.13, 24),
+    new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0.9, depthTest: false, side: THREE.DoubleSide }),
+  );
+  focusRing.visible = false;
+  focusRing.renderOrder = 10;
+  focusRing.raycast = () => {};
+  scene.add(focusRing);
 
   function showToast(text: string) {
     if (!toastEl) return;
@@ -628,20 +650,35 @@ export function initPastila3D() {
     });
   }
 
+  function useStation(id: string) {
+    const result = stationAction(id, factoryCycle, millCycle, bakeryCycle, state);
+    if (result.ok || result.message) showToast(result.message);
+    updateHud();
+    return result;
+  }
+
   function updateInteraction() {
     raycaster.setFromCamera(screenCenter, camera);
     const hits = raycaster.intersectObjects(scene.children, true);
     let found = '';
     let interior: string | null = null;
+    let station: string | null = null;
     let isExit = false;
+    let hitPoint: THREE.Vector3 | null = null;
     for (const h of hits) {
       if (h.distance > 6) break;
       let o: THREE.Object3D | null = h.object;
       while (o) {
-        if (o.userData && typeof o.userData.interact === 'string') {
-          found = o.userData.interact;
+        if (o.userData && (typeof o.userData.interact === 'string' || typeof o.userData.station === 'string')) {
           interior = typeof o.userData.interior === 'string' ? o.userData.interior : null;
           isExit = !!o.userData.exit;
+          if (typeof o.userData.station === 'string') {
+            station = o.userData.station;
+            found = stationHint(station, factoryCycle, millCycle, bakeryCycle, state) || String(o.userData.interact || '');
+          } else {
+            found = String(o.userData.interact);
+          }
+          hitPoint = h.point;
           break;
         }
         o = o.parent;
@@ -650,16 +687,27 @@ export function initPastila3D() {
     }
     prompt = found;
     promptInterior = interior;
+    promptStation = station;
     promptExit = isExit;
     if (promptEl) {
       promptEl.textContent = found ? '[E] ' + found : '';
       promptEl.classList.toggle('show', !!found);
     }
     actionBtn?.classList.toggle('show', !!found);
+    if (focusRing && hitPoint && found) {
+      focusRing.visible = true;
+      focusRing.position.copy(hitPoint);
+      focusRing.lookAt(camera.position);
+      const s = 1 + Math.sin(performance.now() * 0.006) * 0.12;
+      focusRing.scale.setScalar(s);
+    } else if (focusRing) {
+      focusRing.visible = false;
+    }
   }
 
   function doInteract() {
     if (!prompt) return;
+    if (promptStation) { useStation(promptStation); return; }
     if (promptInterior) { enterInterior(promptInterior); return; }
     if (promptExit) { exitInterior(); return; }
     showToast(prompt + ': скоро откроется');
@@ -738,6 +786,11 @@ export function initPastila3D() {
     camera.rotation.set(player.pitch, player.yaw, 0);
 
     updateInteraction();
+    const tick = tickCycles(factoryCycle, millCycle, bakeryCycle, state, dt);
+    if (tick.messages.length) {
+      updateHud();
+      showToast(tick.messages[tick.messages.length - 1]);
+    }
     if (toastTimer > 0) {
       toastTimer -= dt;
       if (toastTimer <= 0) toastEl?.classList.remove('show');
@@ -762,6 +815,30 @@ export function initPastila3D() {
   }
   frame();
 
+  function stationObject(id: string): THREE.Object3D | null {
+    let found: THREE.Object3D | null = null;
+    scene.traverse((o) => {
+      if (!found && o.userData && o.userData.station === id) found = o;
+    });
+    return found;
+  }
+
+  function stationWorldPos(id: string): { x: number; y: number; z: number } | null {
+    const o = stationObject(id);
+    if (!o) return null;
+    const v = new THREE.Vector3();
+    o.getWorldPosition(v);
+    return { x: v.x, y: v.y, z: v.z };
+  }
+
+  function lookAt(tx: number, ty: number, tz: number) {
+    const dx = tx - player.x;
+    const dz = tz - player.z;
+    const dy = ty - (player.eye + player.y);
+    player.yaw = Math.atan2(-dx, -dz);
+    player.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+  }
+
   // --- отладочный хук для QA ---
   (window as unknown as Record<string, unknown>).__dbg3d = {
     scene,
@@ -777,9 +854,33 @@ export function initPastila3D() {
     prompt: () => prompt,
     interact: doInteract,
     setLook: (yaw: number, pitch: number) => { player.yaw = yaw; player.pitch = pitch; },
+    lookAt,
     state,
+    factory: factoryCycle,
+    mill: millCycle,
+    bakery: bakeryCycle,
     add: (k: ResourceKey, n: number) => { addResource(state, k, n); updateHud(); },
     updateHud,
+    station: (id: string) => useStation(id),
+    stationPos: stationWorldPos,
+    cycles: () => ({
+      factory: { ...factoryCycle },
+      mill: { ...millCycle },
+      bakery: { ...bakeryCycle },
+    }),
+    advanceCycles: (seconds: number) => {
+      const msgs: string[] = [];
+      let left = seconds;
+      while (left > 1e-6) {
+        const step = Math.min(0.1, left);
+        left -= step;
+        const t = tickCycles(factoryCycle, millCycle, bakeryCycle, state, step);
+        if (t.messages.length) msgs.push(...t.messages);
+      }
+      updateHud();
+      if (msgs.length) showToast(msgs[msgs.length - 1]);
+      return msgs;
+    },
     inside: () => insideId,
     enter: enterInterior,
     exit: exitInterior,
