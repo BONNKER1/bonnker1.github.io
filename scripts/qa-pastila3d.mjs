@@ -508,6 +508,17 @@ try {
   await sleep(450);
   const noon = await evalJS('__dbg3d.dayNight()');
   check('noon is bright with the day sky and no stars', noon.night < 0.02 && noon.isNight === false && noon.sky === '#bfe3f2' && noon.sunIntensity > 1.6 && noon.stars === 0 && noon.moon === 0, noon);
+  // --- M6: бюджет полигонов и переключатель качества ---
+  await evalJS('__dbg3d.setQuality("high"); true');
+  await sleep(400);
+  const hiInfo = await evalJS('__dbg3d.renderInfo()');
+  await evalJS('__dbg3d.setQuality("low"); true');
+  await sleep(400);
+  const loInfo = await evalJS('__dbg3d.renderInfo()');
+  await evalJS('__dbg3d.setQuality("high"); true');
+  await sleep(200);
+  check('triangle budget stays under 150k', hiInfo.triangles < 150000, hiInfo);
+  check('low quality drops shadows & DPR and cuts draw calls', loInfo.quality === 'low' && loInfo.dpr === 1 && loInfo.calls < hiInfo.calls, { hi: hiInfo, lo: loInfo });
   const noonAmb = await evalJS('__dbg3d.ambient()');
   check('day butterflies flutter, fireflies hide', noonAmb.butterflies >= 5 && noonAmb.butterfliesVisible > 0 && noonAmb.firefliesVisible === 0, noonAmb);
   await shot('17_day_noon');

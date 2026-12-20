@@ -526,6 +526,30 @@ export function initPastila3D() {
   let started = false;
   const isTouch = window.matchMedia('(pointer: coarse)').matches;
 
+  // --- качество графики: тени, DPR и частицы (M6-06). На тачфоне включаем «низкое» ---
+  let quality: 'high' | 'low' = 'high';
+  function applyQuality(q: 'high' | 'low') {
+    quality = q;
+    const low = q === 'low';
+    renderer.setPixelRatio(low ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = !low;
+    sun.castShadow = !low;
+    renderer.shadowMap.needsUpdate = true;
+    scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      const m = mesh.material as THREE.Material | THREE.Material[] | undefined;
+      if (!m) return;
+      const arr = Array.isArray(m) ? m : [m];
+      for (const mm of arr) mm.needsUpdate = true;
+    });
+  }
+  applyQuality(isTouch ? 'low' : 'high');
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyQ') return;
+    applyQuality(quality === 'high' ? 'low' : 'high');
+    showToast(quality === 'low' ? 'Качество: низкое (без теней)' : 'Качество: высокое');
+  });
+
   // --- звук: синтезированный эмбиент, шаги и звуки станков (WebAudio, без файлов) ---
   const audio = createAudio();
   function initAudio() {
@@ -1279,6 +1303,8 @@ export function initPastila3D() {
     setRain: (on: boolean) => weather.setRain(on),
     audio: () => audio.snapshot(),
     sfx: (k: 'step' | 'ok' | 'err' | 'coin' | 'win') => audio.sfx(k),
+    renderInfo: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, dpr: renderer.getPixelRatio(), quality }),
+    setQuality: (q: 'high' | 'low') => applyQuality(q),
     cat: () => cat.snapshot(),
     advanceCat: (seconds: number) => {
       let left = seconds;
