@@ -288,8 +288,12 @@ try {
   await evalJS('Object.assign(__dbg3d.state, { flour: 2, bread: 0 }); __dbg3d.updateHud(); true');
   const doughPos = await evalJS('__dbg3d.stationPos("bakery:dough")');
   await evalJS(`__dbg3d.teleport(${doughPos.x + 1.2}, ${doughPos.z - 2.2}); __dbg3d.lookAt(${doughPos.x}, ${doughPos.y}, ${doughPos.z}); true`);
-  await sleep(300);
-  const doughPrompt = await evalJS('__dbg3d.prompt()');
+  let doughPrompt = '';
+  for (let i = 0; i < 16; i++) {
+    await sleep(120);
+    doughPrompt = await evalJS('__dbg3d.prompt()');
+    if (/Замесить тесто/.test(doughPrompt)) break;
+  }
   check('bakery dough station prompt', /Замесить тесто/.test(doughPrompt), doughPrompt);
   await evalJS('__dbg3d.interact(); true');
   await sleep(120);
@@ -510,6 +514,19 @@ try {
   const nightAmb = await evalJS('__dbg3d.ambient()');
   check('night fireflies glow, butterflies sleep', nightAmb.firefliesVisible > 0 && nightAmb.butterfliesVisible === 0 && nightAmb.night === true, nightAmb);
   await shot('18_night_moon');
+
+  // тёплый дождь: включается, виден, затем плавно стихает
+  await evalJS('__dbg3d.setDayPhase(0.17); __dbg3d.setRain(true); __dbg3d.teleport(0, 6, 0); __dbg3d.lookAt(0, 3.2, -16); true');
+  await sleep(1500);
+  const rainOn = await evalJS('__dbg3d.weather()');
+  check('warm rain fades in and is visible', rainOn.raining === true && rainOn.amount > 0.25, rainOn);
+  await shot('19_rain');
+  await evalJS('__dbg3d.setRain(false); true');
+  await sleep(3000);
+  const rainOff = await evalJS('__dbg3d.weather()');
+  check('rain fades out when stopped', rainOff.raining === false && rainOff.amount < 0.12, rainOff);
+  await evalJS('__dbg3d.setDayPhase(0.5); true');
+  await sleep(200);
 
   // ночная надбавка ярмарки +25%
   await evalJS('Object.assign(__dbg3d.state, { money: 100, pastila: 1, berryPastila: 0, bread: 0 }); __dbg3d.updateHud(); true');
