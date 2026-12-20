@@ -554,6 +554,7 @@ export function initPastila3D() {
 
   // --- звук: синтезированный эмбиент, шаги и звуки станков (WebAudio, без файлов) ---
   const audio = createAudio();
+  const audioDir = new THREE.Vector3();
   function initAudio() {
     audio.start();
   }
@@ -727,7 +728,11 @@ export function initPastila3D() {
 
   function useStation(id: string) {
     const result = stationAction(id, factoryCycle, millCycle, bakeryCycle, state);
-    if (result.ok) audio.sfx('ok');
+    if (result.ok) {
+      const p = stationWorldPos(id);
+      if (p) audio.sfx('ok', p);
+      else audio.sfx('ok');
+    }
     if (result.ok || result.message) showToast(result.message);
     updateHud();
     return result;
@@ -1061,6 +1066,8 @@ export function initPastila3D() {
 
     camera.position.set(player.x, player.eye + player.y + bobY, player.z);
     camera.rotation.set(player.pitch, player.yaw, 0);
+    camera.getWorldDirection(audioDir);
+    audio.setListener(camera.position.x, camera.position.y, camera.position.z, audioDir.x, audioDir.y, audioDir.z);
 
     updateInteraction();
     const tick = tickCycles(factoryCycle, millCycle, bakeryCycle, state, dt);
@@ -1369,7 +1376,7 @@ export function initPastila3D() {
     weather: () => weather.snapshot(),
     setRain: (on: boolean) => weather.setRain(on),
     audio: () => audio.snapshot(),
-    sfx: (k: 'step' | 'ok' | 'err' | 'coin' | 'win') => audio.sfx(k),
+    sfx: (k: 'step' | 'ok' | 'err' | 'coin' | 'win', pos?: { x: number; y: number; z: number }) => audio.sfx(k, pos),
     renderInfo: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, dpr: renderer.getPixelRatio(), quality }),
     setQuality: (q: 'high' | 'low') => applyQuality(q),
     cat: () => cat.snapshot(),

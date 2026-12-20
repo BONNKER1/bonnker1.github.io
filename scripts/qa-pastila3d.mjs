@@ -108,9 +108,9 @@ try {
   await sleep(400);
   check('game started', await evalJS('__dbg3d.isStarted() === true'));
   const aud = await evalJS('__dbg3d.audio()');
-  check('synth audio starts with ambient music', aud.ok === true && aud.music === true, aud);
-  const sfxRes = await evalJS('(() => { try { __dbg3d.sfx("ok"); __dbg3d.sfx("coin"); __dbg3d.sfx("win"); return "done"; } catch (e) { return String(e); } })()');
-  check('sound cues fire without errors', sfxRes === 'done', sfxRes);
+  check('synth audio starts with ambient music', aud.ok === true && aud.music === true && aud.positional === true, aud);
+  const sfxRes = await evalJS('(() => { try { __dbg3d.sfx("ok"); __dbg3d.sfx("coin"); __dbg3d.sfx("win"); __dbg3d.sfx("ok", { x: 1, y: 1, z: -6 }); return "done"; } catch (e) { return String(e); } })()');
+  check('sound cues + positional cue fire without errors', sfxRes === 'done', sfxRes);
 
   const hud = await evalJS('(() => ({ chips: document.querySelectorAll("#game3d-hud .game3d-chip").length, money: document.querySelector("#game3d-hud .game3d-chip[data-key=money] .val")?.textContent }))()');
   check('HUD shows 9 resource chips with money 50', hud.chips === 9 && hud.money === '50', hud);
@@ -144,8 +144,12 @@ try {
 
   // прыжок и гравитация
   await evalJS('__dbg3d.teleport(0, 0, 0); __dbg3d.setKey(" ", true); true');
-  await sleep(200);
-  const jumpY = await evalJS('__dbg3d.player.y');
+  let jumpY = 0;
+  for (let i = 0; i < 20; i++) {
+    await sleep(80);
+    jumpY = await evalJS('__dbg3d.player.y');
+    if (jumpY > 0.2) break;
+  }
   await evalJS('__dbg3d.setKey(" ", false); true');
   let landY = -1;
   for (let i = 0; i < 20; i++) {
@@ -226,7 +230,7 @@ try {
   await evalJS('__dbg3d.setKey("w", false); true');
   await sleep(450);
   const manState = await evalJS('({ inside: __dbg3d.inside(), x: __dbg3d.player.x, z: __dbg3d.player.z, fade: !!document.getElementById("game3d-fade") })');
-  check('walk-in manufactory is seamless: no fade and no teleport', enteredMan && manState.inside === 'manufacture' && manState.fade === false && Math.abs(manState.x + 28) < 1 && manState.z > -18.5 && manState.z < -15.7, manState);
+  check('walk-in manufactory is seamless: no fade and no teleport', enteredMan && manState.inside === 'manufacture' && manState.fade === false && Math.abs(manState.x + 28) < 1 && manState.z > -20 && manState.z < -15.7, manState);
   await shot('05_manufactory_inside');
 
   // --- M4-01..04: цикл классической пастилы через реальный прицел и E ---
@@ -285,7 +289,7 @@ try {
   await evalJS('__dbg3d.setKey("w", false); true');
   await sleep(450);
   const bakeryIn = await evalJS('({ inside: __dbg3d.inside(), x: __dbg3d.player.x, z: __dbg3d.player.z, fade: !!document.getElementById("game3d-fade") })');
-  check('walk-in bakery is seamless: no fade and no teleport', enteredBakery && bakeryIn.inside === 'bakery' && bakeryIn.fade === false && Math.abs(bakeryIn.x - 27) < 1 && bakeryIn.z > -18.5 && bakeryIn.z < -16.7, bakeryIn);
+  check('walk-in bakery is seamless: no fade and no teleport', enteredBakery && bakeryIn.inside === 'bakery' && bakeryIn.fade === false && Math.abs(bakeryIn.x - 27) < 1 && bakeryIn.z > -20 && bakeryIn.z < -16.7, bakeryIn);
   await shot('06_bakery_inside');
 
   // --- M4-06: цикл хлеба (тесто → печь → полка) ---

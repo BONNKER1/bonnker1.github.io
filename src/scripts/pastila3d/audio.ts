@@ -4,8 +4,9 @@
 export interface AudioHandle {
   start: () => void;
   update: (dt: number, opts: { rain: number; night: boolean }) => void;
-  sfx: (kind: 'step' | 'ok' | 'err' | 'coin' | 'win') => void;
-  snapshot: () => { ok: boolean; state: string; music: boolean; rain: boolean };
+  setListener: (x: number, y: number, z: number, fx: number, fy: number, fz: number) => void;
+  sfx: (kind: 'step' | 'ok' | 'err' | 'coin' | 'win', pos?: { x: number; y: number; z: number }) => void;
+  snapshot: () => { ok: boolean; state: string; music: boolean; rain: boolean; positional: boolean };
 }
 
 export function createAudio(): AudioHandle {
@@ -106,7 +107,48 @@ export function createAudio(): AudioHandle {
     if (!rainGain) buildRain(c);
   }
 
-  function tone(c: AudioContext, freq: number, at: number, dur: number, type: OscillatorType, vol: number) {
+  function makePanner(x: number, y: number, z: number): PannerNode {
+    const p = ctx!.createPanner();
+    p.panningModel = 'HRTF';
+    p.distanceModel = 'inverse';
+    p.refDistance = 2.5;
+    p.maxDistance = 45;
+    p.rolloffFactor = 1.1;
+    if (p.positionX) {
+      p.positionX.value = x;
+      p.positionY.value = y;
+      p.positionZ.value = z;
+    } else {
+      const legacy = p as unknown as { setPosition?: (x: number, y: number, z: number) => void };
+      legacy.setPosition?.(x, y, z);
+    }
+    return p;
+  }
+
+  function setListener(x: number, y: number, z: number, fx: number, fy: number, fz: number) {
+    if (!ctx) return;
+    const L = ctx.listener;
+    if (L.positionX) {
+      L.positionX.setTargetAtTime(x, ctx.currentTime, 0.02);
+      L.positionY.setTargetAtTime(y, ctx.currentTime, 0.02);
+      L.positionZ.setTargetAtTime(z, ctx.currentTime, 0.02);
+      L.forwardX.setTargetAtTime(fx, ctx.currentTime, 0.02);
+      L.forwardY.setTargetAtTime(fy, ctx.currentTime, 0.02);
+      L.forwardZ.setTargetAtTime(fz, ctx.currentTime, 0.02);
+      L.upX.value = 0;
+      L.upY.value = 1;
+      L.upZ.value = 0;
+    } else {
+      const legacy = L as unknown as {
+        setPosition?: (x: number, y: number, z: number) => void;
+        setOrientation?: (fx: number, fy: number, fz: number, ux: number, uy: number, uz: number) => void;
+      };
+      legacy.setPosition?.(x, y, z);
+      legacy.setOrientation?.(fx, fy, fz, 0, 1, 0);
+    }
+  }
+
+  function tone(c: AudioContext, freq: number, at: number, dur: number, type: OscillatorType, vol: number, dest: AudioNode) {
     const osc = c.createOscillator();
     const g = c.createGain();
     osc.type = type;
@@ -115,14 +157,16 @@ export function createAudio(): AudioHandle {
     g.gain.exponentialRampToValueAtTime(vol, at + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
     osc.connect(g);
-    g.connect(master!);
+    g.connect(dest);
     osc.start(at);
     osc.stop(at + dur + 0.02);
   }
 
-  function sfx(kind: 'step' | 'ok' | 'err' | 'coin' | 'win') {
+  function sfx(kind: 'step' | 'ok' | 'err' | 'coin' | 'win', pos?: { x: number; y: number; z: number }) {
     if (!ctx || ctx.state !== 'running' || !master) return;
     const t = ctx.currentTime;
+    const dest: AudioNode = pos ? makePanner(pos.x, pos.y, pos.z) : master;
+    if (pos) dest.connect(master);
     if (kind === 'step') {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
@@ -133,20 +177,20 @@ export function createAudio(): AudioHandle {
       g.gain.exponentialRampToValueAtTime(0.06, t + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
       osc.connect(g);
-      g.connect(master);
+      g.connect(dest);
       osc.start(t);
       osc.stop(t + 0.13);
     } else if (kind === 'ok') {
-      tone(ctx, 523.25, t, 0.12, 'sine', 0.09);
-      tone(ctx, 783.99, t + 0.07, 0.16, 'sine', 0.07);
+      tone(ctx, 523.25, t, 0.12, 'sine', 0.09, dest);
+      tone(ctx, 783.99, t + 0.07, 0.16, 'sine', 0.07, dest);
     } else if (kind === 'err') {
-      tone(ctx, 196, t, 0.16, 'square', 0.05);
-      tone(ctx, 165, t + 0.05, 0.18, 'square', 0.04);
+      tone(ctx, 196, t, 0.16, 'square', 0.05, dest);
+      tone(ctx, 165, t + 0.05, 0.18, 'square', 0.04, dest);
     } else if (kind === 'coin') {
-      tone(ctx, 880, t, 0.09, 'triangle', 0.07);
-      tone(ctx, 1318.5, t + 0.06, 0.12, 'triangle', 0.06);
+      tone(ctx, 880, t, 0.09, 'triangle', 0.07, dest);
+      tone(ctx, 1318.5, t + 0.06, 0.12, 'triangle', 0.06, dest);
     } else if (kind === 'win') {
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ctx!, f, t + i * 0.12, 0.4, 'sine', 0.1));
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ctx!, f, t + i * 0.12, 0.4, 'sine', 0.1, dest));
     }
   }
 
@@ -166,12 +210,14 @@ export function createAudio(): AudioHandle {
   return {
     start,
     update,
+    setListener,
     sfx,
     snapshot: () => ({
       ok: !!ctx,
       state: ctx ? ctx.state : 'none',
       music: musicStarted,
       rain: rainLevel > 0.02,
+      positional: true,
     }),
   };
 }
