@@ -23,6 +23,8 @@ import {
 } from './cycles';
 import { buildGarden, type WorldHandler, type WorldRegister, type WorldResult } from './garden';
 import { buildCustomers } from './customers';
+import { buildDayNight } from './daynight';
+import { buildCat } from './cat';
 
 type Collider = { minX: number; maxX: number; minZ: number; maxZ: number; name: string };
 
@@ -116,6 +118,8 @@ export function initPastila3D() {
   sun.shadow.bias = -0.0004;
   scene.add(sun);
   scene.add(sun.target);
+
+  const dayNight = buildDayNight(scene, hemi, sun, dayPhaseRef);
 
   // --- земля и площадь ---
   const ground = new THREE.Mesh(
@@ -441,6 +445,7 @@ export function initPastila3D() {
 
   // --- сад, земляника, пшеница (интерактивные) ---
   const garden = buildGarden(scene, addCollider, registerWorld, state);
+  const cat = buildCat(scene, registerWorld, state, garden.catTakeApple, (x, z) => colliders.some((c) => circleHits(x, z, 0.4, c)));
   const m4 = new THREE.Matrix4();
 
   // --- трава и цветы ---
@@ -952,11 +957,17 @@ export function initPastila3D() {
     }
     garden.update(dt);
     customers.update(dt);
+    const catMsgs = cat.update(dt, player.x, player.z, !!insideId);
+    if (catMsgs.length) {
+      updateHud();
+      showToast(catMsgs[catMsgs.length - 1]);
+    }
     if (toastTimer > 0) {
       toastTimer -= dt;
       if (toastTimer <= 0) toastEl?.classList.remove('show');
     }
 
+    dayNight.update(dt, player.x, player.z);
     wheel.rotation.x += dt * 1.4;
     sun.target.position.set(player.x, 0, player.z);
     sun.position.set(player.x - 34, 48, player.z + 26);
@@ -1073,6 +1084,21 @@ export function initPastila3D() {
         left -= step;
         customers.update(step);
       }
+    },
+    dayNight: () => dayNight.snapshot(),
+    setDayPhase: (phase: number) => dayNight.setPhase(phase),
+    cat: () => cat.snapshot(),
+    advanceCat: (seconds: number) => {
+      let left = seconds;
+      const msgs: string[] = [];
+      while (left > 1e-6) {
+        const step = Math.min(0.1, left);
+        left -= step;
+        msgs.push(...cat.update(step, player.x, player.z, !!insideId));
+      }
+      updateHud();
+      if (msgs.length) showToast(msgs[msgs.length - 1]);
+      return msgs;
     },
   };
 }

@@ -87,7 +87,7 @@ export function buildGarden(
   addCollider: (x: number, z: number, w: number, d: number, name: string) => void,
   register: WorldRegister,
   state: GameState,
-): { update: (dt: number) => void; snapshot: () => unknown } {
+): { update: (dt: number) => void; snapshot: () => unknown; catTakeApple: () => boolean } {
   const trees: TreeObj[] = [];
   const bushes: BushObj[] = [];
   const plots: WheatObj[] = [];
@@ -447,8 +447,18 @@ export function buildGarden(
     }
   }
 
+  // кот-помощник снимает по одному яблоку с готовой яблони
+  function catTakeApple(): boolean {
+    const t = trees.find((x) => x.stage === 3 && x.resting <= 0 && x.fruits > 0);
+    if (!t) return false;
+    t.fruits--;
+    applyTreeVisual(t);
+    return true;
+  }
+
   return {
     update,
+    catTakeApple,
     snapshot: () => ({
       trees: trees.map((t) => ({ stage: t.stage, fruits: t.fruits, moisture: Number(t.moisture.toFixed(2)), grow: Number(t.growTimer.toFixed(2)) })),
       bushes: bushes.map((b) => ({ ripe: b.ripe, timer: Number(b.timer.toFixed(2)) })),

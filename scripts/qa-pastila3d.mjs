@@ -194,10 +194,13 @@ try {
 
   // вход в мануфактуру и пекарню
   await evalJS('__dbg3d.teleport(-28, -13, 0); __dbg3d.setLook(0, 0); true');
-  await sleep(350);
+  await sleep(500);
+  const manPrompt = await evalJS('__dbg3d.prompt()');
+  check('manufactory door prompt appears', manPrompt === 'Мануфактура', manPrompt);
   await evalJS('__dbg3d.interact(); true');
-  await sleep(700);
-  check('entered the manufactory interior', (await evalJS('__dbg3d.inside()')) === 'manufacture');
+  await sleep(900);
+  const manState = await evalJS('({ inside: __dbg3d.inside(), prompt: __dbg3d.prompt(), fade: document.getElementById("game3d-fade")?.className || "", toast: document.getElementById("game3d-toast")?.textContent || "" })');
+  check('entered the manufactory interior', manState.inside === 'manufacture', manState);
   await shot('05_manufactory_inside');
 
   // --- M4-01..04: цикл классической пастилы через реальный прицел и E ---
@@ -457,6 +460,78 @@ try {
   for (let i = 0; i < 3; i++) await evalJS('__dbg3d.useWorld("well"); true');
   const wellCap9 = await evalJS('({ water: __dbg3d.state.water, res: __dbg3d.useWorld("well") })');
   check('big bucket stores 9 water and refuses a 10th', wellCap9.water === 9 && wellCap9.res.ok === false && /полно \(9\/9\)/.test(wellCap9.res.message || ''), wellCap9);
+
+  // ============================================================
+  // M4-10: смена дня и ночи
+  // ============================================================
+  await evalJS('__dbg3d.setDayPhase(0.0); __dbg3d.teleport(0, 6, 0); __dbg3d.lookAt(0, 3.2, -16); true');
+  await sleep(450);
+  const noon = await evalJS('__dbg3d.dayNight()');
+  check('noon is bright with the day sky and no stars', noon.night < 0.02 && noon.isNight === false && noon.sky === '#bfe3f2' && noon.sunIntensity > 1.6 && noon.stars === 0 && noon.moon === 0, noon);
+  await shot('17_day_noon');
+  await evalJS('__dbg3d.setDayPhase(0.5); true');
+  await sleep(450);
+  const midnight = await evalJS('__dbg3d.dayNight()');
+  check('midnight is dark with stars and moon', midnight.night > 0.99 && midnight.isNight === true && midnight.sky === '#101b38' && midnight.sunIntensity < 0.4 && midnight.hemiIntensity < 0.35 && midnight.stars === 1 && midnight.moon === 1, midnight);
+  await shot('18_night_moon');
+
+  // ночная надбавка ярмарки +25%
+  await evalJS('Object.assign(__dbg3d.state, { money: 100, pastila: 1, berryPastila: 0, bread: 0 }); __dbg3d.updateHud(); true');
+  const nightHint = await evalJS('__dbg3d.worldHint("market")');
+  check('night market pays +25% (1 pastila = 50 ₽)', /Продать товар на ярмарке \(50 ₽\)/.test(nightHint), nightHint);
+  const nightSale = await evalJS('__dbg3d.useWorld("market")');
+  const nightAfter = await evalJS('({ money: __dbg3d.state.money, earned: __dbg3d.state.totalEarned })');
+  check('night sale adds the bonus to the purse and toast', nightSale.ok === true && nightAfter.money === 150 && /🌙 \+10/.test(nightSale.message || ''), { nightSale, nightAfter });
+
+  // фаза дня идёт сама и переживает полночь
+  await evalJS('__dbg3d.setDayPhase(0.999); true');
+  const phaseBefore = await evalJS('__dbg3d.dayNight().phase');
+  await sleep(900);
+  const phaseAfter = await evalJS('__dbg3d.dayNight().phase');
+  check('day phase advances in real time and wraps past midnight', phaseBefore > 0.99 && phaseAfter < 0.05, { phaseBefore, phaseAfter });
+  await evalJS('__dbg3d.setDayPhase(0.17); true');
+
+  // ============================================================
+  // M4-11: кот-помощник
+  // ============================================================
+  await evalJS('Object.assign(__dbg3d.state, { apples: 0 }); __dbg3d.updateHud(); __dbg3d.teleport(-4.5, 11.2); __dbg3d.lookAt(-4.5, 0.35, 9.3); true');
+  await sleep(450);
+  const catSleep = await evalJS('({ cat: __dbg3d.cat(), prompt: __dbg3d.prompt(), tree: __dbg3d.garden().trees[0] })');
+  check('sleeping cat in the yard prompts to wake it', catSleep.cat.friend === false && /Разбудить кота/.test(catSleep.prompt) && catSleep.tree.stage === 3 && catSleep.tree.fruits === 5, catSleep);
+  await shot('19_cat_sleeping');
+  await evalJS('__dbg3d.interact(); true');
+  await sleep(150);
+  const catAwake = await evalJS('({ cat: __dbg3d.cat(), toast: document.getElementById("game3d-toast")?.textContent || "" })');
+  check('waking the cat makes it a friend', catAwake.cat.friend === true && /проснулся/.test(catAwake.toast), catAwake);
+
+  // кот идёт за игроком
+  await evalJS('__dbg3d.teleport(-16, 2); true');
+  await evalJS('__dbg3d.advanceCat(4); true');
+  const catFollow = await evalJS('({ cat: __dbg3d.cat(), px: __dbg3d.player.x, pz: __dbg3d.player.z })');
+  const catDist = Math.hypot(catFollow.cat.x - (catFollow.px + 0.9), catFollow.cat.z - (catFollow.pz + 1.05));
+  check('cat follows the player and settles behind them', catDist < 0.8, { catDist: Number(catDist.toFixed(2)), cat: catFollow.cat });
+
+  // сбор яблок с готовой яблони
+  await evalJS('__dbg3d.teleport(-42, 6); true');
+  await evalJS('__dbg3d.advanceCat(6); true');
+  const catWork = await evalJS('({ cat: __dbg3d.cat(), apples: __dbg3d.state.apples, tree: __dbg3d.garden().trees[0], toast: document.getElementById("game3d-toast")?.textContent || "" })');
+  check('cat collects apples from the ripe tree', catWork.cat.collects >= 1 && catWork.apples === catWork.cat.collects && catWork.tree.fruits === 5 - catWork.cat.collects && /Кот принёс яблоко/.test(catWork.toast), catWork);
+
+  // кот подошёл к игроку: можно погладить
+  await sleep(300);
+  await evalJS('(() => { const c = __dbg3d.cat(); __dbg3d.lookAt(c.x, 0.4, c.z); return true; })()');
+  await sleep(200);
+  const catPetPrompt = await evalJS('__dbg3d.prompt()');
+  check('awake cat can be petted', /Погладить кота/.test(catPetPrompt), catPetPrompt);
+  await shot('20_cat_awake');
+  const beforePet = await evalJS('__dbg3d.cat()');
+  await evalJS('__dbg3d.interact(); true');
+  await sleep(150);
+  const afterPet = await evalJS('({ cat: __dbg3d.cat(), toast: document.getElementById("game3d-toast")?.textContent || "" })');
+  check('petting the cat boosts its collection', afterPet.cat.petBoost > 15 && /мурчит/.test(afterPet.toast), afterPet);
+  await evalJS('__dbg3d.advanceCat(5); true');
+  const afterBoost = await evalJS('({ collects: __dbg3d.cat().collects, apples: __dbg3d.state.apples, fruits: __dbg3d.garden().trees[0].fruits, cat: __dbg3d.cat() })');
+  check('boosted cat keeps bringing apples', afterBoost.collects > beforePet.collects && afterBoost.apples === afterBoost.collects && afterBoost.fruits === 5 - afterBoost.collects && afterBoost.cat.petBoost > 0, { beforePet, afterBoost });
 
   // поворот и вид на пекарню
   await evalJS('__dbg3d.teleport(14, -8, -0.9); true');
