@@ -29,6 +29,7 @@ import { buildCat } from './cat';
 import { buildAmbient } from './ambient';
 import { buildWeather } from './weather';
 import { createAudio } from './audio';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { drawPostcard, downloadPostcard, shareResult, type PostcardStats } from './postcard';
 
 type Collider = { minX: number; maxX: number; minZ: number; maxZ: number; name: string };
@@ -1087,6 +1088,64 @@ export function initPastila3D() {
     sun.target.position.set(player.x, 0, player.z);
     sun.position.set(player.x - 34, 48, player.z + 26);
   }
+
+  // --- M6: батчинг статики. Сливаем декоративную геометрию зданий и интерьеров
+  // по материалам в один меш на материал — резко меньше draw calls. Динамика
+  // (огонь, тесто, колесо, кот, покупатели, сад, частицы) и хитбоксы станков не трогаются.
+  function batchStatic(root: THREE.Object3D, exclude: Set<THREE.Object3D>) {
+    root.updateWorldMatrix(true, true);
+    const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+    const byMat = new Map<THREE.Material, THREE.Mesh[]>();
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || (m as unknown as { isInstancedMesh?: boolean }).isInstancedMesh) return;
+      if (exclude.has(m)) return;
+      const mat = m.material as THREE.Material;
+      if (!mat || Array.isArray(m.material)) return;
+      if (mat.visible === false) return;
+      if (m.userData && (m.userData.station || m.userData.world || m.userData.interact)) return;
+      const arr = byMat.get(mat) || [];
+      arr.push(m);
+      byMat.set(mat, arr);
+    });
+    for (const [mat, list] of byMat) {
+      if (list.length < 2) continue;
+      const geos: THREE.BufferGeometry[] = [];
+      for (const m of list) {
+        const md = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
+        const gclone = m.geometry.clone();
+        gclone.applyMatrix4(md);
+        geos.push(gclone);
+      }
+      let merged: THREE.BufferGeometry | null = null;
+      try {
+        merged = mergeGeometries(geos, false);
+      } catch {
+        merged = null;
+      }
+      if (!merged) {
+        for (const gg of geos) gg.dispose();
+        continue;
+      }
+      const mesh = new THREE.Mesh(merged, mat);
+      mesh.castShadow = list.some((m) => m.castShadow);
+      mesh.receiveShadow = list.some((m) => m.receiveShadow);
+      root.add(mesh);
+      for (const m of list) {
+        if (m.parent) m.parent.remove(m);
+        m.geometry.dispose();
+      }
+      for (const gg of geos) gg.dispose();
+    }
+  }
+
+  const staticExclude = new Set<THREE.Object3D>();
+  for (const f of fx.fires) staticExclude.add(f);
+  if (fx.dough) staticExclude.add(fx.dough);
+  batchStatic(manufacture, staticExclude);
+  batchStatic(mill, staticExclude);
+  batchStatic(bakery, staticExclude);
+  for (const it of interiors.values()) batchStatic(it.group, staticExclude);
 
   // --- «живые» эффекты двора: пламя, дым из труб, пар и тесто ---
   // Видно и с улицы, и внутри: дым поднимается над крышами, пар идёт от печей/котла,

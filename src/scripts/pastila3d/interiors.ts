@@ -8,6 +8,7 @@ export interface InteriorDef {
   d: number;
   entry: { x: number; z: number };
   outside: { x: number; z: number };
+  group: THREE.Group;
 }
 
 export interface InteriorSpec {
@@ -67,6 +68,7 @@ export function buildInteriors(
   const floorMat = mat('#8a5a34');
   const stone = mat('#9a9082');
   const brick = mat('#b5563b');
+  const plankMat = mat('#6d4c41');
 
   function room(
     id: string,
@@ -93,7 +95,7 @@ export function buildInteriors(
     const floorD = d - 1.0;
     box(g, floorW, 0.12, floorD, 0, 0.06, 0, floorMat);
     for (let i = -Math.floor(floorD / 2) + 1; i < floorD / 2; i += 1.6) {
-      const line = new THREE.Mesh(new THREE.BoxGeometry(floorW - 0.2, 0.02, 0.08), mat('#6d4c41'));
+      const line = new THREE.Mesh(new THREE.BoxGeometry(floorW - 0.2, 0.02, 0.08), plankMat);
       line.position.set(0, 0.13, i);
       g.add(line);
     }
@@ -123,6 +125,7 @@ export function buildInteriors(
       d,
       entry: { x: bx, z: bz + d / 2 - 3 },
       outside: spec.outside,
+      group: g,
     });
   }
 

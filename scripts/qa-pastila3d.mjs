@@ -552,9 +552,8 @@ try {
   check('night sale adds the bonus to the purse and toast', nightSale.ok === true && nightAfter.money === 150 && /🌙 \+10/.test(nightSale.message || ''), { nightSale, nightAfter });
 
   // фаза дня идёт сама и переживает полночь
-  await evalJS('__dbg3d.setDayPhase(0.999); true');
-  const phaseBefore = await evalJS('__dbg3d.dayNight().phase');
-  await sleep(900);
+  const phaseBefore = await evalJS('(() => { __dbg3d.setDayPhase(0.999); return __dbg3d.dayNight().phase; })()');
+  await sleep(1200);
   const phaseAfter = await evalJS('__dbg3d.dayNight().phase');
   check('day phase advances in real time and wraps past midnight', phaseBefore > 0.99 && phaseAfter < 0.05, { phaseBefore, phaseAfter });
   await evalJS('__dbg3d.setDayPhase(0.17); true');
