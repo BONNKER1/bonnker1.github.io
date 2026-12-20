@@ -171,39 +171,82 @@ export function initPastila3D() {
     return mesh;
   }
 
+  // Здания без дверей: широкий открытый проём, вход и выход — просто шагом
+  const DOOR_GAP = 4.0;
+  const DOOR_HEIGHT = 3.6;
+  type BuildingEntrance = { id: string; x: number; z: number; frontZ: number; gap: number };
+  const buildingEntrances: BuildingEntrance[] = [];
+
   function addBuilding(x: number, z: number, w: number, d: number, wallH: number, roofH: number, wallColor: string, roofColor: string, name: string) {
     const group = new THREE.Group();
     group.position.set(x, 0, z);
+    const t = 0.5;
+    const wallMat = new THREE.MeshStandardMaterial({ color: wallColor });
+    const addWall = (bw: number, bh: number, bd: number, px: number, py: number, pz: number) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), wallMat);
+      m.position.set(px, py, pz);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      group.add(m);
+    };
 
-    const walls = new THREE.Mesh(
-      new THREE.BoxGeometry(w, wallH, d),
-      new THREE.MeshStandardMaterial({ color: wallColor }),
-    );
-    walls.position.y = wallH / 2;
-    walls.castShadow = true;
-    walls.receiveShadow = true;
-    group.add(walls);
+    // стены-оболочка: задняя, боковые и фасад с открытым проёмом (без дверного полотна)
+    addWall(w, wallH, t, 0, wallH / 2, -d / 2 + t / 2);
+    addWall(t, wallH, d, -w / 2 + t / 2, wallH / 2, 0);
+    addWall(t, wallH, d, w / 2 - t / 2, wallH / 2, 0);
+    const frontSide = (w - DOOR_GAP) / 2;
+    if (frontSide > 0) {
+      addWall(frontSide, wallH, t, -(DOOR_GAP / 2 + frontSide / 2), wallH / 2, d / 2 - t / 2);
+      addWall(frontSide, wallH, t, DOOR_GAP / 2 + frontSide / 2, wallH / 2, d / 2 - t / 2);
+    }
+    const lintelH = wallH - DOOR_HEIGHT;
+    if (lintelH > 0) {
+      addWall(DOOR_GAP, lintelH, t, 0, DOOR_HEIGHT + lintelH / 2, d / 2 - t / 2);
+    }
 
     const roof = gableRoof(w + 1.2, d + 1.2, roofH, roofColor);
     roof.position.y = wallH;
     group.add(roof);
 
-    // дверной проём: тёмная глубина, наличник и ступень
-    const doorway = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.1, 0.08), new THREE.MeshStandardMaterial({ color: '#221107' }));
-    doorway.position.set(0, 1.55, d / 2 + 0.03);
-    group.add(doorway);
-    for (const ox of [-1.45, 1.45]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.34, 3.5, 0.3), woodMat);
-      post.position.set(ox, 1.75, d / 2 + 0.08);
+    // деревянная рама открытого проёма и каменная ступень
+    for (const ox of [-(DOOR_GAP / 2 + 0.17), DOOR_GAP / 2 + 0.17]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.34, DOOR_HEIGHT + 0.4, 0.3), woodMat);
+      post.position.set(ox, (DOOR_HEIGHT + 0.4) / 2, d / 2 + 0.08);
+      post.castShadow = true;
       group.add(post);
     }
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.4, 0.32), darkWood);
-    lintel.position.set(0, 3.55, d / 2 + 0.08);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(DOOR_GAP + 0.72, 0.4, 0.32), darkWood);
+    lintel.position.set(0, DOOR_HEIGHT + 0.2, d / 2 + 0.08);
+    lintel.castShadow = true;
     group.add(lintel);
-    const step = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.26, 1.0), new THREE.MeshStandardMaterial({ color: '#9a9082' }));
-    step.position.set(0, 0.13, d / 2 + 0.55);
+    const step = new THREE.Mesh(new THREE.BoxGeometry(DOOR_GAP - 0.2, 0.16, 1.1), new THREE.MeshStandardMaterial({ color: '#9a9082' }));
+    step.position.set(0, 0.08, d / 2 + 0.55);
     step.receiveShadow = true;
     group.add(step);
+
+    // тёплый открытый тамбур за проёмом: видно уютный вход, а не пустую оболочку
+    const innerMat = new THREE.MeshStandardMaterial({ color: '#dcc09a' });
+    const innerFloorMat = new THREE.MeshStandardMaterial({ color: '#8a5a34' });
+    const innerCeilMat = new THREE.MeshStandardMaterial({ color: '#5d3a22' });
+    const addInner = (bw: number, bh: number, bd: number, px: number, py: number, pz: number, m: THREE.Material) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m);
+      mesh.position.set(px, py, pz);
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    };
+    const vestDepth = 1.8;
+    const vestCenterZ = d / 2 - t / 2 - vestDepth / 2;
+    addInner(DOOR_GAP, DOOR_HEIGHT, 0.22, 0, DOOR_HEIGHT / 2, d / 2 - t - vestDepth, innerMat);
+    addInner(0.25, DOOR_HEIGHT, vestDepth, -(DOOR_GAP / 2 - 0.125), DOOR_HEIGHT / 2, vestCenterZ, innerMat);
+    addInner(0.25, DOOR_HEIGHT, vestDepth, DOOR_GAP / 2 - 0.125, DOOR_HEIGHT / 2, vestCenterZ, innerMat);
+    addInner(DOOR_GAP, 0.12, vestDepth, 0, 0.06, vestCenterZ, innerFloorMat);
+    addInner(DOOR_GAP, 0.12, vestDepth, 0, DOOR_HEIGHT - 0.06, vestCenterZ, innerCeilMat);
+    const porchLamp = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 10, 8),
+      new THREE.MeshStandardMaterial({ color: '#fff3d6', emissive: '#ffcf7a', emissiveIntensity: 1.2 }),
+    );
+    porchLamp.position.set(0, DOOR_HEIGHT - 0.5, d / 2 - 1.15);
+    group.add(porchLamp);
 
     // окна
     const winMat = new THREE.MeshStandardMaterial({ color: '#ffe7a3', emissive: '#f5a94e', emissiveIntensity: 0.35 });
@@ -214,9 +257,15 @@ export function initPastila3D() {
     }
 
     scene.add(group);
-    group.userData.interact = name === 'manufacture' ? 'Мануфактура' : name === 'mill' ? 'Мукомольня' : 'Пекарня';
-    group.userData.interior = name;
-    addCollider(x, z, w, d, name);
+    // коллайдеры только по стенам: в проём можно войти ногами
+    addCollider(x, z - d / 2 + t / 2, w, t, name + '-back');
+    addCollider(x - w / 2 + t / 2, z, t, d, name + '-left');
+    addCollider(x + w / 2 - t / 2, z, t, d, name + '-right');
+    if (frontSide > 0) {
+      addCollider(x - (DOOR_GAP / 2 + frontSide / 2), z + d / 2 - t / 2, frontSide, t, name + '-front-left');
+      addCollider(x + (DOOR_GAP / 2 + frontSide / 2), z + d / 2 - t / 2, frontSide, t, name + '-front-right');
+    }
+    buildingEntrances.push({ id: name, x, z, frontZ: z + d / 2, gap: DOOR_GAP });
     return group;
   }
 
@@ -225,13 +274,14 @@ export function initPastila3D() {
   const mill = addBuilding(0, -26, 14, 10, 6.6, 4.6, '#efe9dc', '#4f5c3a', 'mill');
   const bakery = addBuilding(27, -22, 14, 10, 5.6, 4.0, '#ffe3b8', '#7c3b24', 'bakery');
 
-  // --- интерьеры зданий (вход через дверь) ---
+  // --- интерьеры зданий (вход через открытый проём) ---
   const interiors = buildInteriors(scene, addCollider, {
     manufacture: { x: -28, z: -13 },
     mill: { x: 0, z: -18.5 },
     bakery: { x: 27, z: -13 },
   });
   let insideId: string | null = null;
+  let transitioning = false;
 
   // вывески над дверями
   function addSign(parent: THREE.Group, text: string, color: string, y: number, depth: number) {
@@ -573,6 +623,7 @@ export function initPastila3D() {
   // --- клавиатура ---
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
+    const isE = e.code === 'KeyE' || k === 'e' || k === 'у';
     if (state.showWin) {
       if (k === 'enter' || k === ' ' || k === 'escape') {
         e.preventDefault();
@@ -586,7 +637,7 @@ export function initPastila3D() {
     }
     keys[k] = true;
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
-    if (!e.repeat && k === 'e') doInteract();
+    if (!e.repeat && isE) doInteract();
   });
   window.addEventListener('keyup', (e) => {
     keys[e.key.toLowerCase()] = false;
@@ -646,10 +697,8 @@ export function initPastila3D() {
   const actionBtn = document.getElementById('game3d-action');
   const fadeEl = document.getElementById('game3d-fade');
   let prompt = '';
-  let promptInterior: string | null = null;
   let promptStation: string | null = null;
   let promptWorld: string | null = null;
-  let promptExit = false;
   let toastTimer = 0;
 
   // маркер подсветки объекта под прицелом
@@ -670,11 +719,17 @@ export function initPastila3D() {
   }
 
   function fadeTo(fn: () => void) {
-    if (!fadeEl) { fn(); return; }
+    transitioning = true;
+    if (!fadeEl) {
+      fn();
+      window.setTimeout(() => { transitioning = false; }, 120);
+      return;
+    }
     fadeEl.classList.add('on');
     window.setTimeout(() => {
       fn();
       fadeEl.classList.remove('on');
+      window.setTimeout(() => { transitioning = false; }, 120);
     }, 260);
   }
 
@@ -707,6 +762,24 @@ export function initPastila3D() {
     });
   }
 
+  // Здания без дверей: вошёл в открытый проём — оказался внутри, вышел в проём — снова во дворе
+  function updateDoorways() {
+    if (transitioning) return;
+    if (insideId) {
+      const it = interiors.get(insideId);
+      if (!it) return;
+      const frontZ = it.base.z + it.d / 2;
+      if (Math.abs(player.x - it.base.x) < 1.25 && player.z > frontZ - 0.65) exitInterior();
+      return;
+    }
+    for (const b of buildingEntrances) {
+      if (Math.abs(player.x - b.x) < b.gap / 2 - 0.4 && player.z < b.frontZ + 0.45 && player.z > b.frontZ - 1.2) {
+        enterInterior(b.id);
+        return;
+      }
+    }
+  }
+
   function useStation(id: string) {
     const result = stationAction(id, factoryCycle, millCycle, bakeryCycle, state);
     if (result.ok || result.message) showToast(result.message);
@@ -728,10 +801,8 @@ export function initPastila3D() {
     raycaster.setFromCamera(screenCenter, camera);
     const hits = raycaster.intersectObjects(scene.children, true);
     let found = '';
-    let interior: string | null = null;
     let station: string | null = null;
     let world: string | null = null;
-    let isExit = false;
     let hitPoint: THREE.Vector3 | null = null;
     outer: for (const h of hits) {
       if (h.distance > 6) break;
@@ -756,22 +827,13 @@ export function initPastila3D() {
             hitPoint = h.point;
             break outer;
           }
-          if (typeof ud.interact === 'string') {
-            interior = typeof ud.interior === 'string' ? ud.interior : null;
-            isExit = !!ud.exit;
-            found = String(ud.interact);
-            hitPoint = h.point;
-            break outer;
-          }
         }
         o = o.parent;
       }
     }
     prompt = found;
-    promptInterior = interior;
     promptStation = station;
     promptWorld = world;
-    promptExit = isExit;
     if (promptEl) {
       promptEl.textContent = found ? '[E] ' + found : '';
       promptEl.classList.toggle('show', !!found);
@@ -789,11 +851,9 @@ export function initPastila3D() {
   }
 
   function doInteract() {
-    if (!prompt || shopOpen || state.showWin) return;
+    if (!prompt || transitioning || shopOpen || state.showWin) return;
     if (promptWorld) { useWorld(promptWorld); return; }
     if (promptStation) { useStation(promptStation); return; }
-    if (promptInterior) { enterInterior(promptInterior); return; }
-    if (promptExit) { exitInterior(); return; }
     showToast(prompt + ': скоро откроется');
   }
 
@@ -874,8 +934,6 @@ export function initPastila3D() {
     prompt = '';
     promptWorld = null;
     promptStation = null;
-    promptInterior = null;
-    promptExit = false;
     renderWinStats();
     setWinMsg('Открытка с QR-кодом готова');
     if (winEl) winEl.hidden = false;
@@ -890,7 +948,7 @@ export function initPastila3D() {
     state.showWin = false;
     if (winEl) winEl.hidden = true;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    setHint(isTouch ? 'Джойстик — слева, обзор — свайп справа' : 'WASD — идти, мышь — обзор, Shift — бег');
+    setHint(isTouch ? 'Джойстик — слева, обзор — свайп справа, ✋ — действие' : 'WASD — идти, мышь — обзор, Shift — бег, E — действие');
     if (!isTouch) requestLock();
   }
 
@@ -964,7 +1022,7 @@ export function initPastila3D() {
     if (!shopOpen) return;
     shopOpen = false;
     if (shopEl) shopEl.hidden = true;
-    setHint(isTouch ? 'Джойстик — слева, обзор — свайп справа' : 'WASD — идти, мышь — обзор, Shift — бег');
+    setHint(isTouch ? 'Джойстик — слева, обзор — свайп справа, ✋ — действие' : 'WASD — идти, мышь — обзор, Shift — бег, E — действие');
     if (!isTouch) requestLock();
   }
 
@@ -995,10 +1053,8 @@ export function initPastila3D() {
       player.vx = 0;
       player.vz = 0;
       prompt = '';
-      promptInterior = null;
       promptStation = null;
       promptWorld = null;
-      promptExit = false;
       camera.position.set(player.x, player.eye + player.y, player.z);
       camera.rotation.set(player.pitch, player.yaw, 0);
       if (toastTimer > 0) {
@@ -1040,6 +1096,11 @@ export function initPastila3D() {
     } else {
       player.x = nx;
       player.z = nz;
+    }
+    updateDoorways();
+    if (transitioning) {
+      player.vx = 0;
+      player.vz = 0;
     }
 
     // гравитация и прыжок

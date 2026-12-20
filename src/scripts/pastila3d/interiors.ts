@@ -99,11 +99,6 @@ export function buildInteriors(
     }
     box(g, gap, h - 3.4, 0.4, 0, 3.4 + (h - 3.4) / 2, d / 2, wallMat);
 
-    // дверь на выход
-    const exit = box(g, 3.2, 3.3, 0.14, 0, 1.65, d / 2 - 0.22, mat('#4e2e1a'));
-    exit.userData.interact = 'Выйти во двор';
-    exit.userData.exit = true;
-
     // тёплый свет и лампа
     const lamp = new THREE.PointLight('#ffd9a0', 26, Math.max(w, d) * 1.8, 2);
     lamp.position.set(0, h - 1, 0);

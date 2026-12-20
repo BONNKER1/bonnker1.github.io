@@ -127,12 +127,15 @@ try {
   check('W moves the player forward', moved, { before, after });
   await shot('02_walk');
 
-  // коллизия: идём в стену мукомольни
-  await evalJS('__dbg3d.teleport(0, -18, 0); __dbg3d.setKey("w", true); true');
-  await sleep(1400);
+  // коллизия: идём в фасад мукомольни мимо проёма
+  await evalJS('__dbg3d.teleport(5, -18, 0); __dbg3d.setKey("w", true); true');
+  for (let i = 0; i < 20; i++) {
+    await sleep(150);
+    if ((await evalJS('__dbg3d.player.z')) <= -20.35) break;
+  }
   await evalJS('__dbg3d.setKey("w", false); true');
-  const wall = await evalJS('({ z: __dbg3d.player.z, hit: __dbg3d.hitAt(0, -26) })');
-  check('mill wall blocks the player', wall.z > -21.6 && wall.hit.includes('mill'), wall);
+  const wall = await evalJS('({ z: __dbg3d.player.z, hit: __dbg3d.hitAt(5, -21.1) })');
+  check('mill wall blocks the player outside the open doorway', wall.z > -20.7 && wall.z < -20.2 && wall.hit.includes('mill-front-right'), wall);
   await shot('03_mill');
 
   // прыжок и гравитация
@@ -148,16 +151,21 @@ try {
   }
   check('space jumps and gravity lands', jumpY > 0.2 && landY === 0, { jumpY, landY });
 
-  // подсказка взаимодействия у двери мукомольни
+  // здание без дверей: подсказки E у входа нет, в проём просто входишь шагом
   await evalJS('__dbg3d.teleport(0, -18, 0); __dbg3d.setLook(0, 0); true');
   await sleep(350);
   const nearPrompt = await evalJS('__dbg3d.prompt()');
-  check('door prompt appears when aiming at the mill', nearPrompt === 'Мукомольня', nearPrompt);
-  await shot('04_door_prompt');
-  // вход в мукомольню и выход
-  await evalJS('__dbg3d.interact(); true');
-  await sleep(700);
-  check('entered the mill interior', (await evalJS('__dbg3d.inside()')) === 'mill');
+  check('doorless mill has no interact prompt at the entrance', nearPrompt === '', nearPrompt);
+  await shot('04_open_mill');
+  await evalJS('__dbg3d.setKey("w", true); true');
+  let enteredMill = false;
+  for (let i = 0; i < 25; i++) {
+    await sleep(150);
+    if ((await evalJS('__dbg3d.inside()')) === 'mill') { enteredMill = true; break; }
+  }
+  await evalJS('__dbg3d.setKey("w", false); true');
+  await sleep(350);
+  check('walking through the open archway enters the mill', enteredMill && (await evalJS('__dbg3d.inside()')) === 'mill');
   const insideToast = await evalJS('document.getElementById("game3d-toast")?.textContent || ""');
   check('entering shows the interior toast', /Внутри/.test(insideToast), insideToast);
   await shot('04_mill_inside');
@@ -170,10 +178,10 @@ try {
   const grainPrompt = await evalJS('__dbg3d.prompt()');
   check('mill grain station prompt', /Засыпать зерно/.test(grainPrompt), grainPrompt);
   await shot('04_mill_grain_prompt');
-  await evalJS('__dbg3d.interact(); true');
+  await evalJS('window.dispatchEvent(new KeyboardEvent("keydown", { key: "e", code: "KeyE", bubbles: true, cancelable: true })); window.dispatchEvent(new KeyboardEvent("keyup", { key: "e", code: "KeyE", bubbles: true, cancelable: true })); true');
   await sleep(120);
   const millStage1 = await evalJS('__dbg3d.cycles().mill.stage');
-  check('mill starts grinding and takes 2 wheat', millStage1 === 'grinding' && (await evalJS('__dbg3d.state.wheat')) === 0, millStage1);
+  check('mill starts grinding via the real E key and takes 2 wheat', millStage1 === 'grinding' && (await evalJS('__dbg3d.state.wheat')) === 0, millStage1);
   await evalJS('__dbg3d.advanceCycles(3); true');
   check('grinding finishes into ground flour', (await evalJS('__dbg3d.cycles().mill.stage')) === 'ground');
   await evalJS('__dbg3d.station("mill:sift"); __dbg3d.station("mill:sift"); true');
@@ -184,23 +192,37 @@ try {
   const millDone = await evalJS('({ stage: __dbg3d.cycles().mill.stage, flour: __dbg3d.state.flour })');
   check('sack yields 2 flour and resets the mill', millDone.stage === 'idle' && millDone.flour === 2, millDone);
 
-  await evalJS('__dbg3d.teleport(1046, 1.6); __dbg3d.setLook(Math.PI, 0); true');
+  // выход из мукомольни шагом через открытый проём, без E
+  await evalJS('__dbg3d.teleport(1046, 1.6, Math.PI); true');
   await sleep(350);
   const exitPrompt = await evalJS('__dbg3d.prompt()');
-  check('exit door prompt inside the mill', exitPrompt === 'Выйти во двор', exitPrompt);
-  await evalJS('__dbg3d.interact(); true');
-  await sleep(700);
-  check('exited back to the yard', (await evalJS('__dbg3d.inside()')) === null);
+  check('open exit has no E prompt', exitPrompt === '', exitPrompt);
+  await evalJS('__dbg3d.setKey("w", true); true');
+  let exitedMill = false;
+  for (let i = 0; i < 25; i++) {
+    await sleep(150);
+    if ((await evalJS('__dbg3d.inside()')) === null) { exitedMill = true; break; }
+  }
+  await evalJS('__dbg3d.setKey("w", false); true');
+  await sleep(350);
+  const millOut = await evalJS('({ inside: __dbg3d.inside(), x: __dbg3d.player.x, z: __dbg3d.player.z })');
+  check('walking out through the open exit returns to the yard', exitedMill && millOut.inside === null && Math.abs(millOut.x) < 1 && millOut.z > -19, millOut);
 
-  // вход в мануфактуру и пекарню
+  // вход в мануфактуру шагом через открытый проём
   await evalJS('__dbg3d.teleport(-28, -13, 0); __dbg3d.setLook(0, 0); true');
   await sleep(500);
   const manPrompt = await evalJS('__dbg3d.prompt()');
-  check('manufactory door prompt appears', manPrompt === 'Мануфактура', manPrompt);
-  await evalJS('__dbg3d.interact(); true');
-  await sleep(900);
+  check('doorless manufactory has no interact prompt', manPrompt === '', manPrompt);
+  await evalJS('__dbg3d.setKey("w", true); true');
+  let enteredMan = false;
+  for (let i = 0; i < 25; i++) {
+    await sleep(150);
+    if ((await evalJS('__dbg3d.inside()')) === 'manufacture') { enteredMan = true; break; }
+  }
+  await evalJS('__dbg3d.setKey("w", false); true');
+  await sleep(450);
   const manState = await evalJS('({ inside: __dbg3d.inside(), prompt: __dbg3d.prompt(), fade: document.getElementById("game3d-fade")?.className || "", toast: document.getElementById("game3d-toast")?.textContent || "" })');
-  check('entered the manufactory interior', manState.inside === 'manufacture', manState);
+  check('walking through the open archway enters the manufactory', enteredMan && manState.inside === 'manufacture', manState);
   await shot('05_manufactory_inside');
 
   // --- M4-01..04: цикл классической пастилы через реальный прицел и E ---
@@ -211,10 +233,11 @@ try {
   const washPrompt = await evalJS('__dbg3d.prompt()');
   check('station prompt shows the wash action', /Помыть 3🍎/.test(washPrompt), washPrompt);
   await shot('07_manufacture_wash_prompt');
-  await evalJS('__dbg3d.interact(); true');
+  // русская раскладка: key «у», code KeyE — действие должно сработать
+  await evalJS('window.dispatchEvent(new KeyboardEvent("keydown", { key: "у", code: "KeyE", bubbles: true, cancelable: true })); window.dispatchEvent(new KeyboardEvent("keyup", { key: "у", code: "KeyE", bubbles: true, cancelable: true })); true');
   await sleep(150);
   const classicStart = await evalJS('({ stage: __dbg3d.cycles().factory.stage, recipe: __dbg3d.cycles().factory.recipe, apples: __dbg3d.state.apples })');
-  check('wash starts classic batch and takes 3 apples', classicStart.stage === 'washing' && classicStart.recipe === 'classic' && classicStart.apples === 3, classicStart);
+  check('wash starts classic batch via Russian-layout E (у)', classicStart.stage === 'washing' && classicStart.recipe === 'classic' && classicStart.apples === 3, classicStart);
   let washed = false;
   for (let i = 0; i < 30; i++) {
     await sleep(200);
@@ -247,9 +270,17 @@ try {
   await sleep(700);
   await evalJS('__dbg3d.teleport(27, -13, 0); __dbg3d.setLook(0, 0); true');
   await sleep(350);
-  await evalJS('__dbg3d.interact(); true');
-  await sleep(700);
-  check('entered the bakery interior', (await evalJS('__dbg3d.inside()')) === 'bakery');
+  const bakeryPrompt = await evalJS('__dbg3d.prompt()');
+  check('doorless bakery has no interact prompt', bakeryPrompt === '', bakeryPrompt);
+  await evalJS('__dbg3d.setKey("w", true); true');
+  let enteredBakery = false;
+  for (let i = 0; i < 25; i++) {
+    await sleep(150);
+    if ((await evalJS('__dbg3d.inside()')) === 'bakery') { enteredBakery = true; break; }
+  }
+  await evalJS('__dbg3d.setKey("w", false); true');
+  await sleep(450);
+  check('walking through the open archway enters the bakery', enteredBakery && (await evalJS('__dbg3d.inside()')) === 'bakery');
   await shot('06_bakery_inside');
 
   // --- M4-06: цикл хлеба (тесто → печь → полка) ---
@@ -519,9 +550,13 @@ try {
 
   // кот подошёл к игроку: можно погладить
   await sleep(300);
-  await evalJS('(() => { const c = __dbg3d.cat(); __dbg3d.lookAt(c.x, 0.4, c.z); return true; })()');
-  await sleep(200);
-  const catPetPrompt = await evalJS('__dbg3d.prompt()');
+  let catPetPrompt = '';
+  for (let i = 0; i < 15; i++) {
+    await evalJS('(() => { const c = __dbg3d.cat(); __dbg3d.lookAt(c.x, 0.4, c.z); return true; })()');
+    await sleep(120);
+    catPetPrompt = await evalJS('__dbg3d.prompt()');
+    if (/Погладить кота/.test(catPetPrompt)) break;
+  }
   check('awake cat can be petted', /Погладить кота/.test(catPetPrompt), catPetPrompt);
   await shot('20_cat_awake');
   const beforePet = await evalJS('__dbg3d.cat()');
