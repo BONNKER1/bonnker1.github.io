@@ -8,6 +8,7 @@ import {
   sellValue,
   buyUpgrade,
   isNight,
+  markWin,
   maxWater,
   UPGRADES,
   type ResourceKey,
@@ -25,6 +26,7 @@ import { buildGarden, type WorldHandler, type WorldRegister, type WorldResult } 
 import { buildCustomers } from './customers';
 import { buildDayNight } from './daynight';
 import { buildCat } from './cat';
+import { drawPostcard, downloadPostcard, shareResult, type PostcardStats } from './postcard';
 
 type Collider = { minX: number; maxX: number; minZ: number; maxZ: number; name: string };
 
@@ -556,7 +558,7 @@ export function initPastila3D() {
   startBtn?.addEventListener('click', startGame);
 
   document.addEventListener('pointerlockchange', () => {
-    if (shopOpen) return;
+    if (shopOpen || state.showWin) return;
     if (document.pointerLockElement !== canvas && started && !isTouch) {
       setHint('Пауза — нажми «Продолжить», чтобы вернуться');
       startBtn?.classList.remove('hidden');
@@ -564,13 +566,20 @@ export function initPastila3D() {
     }
   });
   canvas.addEventListener('click', () => {
-    if (!started) return;
+    if (!started || shopOpen || state.showWin) return;
     if (!isTouch && document.pointerLockElement !== canvas) requestLock();
   });
 
   // --- клавиатура ---
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
+    if (state.showWin) {
+      if (k === 'enter' || k === ' ' || k === 'escape') {
+        e.preventDefault();
+        if (!e.repeat) closeWin();
+      }
+      return;
+    }
     if (shopOpen) {
       if (k === 'escape') closeShop();
       return;
@@ -709,9 +718,9 @@ export function initPastila3D() {
     const handler = worldHandlers.get(id);
     if (!handler) return { ok: false, message: '' };
     const result = handler.act();
-    if (result.message) showToast(result.message);
     updateHud();
     if (result.ok) checkWin();
+    if (result.message && !state.showWin) showToast(result.message);
     return result;
   }
 
@@ -780,7 +789,7 @@ export function initPastila3D() {
   }
 
   function doInteract() {
-    if (!prompt || shopOpen) return;
+    if (!prompt || shopOpen || state.showWin) return;
     if (promptWorld) { useWorld(promptWorld); return; }
     if (promptStation) { useStation(promptStation); return; }
     if (promptInterior) { enterInterior(promptInterior); return; }
@@ -790,15 +799,113 @@ export function initPastila3D() {
 
   actionBtn?.addEventListener('click', doInteract);
 
-  // --- лавка улучшений и экран победы (заполним в M4-12) ---
+  // --- лавка улучшений и экран победы ---
   const shopEl = document.getElementById('game3d-shop');
   const shopListEl = document.getElementById('game3d-shop-list');
   const shopMsgEl = document.getElementById('game3d-shop-msg');
   const shopCloseBtn = document.getElementById('game3d-shop-close');
 
-  function checkWin() {
-    // победа при 1000 ₽ — разметка и логика в M4-12
+  const winEl = document.getElementById('game3d-win');
+  const winStatsEl = document.getElementById('game3d-win-stats');
+  const winMsgEl = document.getElementById('game3d-win-msg');
+  const winContinueBtn = document.getElementById('game3d-win-continue');
+  const winDownloadBtn = document.getElementById('game3d-win-download');
+  const winShareBtn = document.getElementById('game3d-win-share');
+  const postcardCanvas = document.getElementById('game3d-postcard-preview') as HTMLCanvasElement | null;
+  let postcardReady: Promise<boolean> | null = null;
+
+  function winStatsData(): PostcardStats {
+    return {
+      totalEarned: state.totalEarned,
+      money: state.money,
+      pastilaTotal: state.totalPastila + state.totalBerryPastila,
+      berryPastila: state.totalBerryPastila,
+      served: state.totalServed,
+      apples: state.totalApples,
+    };
   }
+
+  function setWinMsg(text: string) {
+    if (winMsgEl) winMsgEl.textContent = text;
+  }
+
+  function renderWinStats() {
+    if (!winStatsEl) return;
+    const rows: [string, string][] = [
+      ['Заработано всего', Math.floor(state.totalEarned) + ' ₽'],
+      ['В кошельке сейчас', Math.floor(state.money) + ' ₽'],
+      ['Пастилы приготовлено', state.totalPastila + state.totalBerryPastila + ' шт.'],
+      ['Ягодной пастилы', state.totalBerryPastila + ' шт.'],
+      ['Покупателей обслужено', String(state.totalServed)],
+      ['Яблок собрано', state.totalApples + ' шт.'],
+    ];
+    winStatsEl.textContent = '';
+    for (const [label, value] of rows) {
+      const row = document.createElement('div');
+      row.className = 'game3d-win-row';
+      const dt = document.createElement('dt');
+      dt.textContent = label;
+      const dd = document.createElement('dd');
+      dd.textContent = value;
+      row.append(dt, dd);
+      winStatsEl.append(row);
+    }
+  }
+
+  function startPostcard(): Promise<boolean> {
+    if (!postcardCanvas) return Promise.resolve(false);
+    postcardCanvas.dataset.ready = '';
+    postcardCanvas.dataset.qr = '';
+    postcardReady = drawPostcard(postcardCanvas, winStatsData());
+    return postcardReady;
+  }
+
+  function checkWin() {
+    if (state.showWin) return;
+    if (!markWin(state)) return;
+    for (const k in keys) keys[k] = false;
+    player.vx = 0;
+    player.vz = 0;
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+    promptEl?.classList.remove('show');
+    actionBtn?.classList.remove('show');
+    toastEl?.classList.remove('show');
+    if (focusRing) focusRing.visible = false;
+    prompt = '';
+    promptWorld = null;
+    promptStation = null;
+    promptInterior = null;
+    promptExit = false;
+    renderWinStats();
+    setWinMsg('Открытка с QR-кодом готова');
+    if (winEl) winEl.hidden = false;
+    setHint('Победа! Ты — Пастильный магнат');
+    void startPostcard();
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    winContinueBtn?.focus({ preventScroll: true });
+  }
+
+  function closeWin() {
+    if (!state.showWin) return;
+    state.showWin = false;
+    if (winEl) winEl.hidden = true;
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    setHint(isTouch ? 'Джойстик — слева, обзор — свайп справа' : 'WASD — идти, мышь — обзор, Shift — бег');
+    if (!isTouch) requestLock();
+  }
+
+  winContinueBtn?.addEventListener('click', closeWin);
+  winDownloadBtn?.addEventListener('click', async () => {
+    if (!state.showWin || !postcardCanvas) return;
+    await (postcardReady ?? startPostcard());
+    const ok = await downloadPostcard(postcardCanvas);
+    setWinMsg(ok ? 'Открытка сохранена — делись с друзьями!' : 'Не удалось скачать открытку — попробуй ещё раз');
+  });
+  winShareBtn?.addEventListener('click', async () => {
+    if (!state.showWin) return;
+    const msg = await shareResult(winStatsData());
+    if (msg) setWinMsg(msg);
+  });
 
   function renderShop() {
     if (!shopListEl) return;
@@ -838,7 +945,7 @@ export function initPastila3D() {
   }
 
   function openShop() {
-    if (shopOpen) return;
+    if (shopOpen || state.showWin) return;
     shopOpen = true;
     for (const k in keys) keys[k] = false;
     player.vx = 0;
@@ -877,6 +984,13 @@ export function initPastila3D() {
   let lastTime = performance.now();
 
   function update(dt: number) {
+    if (state.showWin) {
+      player.vx = 0;
+      player.vz = 0;
+      camera.position.set(player.x, player.eye + player.y, player.z);
+      camera.rotation.set(player.pitch, player.yaw, 0);
+      return;
+    }
     if (shopOpen) {
       player.vx = 0;
       player.vz = 0;

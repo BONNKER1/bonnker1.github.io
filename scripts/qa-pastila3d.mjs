@@ -533,6 +533,107 @@ try {
   const afterBoost = await evalJS('({ collects: __dbg3d.cat().collects, apples: __dbg3d.state.apples, fruits: __dbg3d.garden().trees[0].fruits, cat: __dbg3d.cat() })');
   check('boosted cat keeps bringing apples', afterBoost.collects > beforePet.collects && afterBoost.apples === afterBoost.collects && afterBoost.fruits === 5 - afterBoost.collects && afterBoost.cat.petBoost > 0, { beforePet, afterBoost });
 
+  // ============================================================
+  // M4-12..13: победа при 1000 ₽, статистика, открытка с QR
+  // ============================================================
+  const triggerWinSale = async () => {
+    await evalJS('(() => { __dbg3d.setDayPhase(0.17); Object.assign(__dbg3d.state, { money: 995, pastila: 1, berryPastila: 0, bread: 0, won: false, showWin: false }); __dbg3d.updateHud(); return __dbg3d.useWorld("market").ok; })()');
+    await sleep(200);
+  };
+
+  await evalJS('(() => { __dbg3d.setDayPhase(0.17); Object.assign(__dbg3d.state, { money: 995, pastila: 1, berryPastila: 0, bread: 0, won: false, showWin: false, totalEarned: 960, totalPastila: 7, totalBerryPastila: 2, totalServed: 4, totalApples: 31 }); __dbg3d.state.upgrades.scales = false; __dbg3d.updateHud(); return true; })()');
+  const winSale = await evalJS('__dbg3d.useWorld("market")');
+  await sleep(250);
+  const winOpen = await evalJS('(() => { const w = document.getElementById("game3d-win"); return { won: __dbg3d.state.won, showWin: __dbg3d.state.showWin, hidden: w.hidden, title: document.getElementById("game3d-win-title")?.textContent || "", money: __dbg3d.state.money, earned: __dbg3d.state.totalEarned }; })()');
+  check('reaching 1000 ₽ marks the win and opens the overlay', winSale.ok === true && /40 ₽/.test(winSale.message || '') && winOpen.won === true && winOpen.showWin === true && winOpen.hidden === false && winOpen.title === 'ПАСТИЛЬНЫЙ МАГНАТ' && winOpen.money === 1035 && winOpen.earned === 1000, { winSale, winOpen });
+  await sleep(450);
+  const winRows = await evalJS('(() => { const rows = [...document.querySelectorAll("#game3d-win-stats .game3d-win-row")].map((r) => [r.querySelector("dt")?.textContent, r.querySelector("dd")?.textContent]); return Object.fromEntries(rows); })()');
+  check('win overlay shows the six run stats', winRows['Заработано всего'] === '1000 ₽' && winRows['В кошельке сейчас'] === '1035 ₽' && winRows['Пастилы приготовлено'] === '9 шт.' && winRows['Ягодной пастилы'] === '2 шт.' && winRows['Покупателей обслужено'] === '4' && winRows['Яблок собрано'] === '31 шт.', winRows);
+  await shot('21_win_overlay');
+
+  const frozenBefore = await evalJS('({ x: __dbg3d.player.x, z: __dbg3d.player.z, phase: __dbg3d.dayNight().phase, locked: document.pointerLockElement !== null })');
+  await evalJS('__dbg3d.setKey("w", true); true');
+  await sleep(550);
+  await evalJS('__dbg3d.setKey("w", false); true');
+  const frozenAfter = await evalJS('({ x: __dbg3d.player.x, z: __dbg3d.player.z, phase: __dbg3d.dayNight().phase, locked: document.pointerLockElement !== null })');
+  check('win overlay freezes movement and world time and releases pointer lock', frozenBefore.x === frozenAfter.x && frozenBefore.z === frozenAfter.z && frozenBefore.phase === frozenAfter.phase && frozenAfter.locked === false, { frozenBefore, frozenAfter });
+
+  let postcardInfo = null;
+  for (let i = 0; i < 30; i++) {
+    await sleep(100);
+    postcardInfo = await evalJS(`(() => {
+      const c = document.getElementById("game3d-postcard-preview");
+      if (!c || c.dataset.ready !== "1") return null;
+      const g = c.getContext("2d");
+      const d = g.getImageData(618, 58, 180, 180).data;
+      let dark = 0;
+      for (let i = 0; i < d.length; i += 4 * 17) if (d[i] < 90 && d[i + 1] < 90 && d[i + 2] < 90) dark++;
+      return { qr: c.dataset.qr, w: c.width, h: c.height, dark };
+    })()`);
+    if (postcardInfo) break;
+  }
+  check('winner postcard renders 880×462 with a real QR to the store', !!postcardInfo && postcardInfo.qr === '1' && postcardInfo.w === 880 && postcardInfo.h === 462 && postcardInfo.dark > 100, postcardInfo);
+
+  const storeLink = await evalJS('(() => { const a = document.getElementById("game3d-win-store"); return { href: a.href, target: a.target, text: a.textContent.trim() }; })()');
+  check('win overlay links to the manufactory store', storeLink.href === 'https://belevpastila.com/' && storeLink.target === '_blank' && /магазин мануфактуры/i.test(storeLink.text), storeLink);
+
+  await evalJS('document.getElementById("game3d-win-download").click(); true');
+  let dlMsg = '';
+  for (let i = 0; i < 40; i++) {
+    await sleep(100);
+    dlMsg = await evalJS('document.getElementById("game3d-win-msg")?.textContent || ""');
+    if (/Открытка сохранена|Не удалось скачать/.test(dlMsg)) break;
+  }
+  check('«Скачать PNG» saves the postcard and confirms it', /Открытка сохранена/.test(dlMsg), dlMsg);
+
+  await evalJS('document.getElementById("game3d-win-share").click(); true');
+  let shareMsg = '';
+  for (let i = 0; i < 40; i++) {
+    await sleep(100);
+    shareMsg = await evalJS('document.getElementById("game3d-win-msg")?.textContent || ""');
+    if (/Ссылка на игру|Спасибо, что делишься/.test(shareMsg)) break;
+  }
+  check('«Поделиться» shares the game or copies its link', /Ссылка на игру|Спасибо, что делишься/.test(shareMsg), shareMsg);
+
+  // Enter закрывает экран победы и возвращает управление
+  await evalJS('window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); true');
+  await sleep(250);
+  const closedEnter = await evalJS('({ showWin: __dbg3d.state.showWin, hidden: document.getElementById("game3d-win").hidden, won: __dbg3d.state.won })');
+  check('Enter closes the win overlay and keeps the victory marked', closedEnter.showWin === false && closedEnter.hidden === true && closedEnter.won === true, closedEnter);
+  const moveBefore = await evalJS('({ x: __dbg3d.player.x, z: __dbg3d.player.z })');
+  await evalJS('__dbg3d.setKey("w", true); true');
+  await sleep(450);
+  await evalJS('__dbg3d.setKey("w", false); true');
+  const moveAfter = await evalJS('({ x: __dbg3d.player.x, z: __dbg3d.player.z })');
+  check('movement resumes after continuing', Math.hypot(moveAfter.x - moveBefore.x, moveAfter.z - moveBefore.z) > 0.2, { moveBefore, moveAfter });
+
+  // Space тоже закрывает
+  await triggerWinSale();
+  await evalJS('window.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true })); true');
+  await sleep(250);
+  const closedSpace = await evalJS('({ showWin: __dbg3d.state.showWin, hidden: document.getElementById("game3d-win").hidden })');
+  check('Space closes the win overlay too', closedSpace.showWin === false && closedSpace.hidden === true, closedSpace);
+
+  // Esc тоже закрывает
+  await triggerWinSale();
+  await evalJS('window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); true');
+  await sleep(250);
+  const closedEsc = await evalJS('({ showWin: __dbg3d.state.showWin, hidden: document.getElementById("game3d-win").hidden })');
+  check('Escape closes the win overlay too', closedEsc.showWin === false && closedEsc.hidden === true, closedEsc);
+
+  // кнопка «Продолжить»
+  await triggerWinSale();
+  await evalJS('document.getElementById("game3d-win-continue").click(); true');
+  await sleep(250);
+  const closedContinue = await evalJS('({ showWin: __dbg3d.state.showWin, hidden: document.getElementById("game3d-win").hidden })');
+  check('«Продолжить» closes the win overlay', closedContinue.showWin === false && closedContinue.hidden === true, closedContinue);
+
+  // после продолжения победа не открывается повторно
+  await evalJS('Object.assign(__dbg3d.state, { money: 1100, pastila: 1, berryPastila: 0, bread: 0 }); __dbg3d.updateHud(); __dbg3d.useWorld("market"); true');
+  await sleep(200);
+  const noReopen = await evalJS('({ showWin: __dbg3d.state.showWin, hidden: document.getElementById("game3d-win").hidden, won: __dbg3d.state.won, money: __dbg3d.state.money })');
+  check('win overlay does not reopen after continuing', noReopen.showWin === false && noReopen.hidden === true && noReopen.won === true && noReopen.money === 1140, noReopen);
+
   // поворот и вид на пекарню
   await evalJS('__dbg3d.teleport(14, -8, -0.9); true');
   await sleep(250);
@@ -559,6 +660,13 @@ try {
   const mSize = await evalJS('(() => { const r = document.getElementById("game3d-canvas").getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })()');
   check('mobile canvas fits viewport', mSize.w <= 844 && mSize.h <= 390, mSize);
   await shot('05_mobile');
+
+  // экран победы на телефоне помещается в экран
+  await evalJS('(() => { __dbg3d.setDayPhase(0.17); Object.assign(__dbg3d.state, { money: 995, pastila: 1, berryPastila: 0, bread: 0, won: false, showWin: false }); __dbg3d.updateHud(); return __dbg3d.useWorld("market").ok; })()');
+  await sleep(500);
+  const mWin = await evalJS('(() => { const c = document.querySelector("#game3d-win .game3d-win-card"); const r = c.getBoundingClientRect(); return { hidden: document.getElementById("game3d-win").hidden, w: Math.round(r.width), h: Math.round(r.height), left: Math.round(r.left), fitsW: r.left >= 0 && r.right <= 844, scrollable: c.scrollHeight > c.clientHeight, btn: document.getElementById("game3d-win-continue")?.textContent || "" }; })()');
+  check('win overlay fits the mobile viewport', mWin.hidden === false && mWin.fitsW && mWin.w > 300 && mWin.h > 0 && mWin.h <= 390 && mWin.btn === 'Продолжить', mWin);
+  await shot('22_win_mobile');
 
   console.log('\n=== ERRORS (' + errors.length + ') ===');
   for (const e of errors) console.log(e);

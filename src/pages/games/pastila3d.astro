@@ -44,6 +44,39 @@ const description = '3D-игра от первого лица: двор паст
           <div id="game3d-shop-msg" class="game3d-shop-msg"></div>
         </div>
       </div>
+      <div id="game3d-win" class="game3d-overlay game3d-win" hidden>
+        <div class="game3d-win-card" role="dialog" aria-modal="true" aria-labelledby="game3d-win-title">
+          <div class="game3d-win-left">
+            <div class="game3d-win-emblem" aria-hidden="true">
+              <span class="emb-main">БЕЛЁВСКАЯ</span>
+              <span class="emb-sub">ПАСТИЛЬНАЯ МАНУФАКТУРА</span>
+            </div>
+            <div class="game3d-win-kicker">Победа · 1000 ₽</div>
+            <h2 id="game3d-win-title" class="game3d-win-title">ПАСТИЛЬНЫЙ МАГНАТ</h2>
+            <p class="game3d-win-sub">Мечта сбылась: Белёв славится твоей пастилой!</p>
+            <dl id="game3d-win-stats" class="game3d-win-stats"></dl>
+            <p class="game3d-win-thanks">Спасибо, что играешь в «Белёвскую пастилу»!</p>
+            <p class="game3d-win-recipe">Рецепт 1888 года · Антоновка · берёзовые дрова</p>
+            <button id="game3d-win-continue" class="game3d-win-btn green game3d-win-continue" type="button">Продолжить</button>
+            <p class="game3d-win-keyhint">Enter, Space или Esc — вернуться во двор</p>
+          </div>
+          <div class="game3d-win-right">
+            <div class="game3d-win-kicker">Открытка победителя</div>
+            <h3 class="game3d-win-subtitle">Пастильный триумф</h3>
+            <p class="game3d-win-sub">Скачай на память или похвастайся друзьям</p>
+            <div class="game3d-win-preview">
+              <canvas id="game3d-postcard-preview" width="880" height="462" aria-label="Открытка победителя с QR-кодом магазина мануфактуры"></canvas>
+            </div>
+            <div class="game3d-win-actions">
+              <button id="game3d-win-download" class="game3d-win-btn green" type="button">Скачать PNG</button>
+              <button id="game3d-win-share" class="game3d-win-btn gold" type="button">Поделиться</button>
+            </div>
+            <a id="game3d-win-store" class="game3d-win-store" href="https://belevpastila.com/" target="_blank" rel="noopener noreferrer">Открыть магазин мануфактуры →</a>
+            <div id="game3d-win-msg" class="game3d-win-msg" role="status" aria-live="polite"></div>
+            <p class="game3d-win-note">QR ведёт в официальный магазин мануфактуры · belevpastila.com</p>
+          </div>
+        </div>
+      </div>
       <button id="game3d-action" class="game3d-action" type="button" aria-label="Действие">✋</button>
     </main>
   </body>
@@ -322,6 +355,242 @@ const description = '3D-игра от первого лица: двор паст
   }
   @media (max-width: 640px) {
     .game3d-shop-list {
+      grid-template-columns: 1fr;
+    }
+  }
+  .game3d-win-card {
+    width: min(940px, 100%);
+    max-height: 100%;
+    overflow: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+    gap: 16px 24px;
+    padding: 20px 24px 22px;
+    border-radius: 22px;
+    border: 2px solid #c9a052;
+    background:
+      repeating-linear-gradient(0deg, rgba(168, 120, 58, 0.06) 0 1px, transparent 1px 34px),
+      repeating-linear-gradient(90deg, rgba(168, 120, 58, 0.06) 0 1px, transparent 1px 34px),
+      linear-gradient(180deg, #fff9ea, #f4e2bd 60%, #e9d1a5);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+    color: #3e2412;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    box-sizing: border-box;
+  }
+  .game3d-win-left,
+  .game3d-win-right {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .game3d-win-left {
+    justify-content: center;
+  }
+  .game3d-win-emblem {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    width: min(280px, 92%);
+    min-height: 62px;
+    padding: 8px 18px;
+    margin-bottom: 12px;
+    border-radius: 999px;
+    border: 2px solid #f2d27a;
+    background: linear-gradient(180deg, #2e7d50, #16432f);
+    box-shadow: 0 4px 10px rgba(40, 20, 5, 0.3), inset 0 0 0 4px rgba(255, 246, 226, 0.16);
+    color: #fff6e2;
+    box-sizing: border-box;
+  }
+  .game3d-win-emblem .emb-main {
+    font: 700 19px/1 Georgia, serif;
+    letter-spacing: 0.04em;
+  }
+  .game3d-win-emblem .emb-sub {
+    font: 700 8px/1.2 Georgia, serif;
+    letter-spacing: 0.12em;
+    color: #f2d27a;
+  }
+  .game3d-win-kicker {
+    font: 700 11px/1.2 Georgia, serif;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #8a611e;
+  }
+  .game3d-win-title {
+    margin: 7px 0 5px;
+    font: 700 clamp(24px, 4vw, 32px) / 1.05 Georgia, serif;
+    color: #3e2412;
+  }
+  .game3d-win-subtitle {
+    margin: 6px 0 3px;
+    font: 700 clamp(20px, 3.4vw, 25px) / 1.1 Georgia, serif;
+    color: #3e2412;
+  }
+  .game3d-win-sub {
+    margin: 0 0 10px;
+    font: italic 13.5px/1.3 Georgia, serif;
+    color: #6b4a2e;
+  }
+  .game3d-win-stats {
+    width: 100%;
+    margin: 4px 0 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .game3d-win-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .game3d-win-row:nth-child(odd) {
+    background: rgba(201, 154, 46, 0.12);
+  }
+  .game3d-win-row dt {
+    color: rgba(74, 44, 20, 0.82);
+  }
+  .game3d-win-row dd {
+    margin: 0;
+    font: 700 15px/1.1 Georgia, serif;
+    color: #3e2412;
+    white-space: nowrap;
+  }
+  .game3d-win-thanks {
+    margin: 2px 0;
+    font: italic 13px/1.3 Georgia, serif;
+    color: rgba(74, 44, 20, 0.8);
+  }
+  .game3d-win-recipe {
+    margin: 0 0 10px;
+    font-size: 12px;
+    color: rgba(74, 44, 20, 0.65);
+  }
+  .game3d-win-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    border: 2px solid #e2c675;
+    cursor: pointer;
+    font: 700 16px/1.1 Georgia, serif;
+    color: #fff3d6;
+    box-shadow: 0 5px 14px rgba(30, 18, 8, 0.28);
+    transition: filter 0.12s, transform 0.12s;
+    text-decoration: none;
+    box-sizing: border-box;
+  }
+  .game3d-win-btn:hover {
+    filter: brightness(1.08);
+  }
+  .game3d-win-btn:active {
+    transform: translateY(1px);
+  }
+  .game3d-win-btn:focus-visible,
+  .game3d-win-store:focus-visible {
+    outline: 3px solid #1f5b3c;
+    outline-offset: 2px;
+  }
+  .game3d-win-btn.green {
+    background: linear-gradient(180deg, #2f7a52, #173f2c);
+  }
+  .game3d-win-btn.gold {
+    background: linear-gradient(180deg, #e6bd58, #b8862a);
+    border-color: #8a611e;
+    color: #35200c;
+  }
+  .game3d-win-continue {
+    width: min(300px, 100%);
+    margin-top: 2px;
+  }
+  .game3d-win-keyhint {
+    margin: 6px 0 0;
+    font-size: 11.5px;
+    color: rgba(74, 44, 20, 0.58);
+  }
+  .game3d-win-preview {
+    width: 100%;
+    padding: 5px;
+    margin-bottom: 12px;
+    border-radius: 14px;
+    background: #fff8e8;
+    box-shadow: 0 8px 20px rgba(40, 20, 5, 0.24);
+    box-sizing: border-box;
+  }
+  .game3d-win-preview canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 880 / 462;
+    border-radius: 11px;
+  }
+  .game3d-win-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    width: 100%;
+    margin-bottom: 10px;
+  }
+  .game3d-win-store {
+    display: block;
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 12px;
+    border: 1.5px solid #b98b4a;
+    background: rgba(255, 246, 226, 0.86);
+    color: #1f5b3c;
+    font: 700 13px/1.25 'Segoe UI', system-ui, sans-serif;
+    text-align: center;
+    text-decoration: none;
+    box-sizing: border-box;
+  }
+  .game3d-win-store:hover {
+    filter: brightness(0.97);
+    border-color: #1f5b3c;
+  }
+  .game3d-win-msg {
+    width: 100%;
+    margin-top: 10px;
+    padding: 9px 12px;
+    min-height: 38px;
+    border-radius: 12px;
+    border: 1px solid rgba(31, 91, 60, 0.28);
+    background: rgba(31, 91, 60, 0.07);
+    color: #1f5b3c;
+    font: 700 13.5px/1.3 Georgia, serif;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+  }
+  .game3d-win-note {
+    margin: 8px 0 0;
+    font-size: 12px;
+    color: rgba(74, 44, 20, 0.72);
+  }
+  @media (max-width: 760px) {
+    .game3d-win-card {
+      grid-template-columns: 1fr;
+      gap: 14px;
+      padding: 16px 16px 18px;
+    }
+    .game3d-win-left {
+      order: 1;
+    }
+    .game3d-win-right {
+      order: 2;
+    }
+  }
+  @media (max-width: 420px) {
+    .game3d-win-actions {
       grid-template-columns: 1fr;
     }
   }
