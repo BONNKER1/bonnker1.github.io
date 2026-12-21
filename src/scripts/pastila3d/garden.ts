@@ -87,7 +87,7 @@ export function buildGarden(
   addCollider: (x: number, z: number, w: number, d: number, name: string) => void,
   register: WorldRegister,
   state: GameState,
-): { update: (dt: number) => void; snapshot: () => unknown; catTakeApple: () => boolean } {
+): { update: (dt: number) => void; snapshot: () => unknown; catTakeApple: () => boolean; ripeTree: () => void } {
   const trees: TreeObj[] = [];
   const bushes: BushObj[] = [];
   const plots: WheatObj[] = [];
@@ -456,9 +456,21 @@ export function buildGarden(
     return true;
   }
 
+  // только для QA: снова сделать все яблони спелыми и полными
+  function ripeTree() {
+    for (const t of trees) {
+      t.stage = 3;
+      t.resting = 0;
+      t.moisture = 1;
+      t.fruits = TREE_FRUITS;
+      applyTreeVisual(t);
+    }
+  }
+
   return {
     update,
     catTakeApple,
+    ripeTree,
     snapshot: () => ({
       trees: trees.map((t) => ({ stage: t.stage, fruits: t.fruits, moisture: Number(t.moisture.toFixed(2)), grow: Number(t.growTimer.toFixed(2)) })),
       bushes: bushes.map((b) => ({ ripe: b.ripe, timer: Number(b.timer.toFixed(2)) })),

@@ -13,7 +13,7 @@ import {
   UPGRADES,
   type ResourceKey,
 } from './game-core';
-import { buildInteriors } from './interiors';
+import { buildInteriors, type WashFx, type WashPoolItem } from './interiors';
 import {
   createFactoryState,
   createMillState,
@@ -21,6 +21,8 @@ import {
   stationHint,
   stationAction,
   tickCycles,
+  millProgress,
+  bakeryProgress,
 } from './cycles';
 import { buildGarden, type WorldHandler, type WorldRegister, type WorldResult } from './garden';
 import { buildCustomers } from './customers';
@@ -29,6 +31,7 @@ import { buildCat } from './cat';
 import { buildAmbient } from './ambient';
 import { buildWeather } from './weather';
 import { createAudio } from './audio';
+import { createWaterShader } from './shaders';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { drawPostcard, downloadPostcard, shareResult, type PostcardStats } from './postcard';
 
@@ -310,14 +313,12 @@ export function initPastila3D() {
   wheel.rotation.y = Math.PI / 2;
   scene.add(wheel);
 
-  // река за мельницей
-  const river = new THREE.Mesh(
-    new THREE.PlaneGeometry(180, 10),
-    new THREE.MeshStandardMaterial({ color: '#4d9cc4', roughness: 0.25, metalness: 0.1 }),
-  );
+  // река за мельницей — анимированный водный шейдер (рябь, блики, туман)
+  const riverWaterMat = createWaterShader({ colorA: '#83cbe6', colorB: '#357a9f', fog: scene.fog as THREE.Fog });
+  const river = new THREE.Mesh(new THREE.PlaneGeometry(180, 14, 100, 10), riverWaterMat);
   river.rotation.x = -Math.PI / 2;
   river.position.set(0, 0.05, -39);
-  river.receiveShadow = true;
+  river.receiveShadow = false;
   scene.add(river);
 
   // --- колодец ---
@@ -1091,7 +1092,8 @@ export function initPastila3D() {
     ambient.update(dt, isNight(dayPhaseRef.value), player.x, player.z);
     weather.update(dt, player.x, player.z);
     audio.update(dt, { rain: weather.snapshot().amount, night: isNight(dayPhaseRef.value) });
-    wheel.rotation.x += dt * 1.4;
+    // водяное колесо: быстрее, когда мельница мелет зерно
+    wheel.rotation.x += dt * (millCycle.stage === 'grinding' ? 3.4 : 1.0);
     animateScene(dt);
     sun.target.position.set(player.x, 0, player.z);
     sun.position.set(player.x - 34, 48, player.z + 26);
@@ -1107,6 +1109,9 @@ export function initPastila3D() {
     root.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || (m as unknown as { isInstancedMesh?: boolean }).isInstancedMesh) return;
+      for (let p: THREE.Object3D | null = m; p && p !== root; p = p.parent) {
+        if (exclude.has(p)) return;
+      }
       if (exclude.has(m)) return;
       const mat = m.material as THREE.Material;
       if (!mat || Array.isArray(m.material)) return;
@@ -1150,6 +1155,21 @@ export function initPastila3D() {
   const staticExclude = new Set<THREE.Object3D>();
   for (const f of fx.fires) staticExclude.add(f);
   if (fx.dough) staticExclude.add(fx.dough);
+  if (fx.wash) {
+    staticExclude.add(fx.wash.water);
+    staticExclude.add(fx.wash.agitator);
+    staticExclude.add(fx.wash.foam);
+    for (const r of fx.wash.rings) staticExclude.add(r.mesh);
+    for (const s of fx.wash.splashes) staticExclude.add(s.mesh);
+  }
+  // динамические части станков с шейдерами не сливаем в статический батч
+  if (fx.millTopStone) staticExclude.add(fx.millTopStone);
+  if (fx.millGear) staticExclude.add(fx.millGear);
+  if (fx.millSieve) staticExclude.add(fx.millSieve);
+  if (fx.flourPile) staticExclude.add(fx.flourPile);
+  if (fx.millGrain) staticExclude.add(fx.millGrain.points);
+  if (fx.ovenLoaves) staticExclude.add(fx.ovenLoaves);
+  if (fx.ovenHeat) staticExclude.add(fx.ovenHeat.mesh);
   batchStatic(manufacture, staticExclude);
   batchStatic(mill, staticExclude);
   batchStatic(bakery, staticExclude);
@@ -1201,20 +1221,529 @@ export function initPastila3D() {
   }
   const steamTimers: Record<string, number> = {};
   const smokeTimers: Record<string, number> = {};
+
+  // --- механизм мойки яблок: бросок в корыто, вращение в воде, чистая пастила-сырьё ---
+  type WashPhase = 'hidden' | 'flying' | 'floating' | 'unloading';
+  interface WashAnimItem {
+    item: WashPoolItem;
+    phase: WashPhase;
+    time: number;
+    delay: number;
+    dur: number;
+    arc: number;
+    from: THREE.Vector3;
+    to: THREE.Vector3;
+    angle: number;
+    radius: number;
+    omega: number;
+    bob: number;
+    clean: boolean;
+  }
+  const washAnim = {
+    spawned: false,
+    time: 0,
+    foam: 0,
+    recipe: 'classic' as 'classic' | 'berry',
+    items: [] as WashAnimItem[],
+  };
+
+  function ensureWashItems() {
+    if (!fx.wash || washAnim.items.length) return;
+    for (const p of fx.wash.pool) {
+      washAnim.items.push({
+        item: p,
+        phase: 'hidden',
+        time: 0,
+        delay: 0,
+        dur: 0.45,
+        arc: 0.55,
+        from: new THREE.Vector3(),
+        to: new THREE.Vector3(),
+        angle: 0,
+        radius: 0.7,
+        omega: 1.8,
+        bob: 0,
+        clean: false,
+      });
+    }
+  }
+
+  function applyCleanVisual(a: WashAnimItem) {
+    const mat = a.item.bodyMat;
+    mat.metalness = a.clean ? 0.12 : 0;
+    mat.emissiveIntensity = a.clean ? 0.35 : 0;
+    if (a.item.kind === 'apple') {
+      mat.color.set(a.clean ? '#ef4a3d' : '#c62828');
+      mat.roughness = a.clean ? 0.22 : 0.58;
+      mat.emissive.set(a.clean ? '#3a0b09' : '#000000');
+    } else {
+      mat.color.set(a.clean ? '#f0438a' : '#ad1457');
+      mat.roughness = a.clean ? 0.22 : 0.55;
+      mat.emissive.set(a.clean ? '#2a0614' : '#000000');
+    }
+  }
+
+  function washThrowOrigin(W: WashFx, index: number, out: THREE.Vector3) {
+    const row = index % 2;
+    const row2 = Math.floor(index / 2);
+    out.set(
+      W.crate.x - 0.22 + row * 0.38 + (index % 3) * 0.04,
+      W.crate.y + 0.1 + row * 0.05,
+      W.crate.z - 0.16 + row2 * 0.26 + row * 0.08,
+    );
+    return out;
+  }
+
+  function washSplash(world: THREE.Vector3) {
+    const W = fx.wash;
+    if (!W) return;
+    for (const s of W.splashes) {
+      if (s.age < s.ttl) continue;
+      s.age = 0;
+      s.mesh.position.set(world.x - W.base.x, W.center.y + 0.013, world.z - W.base.z);
+      s.mesh.scale.setScalar(0.7);
+      s.mesh.visible = true;
+      s.mat.opacity = 0.85;
+      break;
+    }
+    for (let i = 0; i < 3; i++) {
+      emitPuff(world.x, W.center.y + 0.06, world.z, '#dff4ff', 1.25, 0.3, 0.42, 0.1, 0.012, 0.85);
+    }
+  }
+
+  function beginWash(instant: boolean, clean: boolean) {
+    const W = fx.wash;
+    if (!W) return;
+    ensureWashItems();
+    for (const a of washAnim.items) {
+      a.phase = 'hidden';
+      a.item.group.visible = false;
+    }
+    washAnim.spawned = true;
+    washAnim.time = 0;
+    washAnim.foam = 0;
+    washAnim.recipe = factoryCycle.recipe;
+    const recipe = factoryCycle.recipe;
+    const kinds: ('apple' | 'berry')[] =
+      recipe === 'berry' ? ['apple', 'apple', 'berry', 'berry'] : ['apple', 'apple', 'apple'];
+    const chosen: WashAnimItem[] = [];
+    const used = new Set<WashPoolItem>();
+    for (const kind of kinds) {
+      const a = washAnim.items.find((x) => x.item.kind === kind && !used.has(x.item));
+      if (a) {
+        used.add(a.item);
+        chosen.push(a);
+      }
+    }
+    const n = chosen.length;
+    const baseAngle = recipe === 'berry' ? 0.5 : 0.2;
+    chosen.forEach((a, i) => {
+      const angle = baseAngle + (i / Math.max(1, n)) * Math.PI * 2;
+      const radius = 0.5 + (i % 3) * 0.16;
+      a.angle = angle;
+      a.radius = radius;
+      a.omega = 1.7 + (i % 3) * 0.35;
+      a.bob = i * 1.9;
+      a.clean = clean;
+      a.to.set(
+        W.center.x + Math.cos(angle) * radius,
+        W.center.y + (a.item.kind === 'apple' ? 0.03 : 0.022),
+        W.center.z + Math.sin(angle) * radius,
+      );
+      washThrowOrigin(W, i, a.from);
+      a.delay = instant ? 0 : 0.06 + i * 0.1;
+      a.dur = instant ? 0.001 : 0.42 + (i % 2) * 0.05;
+      a.arc = 0.62 + (i % 2) * 0.1;
+      a.time = 0;
+      a.phase = instant ? 'floating' : 'flying';
+      a.item.group.visible = instant;
+      a.item.group.position.copy(instant ? a.to : a.from);
+      a.item.group.rotation.set(0, angle, 0);
+      a.item.group.scale.setScalar(1);
+      applyCleanVisual(a);
+    });
+  }
+
+  function markWashClean() {
+    let changed = false;
+    for (const a of washAnim.items) {
+      if (a.phase === 'hidden' || a.clean) continue;
+      a.clean = true;
+      applyCleanVisual(a);
+      changed = true;
+    }
+    const W = fx.wash;
+    if (changed && W) {
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        emitPuff(
+          W.center.x + Math.cos(ang) * 0.75,
+          W.center.y + 0.1,
+          W.center.z + Math.sin(ang) * 0.75,
+          '#f4fbff',
+          0.9,
+          0.25,
+          0.6,
+          0.07,
+          0.01,
+          0.75,
+        );
+      }
+    }
+  }
+
+  function beginWashUnload() {
+    const W = fx.wash;
+    if (!W || !washAnim.spawned) return;
+    let idx = 0;
+    for (const a of washAnim.items) {
+      if (a.phase !== 'floating' && a.phase !== 'flying') continue;
+      a.phase = 'unloading';
+      a.from.copy(a.item.group.position);
+      a.to.set(W.cauldron.x, W.cauldron.y, W.cauldron.z);
+      a.delay = idx * 0.08;
+      a.dur = 0.45;
+      a.arc = 0.7;
+      a.time = 0;
+      idx++;
+    }
+  }
+
+  function clearWashItems() {
+    for (const a of washAnim.items) {
+      a.phase = 'hidden';
+      a.clean = false;
+      a.time = 0;
+      applyCleanVisual(a);
+      a.item.group.visible = false;
+    }
+    washAnim.spawned = false;
+    washAnim.time = 0;
+    washAnim.foam = 0;
+  }
+
+  function updateWashFX(dt: number, t: number) {
+    const W = fx.wash;
+    if (!W) return;
+    const stage = factoryCycle.stage;
+    if (stage === 'washing') {
+      if (!washAnim.spawned) beginWash(false, false);
+    } else if (stage === 'washed') {
+      if (!washAnim.spawned) beginWash(true, true);
+      markWashClean();
+    } else if (stage === 'idle') {
+      if (washAnim.spawned) clearWashItems();
+    } else if (washAnim.spawned) {
+      beginWashUnload();
+    }
+
+    const washing = stage === 'washing';
+    const washed = stage === 'washed';
+    washAnim.time += dt;
+
+    // вода: рябь и лёгкое покачивание (водный шейдер + физический боб)
+    const wmat = W.water.material as THREE.Material;
+    const wu = (wmat as unknown as {
+      uniforms?: { uTime?: { value: number }; uAgitate?: { value: number }; uFogColor?: { value: THREE.Color } };
+    }).uniforms;
+    if (wu && wu.uTime && wu.uAgitate) {
+      wu.uTime.value = t;
+      wu.uAgitate.value = washing ? 1 : washed ? 0.4 : 0.12;
+      if (wu.uFogColor && scene.fog instanceof THREE.Fog) wu.uFogColor.value.copy(scene.fog.color);
+    } else {
+      const wm = wmat as THREE.MeshStandardMaterial;
+      if (washing) { wm.color.set('#58aed8'); wm.roughness = 0.12; }
+      else if (washed) { wm.color.set('#62b9e0'); wm.roughness = 0.16; }
+      else { wm.color.set('#4d9cc4'); wm.roughness = 0.18; }
+    }
+    if (washing) {
+      W.water.position.y = W.waterBaseY + Math.sin(t * 7.5) * 0.012;
+      W.water.scale.set(1 + Math.sin(t * 9) * 0.022, 1 + Math.cos(t * 7) * 0.014, 1);
+      W.water.rotation.z += dt * 1.5;
+    } else if (washed) {
+      W.water.position.y = W.waterBaseY + Math.sin(t * 2.2) * 0.004;
+      const s = 1 + Math.sin(t * 2.5) * 0.008;
+      W.water.scale.set(s, s, 1);
+      W.water.rotation.z += dt * 0.2;
+    } else {
+      W.water.position.y += (W.waterBaseY - W.water.position.y) * Math.min(1, dt * 6);
+      W.water.scale.set(1, 1, 1);
+      W.water.rotation.z += dt * 0.25;
+    }
+
+    // мешалка: при мойке опускается и вращается, в покое поднята
+    if (washing) {
+      W.agitator.position.y = W.waterBaseY + 0.02 + Math.sin(t * 8) * 0.055;
+      W.agitator.rotation.y += dt * 5.2;
+    } else {
+      W.agitator.position.y += (W.agitatorRestY - W.agitator.position.y) * Math.min(1, dt * 5);
+      W.agitator.rotation.y += dt * 0.3;
+    }
+
+    // пена и пузыри
+    const foamTarget = washing ? 1 : washed ? 0.55 : 0;
+    washAnim.foam += (foamTarget - washAnim.foam) * Math.min(1, dt * 6);
+    const foamLevel = washAnim.foam;
+    W.foam.visible = foamLevel > 0.03;
+    W.foamMat.opacity = 0.78 * foamLevel;
+    W.foam.rotation.y += dt * (washing ? 1.6 : 0.25);
+    for (const b of W.bubbles) {
+      const rad = b.radius + Math.sin(t * 2.4 + b.phase) * 0.06;
+      b.mesh.position.set(
+        Math.cos(b.angle) * rad,
+        Math.sin(t * 5 + b.phase) * 0.012,
+        Math.sin(b.angle) * rad,
+      );
+      const pulse = 0.72 + 0.28 * Math.sin(t * 6 + b.phase);
+      b.mesh.scale.setScalar(b.size * pulse * (0.55 + foamLevel * 0.45));
+    }
+
+    // круги на воде
+    W.rings.forEach((r, i) => {
+      if (washing) {
+        const k = (t * 1.15 + i * 0.5) % 1;
+        r.mesh.visible = true;
+        r.mesh.scale.setScalar(0.34 + k * 1.15);
+        r.mat.opacity = (1 - k) * 0.55;
+      } else if (washed) {
+        const k = (t * 0.45 + i * 0.5) % 1;
+        r.mesh.visible = true;
+        r.mesh.scale.setScalar(0.45 + k * 1.0);
+        r.mat.opacity = (1 - k) * 0.22;
+      } else {
+        r.mesh.visible = false;
+      }
+    });
+
+    // всплески от упавших плодов
+    for (const s of W.splashes) {
+      if (s.age >= s.ttl) {
+        s.mesh.visible = false;
+        continue;
+      }
+      s.age += dt;
+      if (s.age >= s.ttl) {
+        s.mesh.visible = false;
+        continue;
+      }
+      const k = s.age / s.ttl;
+      s.mesh.scale.setScalar(0.7 + k * 5.2);
+      s.mat.opacity = (1 - k) * 0.85;
+    }
+
+    // сами плоды
+    for (const a of washAnim.items) {
+      if (a.phase === 'hidden') {
+        a.item.group.visible = false;
+        continue;
+      }
+      a.time += dt;
+      if (a.phase === 'flying') {
+        if (a.time < a.delay) {
+          a.item.group.visible = false;
+          continue;
+        }
+        a.item.group.visible = true;
+        const u = Math.min(1, (a.time - a.delay) / a.dur);
+        a.item.group.position.lerpVectors(a.from, a.to, u);
+        a.item.group.position.y += a.arc * 4 * u * (1 - u);
+        a.item.group.rotation.x = u * Math.PI * 2.2;
+        a.item.group.rotation.z = u * Math.PI * 1.4;
+        a.item.group.rotation.y = a.angle + u * 2.2;
+        a.item.group.scale.setScalar(0.9 + 0.1 * Math.sin(Math.PI * u));
+        if (u >= 1) {
+          a.phase = 'floating';
+          a.item.group.position.copy(a.to);
+          a.item.group.rotation.set(0, a.angle, 0);
+          a.item.group.scale.setScalar(1);
+          a.time = 0;
+          a.radius = Math.hypot(a.to.x - W.center.x, a.to.z - W.center.z);
+          washSplash(a.to);
+        }
+      } else if (a.phase === 'floating') {
+        a.item.group.visible = true;
+        const swirl = washing ? 1 : 0.16;
+        a.angle += a.omega * swirl * dt;
+        const rad = a.radius + Math.sin(a.time * 1.6 + a.bob) * (washing ? 0.09 : 0.025);
+        const bobAmp = washing ? 0.045 : 0.018;
+        const bobSpd = washing ? 5.2 : 2.1;
+        const base = a.item.kind === 'apple' ? 0.03 : 0.022;
+        a.item.group.position.set(
+          W.center.x + Math.cos(a.angle) * rad,
+          W.center.y + base + Math.sin(a.time * bobSpd + a.bob) * bobAmp,
+          W.center.z + Math.sin(a.angle) * rad,
+        );
+        if (washing) {
+          a.item.group.rotation.x = Math.sin(a.time * 3.1 + a.bob) * 0.55;
+          a.item.group.rotation.z = Math.cos(a.time * 2.4 + a.bob) * 0.55;
+          a.item.group.rotation.y += dt * (1.2 + a.omega * 0.6);
+        } else {
+          const ease = Math.min(1, dt * 4);
+          a.item.group.rotation.x +=
+            (Math.sin(a.time * 1.1 + a.bob) * 0.16 - a.item.group.rotation.x) * ease;
+          a.item.group.rotation.z +=
+            (Math.cos(a.time * 0.9 + a.bob) * 0.16 - a.item.group.rotation.z) * ease;
+          a.item.group.rotation.y += dt * 0.25;
+        }
+      } else if (a.phase === 'unloading') {
+        if (a.time < a.delay) continue;
+        a.item.group.visible = true;
+        const u = Math.min(1, (a.time - a.delay) / a.dur);
+        a.item.group.position.lerpVectors(a.from, a.to, u);
+        a.item.group.position.y += a.arc * 4 * u * (1 - u);
+        a.item.group.rotation.x = u * Math.PI * 2;
+        a.item.group.rotation.z = u * Math.PI * 1.5;
+        a.item.group.scale.setScalar(1 - u * 0.25);
+        if (u >= 1) {
+          a.phase = 'hidden';
+          a.item.group.visible = false;
+          for (let i = 0; i < 2; i++) {
+            emitPuff(
+              W.cauldron.x,
+              W.cauldron.y + 0.1,
+              W.cauldron.z,
+              '#f2efe8',
+              1.1,
+              0.3,
+              0.7,
+              0.16,
+              0.55,
+              0.45,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  function washSnapshot() {
+    const W = fx.wash;
+    const active = washAnim.items.filter((a) => a.phase !== 'hidden');
+    const inWater = active.filter((a) => a.phase === 'floating');
+    const insideWater =
+      inWater.length > 0 &&
+      inWater.every((a) => {
+        const p = a.item.group.position;
+        if (!W) return false;
+        const d = Math.hypot(p.x - W.center.x, p.z - W.center.z);
+        return d <= 1.36 && Math.abs(p.y - (W.center.y + 0.03)) < 0.2;
+      });
+    return {
+      stage: factoryCycle.stage,
+      spawned: washAnim.spawned,
+      recipe: washAnim.recipe,
+      active: active.length,
+      flying: active.filter((a) => a.phase === 'flying').length,
+      inWater: inWater.length,
+      clean: inWater.filter((a) => a.clean).length,
+      unloading: active.filter((a) => a.phase === 'unloading').length,
+      apples: active.filter((a) => a.item.kind === 'apple').length,
+      berries: active.filter((a) => a.item.kind === 'berry').length,
+      insideWater,
+      foam: W ? W.foam.visible : false,
+      foamOpacity: W ? Number(W.foamMat.opacity.toFixed(2)) : 0,
+      agitatorY: W ? Number(W.agitator.position.y.toFixed(3)) : 0,
+      waterY: W ? Number(W.water.position.y.toFixed(3)) : 0,
+    };
+  }
   const steamActive: Record<string, () => boolean> = {
     stove: () => factoryCycle.stage === 'steaming',
     oven: () => bakeryCycle.stage === 'baking',
     mill: () => millCycle.stage === 'grinding',
   };
+  // --- анимация станков: жернова/шестерня/поток зерна/сито/мука, хлебы и марево печи ---
+  function updateStationFX(dt: number, t: number) {
+    const grinding = millCycle.stage === 'grinding';
+    const sifting = millCycle.stage === 'sifting';
+    // верхний жёрнов и шестерня вращаются при помоле
+    if (fx.millTopStone) {
+      fx.millTopStone.rotation.y += dt * (grinding ? 5.2 : 0.15);
+    }
+    if (fx.millGear) {
+      fx.millGear.rotation.z -= dt * (grinding ? 3.4 : 0.25);
+    }
+    // поток зерна из бункера
+    if (fx.millGrain) {
+      const mat = fx.millGrain.mat;
+      mat.uniforms.uTime.value = t;
+      const target = grinding ? 1 : 0;
+      const cur = mat.uniforms.uActive.value as number;
+      mat.uniforms.uActive.value = cur + (target - cur) * Math.min(1, dt * 8);
+      fx.millGrain.points.visible = (mat.uniforms.uActive.value as number) > 0.02;
+    }
+    // мучная горка подрастает при помоле
+    if (fx.flourPile) {
+      const target =
+        grinding ? 0.4 + millProgress(millCycle) * 0.6
+          : (millCycle.stage === 'ground' || millCycle.stage === 'sifting' || millCycle.stage === 'sifted') ? 1
+            : 0.4;
+      const s = fx.flourPile.scale.x + (target - fx.flourPile.scale.x) * Math.min(1, dt * 4);
+      fx.flourPile.scale.set(s, s, s);
+    }
+    // сито трясётся при просеве
+    if (fx.millSieve) {
+      const baseX = 2.6;
+      const baseZ = 1.6;
+      if (sifting) {
+        fx.millSieve.position.x = baseX + Math.sin(t * 34) * 0.05;
+        fx.millSieve.position.z = baseZ + Math.cos(t * 30) * 0.04;
+      } else {
+        fx.millSieve.position.x += (baseX - fx.millSieve.position.x) * Math.min(1, dt * 8);
+        fx.millSieve.position.z += (baseZ - fx.millSieve.position.z) * Math.min(1, dt * 8);
+      }
+    }
+    // хлебы в устье печи: появляются и «подходят» во время выпечки
+    if (fx.ovenLoaves) {
+      const baking = bakeryCycle.stage === 'baking';
+      const baked = bakeryCycle.stage === 'baked';
+      if (baking || baked) {
+        fx.ovenLoaves.visible = true;
+        const grow = baking ? 0.35 + bakeryProgress(bakeryCycle) * 0.65 : 1;
+        fx.ovenLoaves.scale.setScalar(grow);
+      } else {
+        fx.ovenLoaves.visible = false;
+      }
+    }
+    // марево над печью
+    if (fx.ovenHeat) {
+      const mat = fx.ovenHeat.mat;
+      mat.uniforms.uTime.value = t;
+      const target =
+        bakeryCycle.stage === 'baking' ? 0.85
+          : bakeryCycle.stage === 'baked' ? 0.35
+            : bakeryCycle.stage === 'kneaded' ? 0.12 : 0.04;
+      const cur = mat.uniforms.uOpacity.value as number;
+      mat.uniforms.uOpacity.value = cur + (target - cur) * Math.min(1, dt * 5);
+    }
+  }
+
   function animateScene(dt: number) {
     const t = performance.now() * 0.001;
-    // мерцание огня
+    updateWashFX(dt, t);
+    updateStationFX(dt, t);
+    // река: анимированный водный шейдер
+    riverWaterMat.uniforms.uTime.value = t;
+    riverWaterMat.uniforms.uAgitate.value = 0.08 + weather.snapshot().amount * 0.3;
+    if (scene.fog instanceof THREE.Fog) (riverWaterMat.uniforms.uFogColor.value as THREE.Color).copy(scene.fog.color);
+    // мерцание огня (процедурный шейдер пламени + связь с циклами)
     for (let i = 0; i < fx.fires.length; i++) {
       const f = fx.fires[i];
-      const fl = 0.78 + Math.sin(t * 11 + i * 1.7) * 0.16 + Math.sin(t * 23 + i) * 0.08;
-      f.scale.set(1, fl, 1);
-      const mat = f.material as THREE.MeshStandardMaterial;
-      if (mat && 'emissiveIntensity' in mat) mat.emissiveIntensity = 1.4 + Math.sin(t * 17 + i) * 0.5;
+      const kind = f.userData.fireKind as string | undefined;
+      let base = 1;
+      if (kind === 'oven') base = bakeryCycle.stage === 'baking' ? 1.7 : bakeryCycle.stage === 'baked' ? 1.15 : 0.7;
+      else if (kind === 'stove') base = factoryCycle.stage === 'steaming' ? 1.5 : 1.0;
+      const fl = 0.82 + Math.sin(t * 11 + i * 1.7) * 0.14 + Math.sin(t * 23 + i) * 0.08;
+      f.scale.set(1 + (fl - 1) * 0.15, 0.9 + fl * 0.18, 1 + (fl - 1) * 0.15);
+      const mat = f.material as THREE.Material;
+      const fu = (mat as unknown as {
+        uniforms?: { uTime?: { value: number }; uIntensity?: { value: number } };
+      }).uniforms;
+      if (fu && fu.uTime && fu.uIntensity) {
+        fu.uTime.value = t;
+        fu.uIntensity.value = base * fl;
+      } else if (mat && 'emissiveIntensity' in mat) {
+        (mat as THREE.MeshStandardMaterial).emissiveIntensity = 1.4 + Math.sin(t * 17 + i) * 0.5;
+      }
     }
     // тесто «дышит» при замесе
     if (fx.dough) {
@@ -1348,6 +1877,7 @@ export function initPastila3D() {
     worldHint: (id: string) => worldHandlers.get(id)?.hint() ?? '',
     useWorld,
     garden: () => garden.snapshot(),
+    gardenRipeTree: () => garden.ripeTree(),
     customers: () => customers.snapshot(),
     customerSpawn: (slot?: number) => {
       const c = customers.spawn(slot);
@@ -1376,6 +1906,34 @@ export function initPastila3D() {
     weather: () => weather.snapshot(),
     setRain: (on: boolean) => weather.setRain(on),
     audio: () => audio.snapshot(),
+    wash: () => washSnapshot(),
+    stationFx: () => {
+      const grain = fx.millGrain;
+      const heat = fx.ovenHeat;
+      const fireIntensity = (m?: THREE.Mesh) => {
+        const u = m && (m.material as unknown as { uniforms?: { uIntensity?: { value: number } } }).uniforms;
+        return u && u.uIntensity ? u.uIntensity.value : 0;
+      };
+      const ovenFire = fx.fires.find((f) => f.userData.fireKind === 'oven');
+      const stoveFire = fx.fires.find((f) => f.userData.fireKind === 'stove');
+      return {
+        millTopStoneRot: fx.millTopStone ? Number(fx.millTopStone.rotation.y.toFixed(3)) : 0,
+        millGearRot: fx.millGear ? Number(fx.millGear.rotation.z.toFixed(3)) : 0,
+        grainActive: grain ? Number((grain.mat.uniforms.uActive.value as number).toFixed(3)) : 0,
+        grainVisible: grain ? grain.points.visible : false,
+        flourScale: fx.flourPile ? Number(fx.flourPile.scale.x.toFixed(3)) : 0,
+        sieveX: fx.millSieve ? Number(fx.millSieve.position.x.toFixed(4)) : 0,
+        sieveZ: fx.millSieve ? Number(fx.millSieve.position.z.toFixed(4)) : 0,
+        ovenLoavesVisible: fx.ovenLoaves ? fx.ovenLoaves.visible : false,
+        ovenLoafScale: fx.ovenLoaves ? Number(fx.ovenLoaves.scale.x.toFixed(3)) : 0,
+        heatOpacity: heat ? Number((heat.mat.uniforms.uOpacity.value as number).toFixed(3)) : 0,
+        ovenFireIntensity: Number(fireIntensity(ovenFire).toFixed(3)),
+        stoveFireIntensity: Number(fireIntensity(stoveFire).toFixed(3)),
+        waterShader: !!(fx.wash && (fx.wash.water.material as unknown as { uniforms?: { uTime?: unknown } }).uniforms?.uTime),
+        riverShader: !!riverWaterMat.uniforms.uTime,
+        stage: { mill: millCycle.stage, bakery: bakeryCycle.stage, factory: factoryCycle.stage },
+      };
+    },
     sfx: (k: 'step' | 'ok' | 'err' | 'coin' | 'win', pos?: { x: number; y: number; z: number }) => audio.sfx(k, pos),
     renderInfo: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, dpr: renderer.getPixelRatio(), quality }),
     setQuality: (q: 'high' | 'low') => applyQuality(q),

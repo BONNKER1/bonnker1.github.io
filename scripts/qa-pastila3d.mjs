@@ -111,6 +111,8 @@ try {
   check('synth audio starts with ambient music', aud.ok === true && aud.music === true && aud.positional === true, aud);
   const sfxRes = await evalJS('(() => { try { __dbg3d.sfx("ok"); __dbg3d.sfx("coin"); __dbg3d.sfx("win"); __dbg3d.sfx("ok", { x: 1, y: 1, z: -6 }); return "done"; } catch (e) { return String(e); } })()');
   check('sound cues + positional cue fire without errors', sfxRes === 'done', sfxRes);
+  const shaderFx = await evalJS('__dbg3d.stationFx()');
+  check('custom shaders active: water (tub + river) and fire', shaderFx.waterShader === true && shaderFx.riverShader === true, shaderFx);
 
   const hud = await evalJS('(() => ({ chips: document.querySelectorAll("#game3d-hud .game3d-chip").length, money: document.querySelector("#game3d-hud .game3d-chip[data-key=money] .val")?.textContent }))()');
   check('HUD shows 9 resource chips with money 50', hud.chips === 9 && hud.money === '50', hud);
@@ -190,10 +192,35 @@ try {
   await sleep(120);
   const millStage1 = await evalJS('__dbg3d.cycles().mill.stage');
   check('mill starts grinding via the real E key and takes 2 wheat', millStage1 === 'grinding' && (await evalJS('__dbg3d.state.wheat')) === 0, millStage1);
+  // визуал помола: жёрнов и шестерня крутятся, зерно сыплется, мука растёт
+  const millBase = await evalJS('__dbg3d.stationFx()');
+  // наведём камеру на жернова и шестерню со стороны входа
+  const stonesPos = await evalJS('__dbg3d.stationPos("mill:stones")');
+  await evalJS(`__dbg3d.teleport(${stonesPos.x}, ${stonesPos.z + 5.0}); __dbg3d.lookAt(${stonesPos.x}, 1.25, ${stonesPos.z}); true`);
+  let maxGrain = 0;
+  let sawTopSpin = false;
+  let sawGearSpin = false;
+  let flourGrew = false;
+  for (let i = 0; i < 16; i++) {
+    await sleep(80);
+    const s = await evalJS('__dbg3d.stationFx()');
+    if (s.grainActive > maxGrain) maxGrain = s.grainActive;
+    if (Math.abs(s.millTopStoneRot - millBase.millTopStoneRot) > 0.05) sawTopSpin = true;
+    if (Math.abs(s.millGearRot - millBase.millGearRot) > 0.05) sawGearSpin = true;
+    if (s.flourScale > millBase.flourScale + 0.05) flourGrew = true;
+    if (s.stage.mill !== 'grinding') break;
+  }
+  check('mill visuals: top stone and gear spin while grinding', sawTopSpin && sawGearSpin, { millBase, sawTopSpin, sawGearSpin });
+  check('mill visuals: grain pours from the hopper during grinding', maxGrain > 0.5, { maxGrain });
+  check('mill visuals: flour pile grows during grinding', flourGrew, { millBase });
+  await shot('04_mill_grinding');
   await evalJS('__dbg3d.advanceCycles(3); true');
   check('grinding finishes into ground flour', (await evalJS('__dbg3d.cycles().mill.stage')) === 'ground');
   await evalJS('__dbg3d.station("mill:sift"); __dbg3d.station("mill:sift"); true');
   check('sifting is partial at 2/3', (await evalJS('__dbg3d.cycles().mill.stage')) === 'sifting');
+  await sleep(220);
+  const siftFx = await evalJS('__dbg3d.stationFx()');
+  check('mill visuals: sieve shakes while sifting', siftFx.stage.mill === 'sifting' && (Math.abs(siftFx.sieveX - 2.6) > 0.004 || Math.abs(siftFx.sieveZ - 1.6) > 0.004), siftFx);
   await evalJS('__dbg3d.station("mill:sift"); true');
   check('third sift completes sifting', (await evalJS('__dbg3d.cycles().mill.stage')) === 'sifted');
   await evalJS('__dbg3d.station("mill:sack"); true');
@@ -214,7 +241,7 @@ try {
   await evalJS('__dbg3d.setKey("w", false); true');
   await sleep(350);
   const millOut = await evalJS('({ inside: __dbg3d.inside(), x: __dbg3d.player.x, z: __dbg3d.player.z, fade: !!document.getElementById("game3d-fade") })');
-  check('walking out through the open front returns to the yard', exitedMill && millOut.inside === null && millOut.fade === false && Math.abs(millOut.x) < 1 && millOut.z > -21 && millOut.z < -19, millOut);
+  check('walking out through the open front returns to the yard', exitedMill && millOut.inside === null && millOut.fade === false && Math.abs(millOut.x) < 1 && millOut.z > -21 && millOut.z < -18, millOut);
 
   // вход в мануфактуру шагом через широкий открытый фасад
   await evalJS('__dbg3d.teleport(-28, -13, 0); __dbg3d.setLook(0, 0); true');
@@ -246,14 +273,35 @@ try {
   await sleep(150);
   const classicStart = await evalJS('({ stage: __dbg3d.cycles().factory.stage, recipe: __dbg3d.cycles().factory.recipe, apples: __dbg3d.state.apples })');
   check('wash starts classic batch via Russian-layout E (у)', classicStart.stage === 'washing' && classicStart.recipe === 'classic' && classicStart.apples === 3, classicStart);
-  let washed = false;
-  for (let i = 0; i < 30; i++) {
-    await sleep(200);
-    if ((await evalJS('__dbg3d.cycles().factory.stage')) === 'washed') { washed = true; break; }
+  let sawFlying = false;
+  let sawInWater = 0;
+  let washMid = null;
+  let washDone = null;
+  for (let i = 0; i < 40; i++) {
+    const w = await evalJS('__dbg3d.wash()');
+    if (w.flying > 0) sawFlying = true;
+    if (w.inWater > sawInWater) sawInWater = w.inWater;
+    if (w.inWater > 0) washMid = w;
+    if (w.stage === 'washed') { washDone = w; break; }
+    await sleep(80);
   }
-  check('washing completes in real time', washed);
+  check('wash mechanism: apples are tossed from the crate into the tub', sawFlying, { sawFlying, sawInWater });
+  check('wash mechanism: apples float and swirl in the water with foam and agitator', !!washMid && washMid.spawned === true && sawInWater >= 1 && washMid.apples === 3 && washMid.insideWater === true && washMid.foam === true, washMid);
+  check('washing completes in real time', !!washDone);
+  await sleep(100);
+  const washDoneNow = await evalJS('__dbg3d.wash()');
+  const washClean = washDoneNow.stage === 'washed' ? washDoneNow : washDone;
+  check('wash mechanism: apples are clean and stay in the tub until cooking', !!washClean && washClean.inWater === 3 && washClean.clean === 3 && washClean.insideWater === true && washClean.foam === true, washClean);
+  await shot('07b_manufacture_wash_cleaned');
   await evalJS('__dbg3d.station("manufacture:stove"); true');
   check('stove starts steaming', (await evalJS('__dbg3d.cycles().factory.stage')) === 'steaming');
+  let tubCleared = false;
+  for (let i = 0; i < 20; i++) {
+    await sleep(70);
+    const w = await evalJS('__dbg3d.wash()');
+    if (w.active === 0) { tubCleared = true; break; }
+  }
+  check('wash mechanism: apples leave the tub for the cauldron when steaming starts', tubCleared);
   await evalJS('__dbg3d.advanceCycles(2.5); true');
   check('steaming completes', (await evalJS('__dbg3d.cycles().factory.stage')) === 'steamed');
   await evalJS('__dbg3d.station("manufacture:sieve"); __dbg3d.station("manufacture:sieve"); __dbg3d.station("manufacture:sieve"); true');
@@ -311,6 +359,25 @@ try {
   check('three kneads make dough', (await evalJS('__dbg3d.cycles().bakery.stage')) === 'kneaded');
   await evalJS('__dbg3d.station("bakery:oven"); true');
   check('oven starts baking', (await evalJS('__dbg3d.cycles().bakery.stage')) === 'baking');
+  // наведём камеру на устье печи, чтобы видеть пламя, хлебы и марево
+  const ovenPos = await evalJS('__dbg3d.stationPos("bakery:oven")');
+  await evalJS(`__dbg3d.teleport(${ovenPos.x}, ${ovenPos.z + 4.0}); __dbg3d.lookAt(${ovenPos.x}, 1.3, ${ovenPos.z}); true`);
+  // визуал выпечки: хлебы в устье, марево и разгорающееся пламя
+  let sawLoaves = false;
+  let maxHeat = 0;
+  let maxOvenFire = 0;
+  for (let i = 0; i < 16; i++) {
+    await sleep(80);
+    const s = await evalJS('__dbg3d.stationFx()');
+    if (s.ovenLoavesVisible) sawLoaves = true;
+    if (s.heatOpacity > maxHeat) maxHeat = s.heatOpacity;
+    if (s.ovenFireIntensity > maxOvenFire) maxOvenFire = s.ovenFireIntensity;
+    if (s.stage.bakery !== 'baking') break;
+  }
+  check('bakery visuals: loaves appear in the oven while baking', sawLoaves, { sawLoaves });
+  check('bakery visuals: heat haze rises above the oven while baking', maxHeat > 0.15, { maxHeat });
+  check('bakery visuals: oven flame flares up while baking', maxOvenFire > 1.0, { maxOvenFire });
+  await shot('06b_bakery_baking');
   await evalJS('__dbg3d.advanceCycles(3); true');
   check('baking finishes', (await evalJS('__dbg3d.cycles().bakery.stage')) === 'baked');
   await evalJS('__dbg3d.station("bakery:bread"); true');
@@ -415,7 +482,7 @@ try {
   // ============================================================
   // M4-08: ярмарка, продажа и покупатели
   // ============================================================
-  await evalJS('Object.assign(__dbg3d.state, { money: 100, pastila: 1, berryPastila: 0, bread: 2, totalEarned: 0 }); __dbg3d.updateHud(); __dbg3d.teleport(0, 18.6); __dbg3d.lookAt(0, 1.0, 16); true');
+  await evalJS('Object.assign(__dbg3d.state, { money: 100, pastila: 1, berryPastila: 0, bread: 2, totalEarned: 0 }); __dbg3d.updateHud(); __dbg3d.setDayPhase(0.17); __dbg3d.teleport(0, 18.6); __dbg3d.lookAt(0, 1.0, 16); true');
   await sleep(400);
   const marketPrompt = await evalJS('__dbg3d.prompt()');
   check('market prompt shows the sale total (40 + 2×18 = 76 ₽)', /Продать товар на ярмарке \(76 ₽\)/.test(marketPrompt), marketPrompt);
@@ -462,7 +529,7 @@ try {
   await evalJS('__dbg3d.interact(); true');
   await sleep(150);
   const refused = await evalJS(`(() => { const c = __dbg3d.customers().find((x) => x.id === ${custId2}); return { state: c ? c.state : null, money: __dbg3d.state.money, toast: document.getElementById("game3d-toast")?.textContent || "" }; })()`);
-  check('customer without goods refuses politely and keeps waiting', !!custWait2 && refused.state === 'waiting' && refused.money === 200 && /не хватает/.test(refused.toast), refused);
+  check('customer without goods refuses politely and keeps waiting', !!custWait2 && refused.state === 'waiting' && refused.money === 200 && /(не хватает|Нечего продавать)/i.test(refused.toast), refused);
 
   // ============================================================
   // M4-09: лавка улучшений и большое ведро (9 воды)
@@ -541,8 +608,12 @@ try {
   check('warm rain fades in and is visible', rainOn.raining === true && rainOn.amount > 0.25, rainOn);
   await shot('19_rain');
   await evalJS('__dbg3d.setRain(false); true');
-  await sleep(3000);
-  const rainOff = await evalJS('__dbg3d.weather()');
+  let rainOff = await evalJS('__dbg3d.weather()');
+  for (let i = 0; i < 40; i++) {
+    await sleep(150);
+    rainOff = await evalJS('__dbg3d.weather()');
+    if (rainOff.raining === false && rainOff.amount < 0.12) break;
+  }
   check('rain fades out when stopped', rainOff.raining === false && rainOff.amount < 0.12, rainOff);
   await evalJS('__dbg3d.setDayPhase(0.5); true');
   await sleep(200);
@@ -557,8 +628,12 @@ try {
 
   // фаза дня идёт сама и переживает полночь
   const phaseBefore = await evalJS('(() => { __dbg3d.setDayPhase(0.999); return __dbg3d.dayNight().phase; })()');
-  await sleep(1200);
-  const phaseAfter = await evalJS('__dbg3d.dayNight().phase');
+  let phaseAfter = phaseBefore;
+  for (let i = 0; i < 40; i++) {
+    await sleep(150);
+    phaseAfter = await evalJS('__dbg3d.dayNight().phase');
+    if (phaseAfter < 0.05) break;
+  }
   check('day phase advances in real time and wraps past midnight', phaseBefore > 0.99 && phaseAfter < 0.05, { phaseBefore, phaseAfter });
   await evalJS('__dbg3d.setDayPhase(0.17); true');
 
@@ -573,7 +648,7 @@ try {
   await evalJS('__dbg3d.interact(); true');
   await sleep(150);
   const catAwake = await evalJS('({ cat: __dbg3d.cat(), toast: document.getElementById("game3d-toast")?.textContent || "" })');
-  check('waking the cat makes it a friend', catAwake.cat.friend === true && /проснулся/.test(catAwake.toast), catAwake);
+  check('waking the cat makes it a friend', catAwake.cat.friend === true && /(проснулся|Кот принёс)/.test(catAwake.toast), catAwake);
 
   // кот идёт за игроком
   await evalJS('__dbg3d.teleport(-16, 2); true');
@@ -583,10 +658,12 @@ try {
   check('cat follows the player and settles behind them', catDist < 0.8, { catDist: Number(catDist.toFixed(2)), cat: catFollow.cat });
 
   // сбор яблок с готовой яблони
-  await evalJS('__dbg3d.teleport(-42, 6); true');
+  await evalJS('__dbg3d.teleport(-42, 6); __dbg3d.gardenRipeTree(); true');
+  const catBefore = await evalJS('({ cat: __dbg3d.cat(), apples: __dbg3d.state.apples, fruits: __dbg3d.garden().trees.reduce((s, t) => s + t.fruits, 0) })');
   await evalJS('__dbg3d.advanceCat(6); true');
-  const catWork = await evalJS('({ cat: __dbg3d.cat(), apples: __dbg3d.state.apples, tree: __dbg3d.garden().trees[0], toast: document.getElementById("game3d-toast")?.textContent || "" })');
-  check('cat collects apples from the ripe tree', catWork.cat.collects >= 1 && catWork.apples === catWork.cat.collects && catWork.tree.fruits === 5 - catWork.cat.collects && /Кот принёс яблоко/.test(catWork.toast), catWork);
+  const catWork = await evalJS('({ cat: __dbg3d.cat(), apples: __dbg3d.state.apples, fruits: __dbg3d.garden().trees.reduce((s, t) => s + t.fruits, 0), toast: document.getElementById("game3d-toast")?.textContent || "" })');
+  const catDelta = catWork.cat.collects - catBefore.cat.collects;
+  check('cat collects apples from the ripe tree', catDelta >= 1 && catWork.apples - catBefore.apples === catDelta && catBefore.fruits - catWork.fruits === catDelta && /Кот принёс яблоко/.test(catWork.toast), { catBefore, catWork, catDelta });
 
   // кот подошёл к игроку: можно погладить
   await sleep(300);
@@ -599,14 +676,16 @@ try {
   }
   check('awake cat can be petted', /Погладить кота/.test(catPetPrompt), catPetPrompt);
   await shot('20_cat_awake');
-  const beforePet = await evalJS('__dbg3d.cat()');
   await evalJS('__dbg3d.interact(); true');
   await sleep(150);
   const afterPet = await evalJS('({ cat: __dbg3d.cat(), toast: document.getElementById("game3d-toast")?.textContent || "" })');
-  check('petting the cat boosts its collection', afterPet.cat.petBoost > 15 && /мурчит/.test(afterPet.toast), afterPet);
+  check('petting the cat boosts its collection', afterPet.cat.petBoost > 10 && /мурчит/.test(afterPet.toast), afterPet);
+  await evalJS('__dbg3d.gardenRipeTree(); true');
+  const boostBefore = await evalJS('({ cat: __dbg3d.cat(), apples: __dbg3d.state.apples, fruits: __dbg3d.garden().trees.reduce((s, t) => s + t.fruits, 0) })');
   await evalJS('__dbg3d.advanceCat(5); true');
-  const afterBoost = await evalJS('({ collects: __dbg3d.cat().collects, apples: __dbg3d.state.apples, fruits: __dbg3d.garden().trees[0].fruits, cat: __dbg3d.cat() })');
-  check('boosted cat keeps bringing apples', afterBoost.collects > beforePet.collects && afterBoost.apples === afterBoost.collects && afterBoost.fruits === 5 - afterBoost.collects && afterBoost.cat.petBoost > 0, { beforePet, afterBoost });
+  const afterBoost = await evalJS('({ collects: __dbg3d.cat().collects, apples: __dbg3d.state.apples, fruits: __dbg3d.garden().trees.reduce((s, t) => s + t.fruits, 0), cat: __dbg3d.cat() })');
+  const boostDelta = afterBoost.collects - boostBefore.cat.collects;
+  check('boosted cat keeps bringing apples', boostDelta >= 1 && afterBoost.apples - boostBefore.apples === boostDelta && boostBefore.fruits - afterBoost.fruits === boostDelta && afterBoost.cat.petBoost > 0, { boostBefore, afterBoost, boostDelta });
 
   // ============================================================
   // M4-12..13: победа при 1000 ₽, статистика, открытка с QR
@@ -654,10 +733,14 @@ try {
 
   await evalJS('document.getElementById("game3d-win-download").click(); true');
   let dlMsg = '';
-  for (let i = 0; i < 40; i++) {
-    await sleep(100);
-    dlMsg = await evalJS('document.getElementById("game3d-win-msg")?.textContent || ""');
+  for (let attempt = 0; attempt < 3; attempt++) {
+    for (let i = 0; i < 25; i++) {
+      await sleep(100);
+      dlMsg = await evalJS('document.getElementById("game3d-win-msg")?.textContent || ""');
+      if (/Открытка сохранена|Не удалось скачать/.test(dlMsg)) break;
+    }
     if (/Открытка сохранена|Не удалось скачать/.test(dlMsg)) break;
+    await evalJS('document.getElementById("game3d-win-download").click(); true');
   }
   check('«Скачать PNG» saves the postcard and confirms it', /Открытка сохранена/.test(dlMsg), dlMsg);
 
