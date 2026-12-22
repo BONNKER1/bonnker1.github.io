@@ -189,6 +189,10 @@ export function initPastila3D() {
     bakery: { x: 27, z: -22, w: 18, d: 12, wallH: 5.2, roofH: 4.0, wallColor: '#ffe3b8', roofColor: '#7c3b24' },
   } as const;
 
+  // общий контейнер статичных построек и ярмарки — батчим вместе ради меньшего числа draw calls
+  const decorGroup = new THREE.Group();
+  scene.add(decorGroup);
+
   function addBuilding(def: (typeof SIZES)[keyof typeof SIZES], name: string) {
     const { x, z, w, d, wallH, roofH, wallColor, roofColor } = def;
     const group = new THREE.Group();
@@ -229,7 +233,7 @@ export function initPastila3D() {
     threshold.receiveShadow = true;
     group.add(threshold);
 
-    scene.add(group);
+    decorGroup.add(group);
     // коллайдеры только по стенам: широкий фасад полностью открыт для входа
     addCollider(x, z - d / 2 + t / 2, w, t, name + '-back');
     addCollider(x - w / 2 + t / 2, z, t, d, name + '-left');
@@ -337,7 +341,7 @@ export function initPastila3D() {
     post.position.set(ox, 2.2, 0);
     well.add(post);
   }
-  scene.add(well);
+  decorGroup.add(well);
   well.userData.interact = 'Колодец';
   well.userData.world = 'well';
   registerWorld('well', {
@@ -375,7 +379,7 @@ export function initPastila3D() {
     g.add(hit);
     g.userData.interact = 'Ярмарка';
     g.userData.world = 'market';
-    scene.add(g);
+    decorGroup.add(g);
     addCollider(x, z, 6.6, 2.6, 'stall');
   }
   addStall(-8, 16, '#1f5b3c');
@@ -422,7 +426,7 @@ export function initPastila3D() {
   shop.add(shopHit);
   shop.userData.interact = 'Лавка улучшений';
   shop.userData.world = 'shop';
-  scene.add(shop);
+  decorGroup.add(shop);
   addCollider(14, 8, 5.6, 2.6, 'shop');
   registerWorld('shop', {
     hint: () => 'Лавка улучшений — купить улучшения',
@@ -460,7 +464,7 @@ export function initPastila3D() {
   const slabel = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 0.78), new THREE.MeshBasicMaterial({ map: stex }));
   slabel.position.set(1.25, 2.6, 0.09);
   signpost.add(slabel);
-  scene.add(signpost);
+  decorGroup.add(signpost);
 
   // --- сад, земляника, пшеница (интерактивные) ---
   const garden = buildGarden(scene, addCollider, registerWorld, state);
@@ -1171,9 +1175,8 @@ export function initPastila3D() {
   if (fx.ovenLoaves) staticExclude.add(fx.ovenLoaves);
   if (fx.ovenHeat) staticExclude.add(fx.ovenHeat.mesh);
   if (fx.knife) staticExclude.add(fx.knife);
-  batchStatic(manufacture, staticExclude);
-  batchStatic(mill, staticExclude);
-  batchStatic(bakery, staticExclude);
+  staticExclude.add(well);
+  batchStatic(decorGroup, staticExclude);
   for (const it of interiors.values()) batchStatic(it.group, staticExclude);
   // интерьеры освещены лампами — их меши не пишем в карту теней (меньше draw calls)
   for (const it of interiors.values()) {
