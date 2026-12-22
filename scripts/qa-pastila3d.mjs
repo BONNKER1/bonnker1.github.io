@@ -113,6 +113,16 @@ try {
   check('sound cues + positional cue fire without errors', sfxRes === 'done', sfxRes);
   const shaderFx = await evalJS('__dbg3d.stationFx()');
   check('custom shaders active: water (tub + river) and fire', shaderFx.waterShader === true && shaderFx.riverShader === true, shaderFx);
+  const photoShown = await evalJS('(() => { const b = document.getElementById("game3d-photo"); return !!b && !b.classList.contains("hidden"); })()');
+  check('photo button appears after start', photoShown === true, photoShown);
+  await evalJS('document.getElementById("game3d-photo").click(); true');
+  let photoMsg = '';
+  for (let i = 0; i < 12; i++) {
+    await sleep(60);
+    photoMsg = await evalJS('document.getElementById("game3d-toast")?.textContent || ""');
+    if (/Фото сохранено/.test(photoMsg)) break;
+  }
+  check('photo mode saves a PNG and confirms it', /Фото сохранено/.test(photoMsg), photoMsg);
 
   const hud = await evalJS('(() => ({ chips: document.querySelectorAll("#game3d-hud .game3d-chip").length, money: document.querySelector("#game3d-hud .game3d-chip[data-key=money] .val")?.textContent }))()');
   check('HUD shows 9 resource chips with money 50', hud.chips === 9 && hud.money === '50', hud);
@@ -218,9 +228,14 @@ try {
   check('grinding finishes into ground flour', (await evalJS('__dbg3d.cycles().mill.stage')) === 'ground');
   await evalJS('__dbg3d.station("mill:sift"); __dbg3d.station("mill:sift"); true');
   check('sifting is partial at 2/3', (await evalJS('__dbg3d.cycles().mill.stage')) === 'sifting');
-  await sleep(220);
-  const siftFx = await evalJS('__dbg3d.stationFx()');
-  check('mill visuals: sieve shakes while sifting', siftFx.stage.mill === 'sifting' && (Math.abs(siftFx.sieveX - 2.6) > 0.004 || Math.abs(siftFx.sieveZ - 1.6) > 0.004), siftFx);
+  let sawSieve = false;
+  let siftFx = null;
+  for (let i = 0; i < 14; i++) {
+    await sleep(50);
+    siftFx = await evalJS('__dbg3d.stationFx()');
+    if (siftFx.stage.mill === 'sifting' && (Math.abs(siftFx.sieveX - 2.6) > 0.004 || Math.abs(siftFx.sieveZ - 1.6) > 0.004)) { sawSieve = true; break; }
+  }
+  check('mill visuals: sieve shakes while sifting', sawSieve, siftFx);
   await evalJS('__dbg3d.station("mill:sift"); true');
   check('third sift completes sifting', (await evalJS('__dbg3d.cycles().mill.stage')) === 'sifted');
   await evalJS('__dbg3d.station("mill:sack"); true');

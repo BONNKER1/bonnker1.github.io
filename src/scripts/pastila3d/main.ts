@@ -51,6 +51,7 @@ export function initPastila3D() {
   const host = document.getElementById('game3d');
   const canvas = document.getElementById('game3d-canvas') as HTMLCanvasElement | null;
   const startBtn = document.getElementById('game3d-start') as HTMLButtonElement | null;
+  const photoBtn = document.getElementById('game3d-photo') as HTMLButtonElement | null;
   const hintEl = document.getElementById('game3d-hint');
   if (!host || !canvas) return;
 
@@ -99,7 +100,7 @@ export function initPastila3D() {
 
   canvas.setAttribute('tabindex', '0');
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -624,6 +625,7 @@ export function initPastila3D() {
     started = true;
     startBtn?.classList.add('hidden');
     document.getElementById('game3d-intro')?.classList.add('hidden');
+    photoBtn?.classList.remove('hidden');
     initAudio();
     setHint(isTouch ? 'Джойстик — слева, обзор — свайп справа' : 'WASD — идти, мышь — обзор, Shift — бег');
     if (!isTouch) requestLock();
@@ -1029,6 +1031,38 @@ export function initPastila3D() {
     setHint(isTouch ? 'Джойстик — слева, обзор — свайп справа, ✋ — действие' : 'WASD — идти, мышь — обзор, Shift — бег, E — действие');
     if (!isTouch) requestLock();
   }
+
+  // --- фотомомент: скрыть HUD и сохранить чистый 3D-кадр (M9-04) ---
+  function takePhoto() {
+    if (!started || cinematic.active || !canvas) return;
+    const cv = canvas;
+    const els: (HTMLElement | null)[] = [
+      document.getElementById('game3d-hud'),
+      document.querySelector('.game3d-top') as HTMLElement | null,
+      document.getElementById('game3d-prompt'),
+      document.getElementById('game3d-toast'),
+      document.getElementById('game3d-action'),
+      document.querySelector('.game3d-crosshair') as HTMLElement | null,
+      photoBtn,
+    ];
+    for (const el of els) if (el) el.style.visibility = 'hidden';
+    try {
+      renderer.render(scene, camera);
+      const url = cv.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'belevskaya-pastila-3d.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast('📷 Фото сохранено');
+    } catch {
+      showToast('Не удалось сделать фото');
+    } finally {
+      for (const el of els) if (el) el.style.visibility = '';
+    }
+  }
+  photoBtn?.addEventListener('click', takePhoto);
 
   winContinueBtn?.addEventListener('click', closeWin);
   winDownloadBtn?.addEventListener('click', async () => {

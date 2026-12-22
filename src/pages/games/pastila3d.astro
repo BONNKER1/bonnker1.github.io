@@ -42,6 +42,7 @@ const ogImage = site + '/og-pastila3d.png';
         <span id="game3d-hint" class="game3d-hint">Кликни «Войти во двор»</span>
       </div>
       <div id="game3d-hud" class="game3d-hud"></div>
+      <button id="game3d-photo" class="game3d-photo hidden" type="button" aria-label="Сделать фото" title="Фото">📷</button>
       <div id="game3d-intro" class="game3d-intro">
         <div class="game3d-intro-emblem" aria-hidden="true">
           <span class="emb-main">БЕЛЁВСКАЯ</span>
@@ -253,6 +254,32 @@ const ogImage = site + '/og-pastila3d.png';
     max-width: 48ch;
     font: 500 clamp(12px, 1.9vw, 15px) / 1.35 'Segoe UI', system-ui, sans-serif;
     color: #f3e6cc;
+  }
+  .game3d-photo {
+    position: absolute;
+    right: 14px;
+    top: 46px;
+    z-index: 15;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(226, 198, 117, 0.5);
+    background: rgba(25, 15, 8, 0.55);
+    color: #fff3d6;
+    font-size: 18px;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .game3d-photo:hover {
+    filter: brightness(1.15);
+  }
+  .game3d-photo:active {
+    transform: scale(0.94);
+  }
+  .game3d-photo.hidden {
+    display: none;
   }
   .game3d-prompt {
     position: absolute;
