@@ -72,6 +72,8 @@ export interface InteriorFX {
   // пекарня: хлебы в устье печи и марево над ней
   ovenLoaves?: THREE.Group;
   ovenHeat?: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial };
+  // мануфактура: нож нарезки (анимация резания)
+  knife?: THREE.Object3D;
 }
 
 const mat = (color: string, extra: THREE.MeshStandardMaterialParameters = {}) =>
@@ -436,6 +438,9 @@ export function buildInteriors(
     station('cut', 3.0, 1.4, 1.8, 4.8, 0.9, -2.8);
     const knife = box(g, 0.9, 0.05, 0.18, 4.6, 0.95, -2.8, mat('#d8d8d8', { metalness: 0.8, roughness: 0.2 }));
     knife.rotation.y = 0.6;
+    knife.userData.baseX = 4.6;
+    knife.userData.baseZ = -2.8;
+    fx.knife = knife;
     // мешки и бочка
     cyl(g, 0.8, 0.9, 1.4, -5.4, 0.7, -2.6, wood);
     const sack = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), mat('#d9b982'));

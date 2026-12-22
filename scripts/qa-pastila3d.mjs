@@ -310,7 +310,22 @@ try {
   check('drying starts on racks', (await evalJS('__dbg3d.cycles().factory.stage')) === 'drying');
   await evalJS('__dbg3d.advanceCycles(6.5); true');
   check('drying completes to dried sheets', (await evalJS('__dbg3d.cycles().factory.stage')) === 'dried');
-  await evalJS('__dbg3d.station("manufacture:cut"); __dbg3d.station("manufacture:cut"); __dbg3d.station("manufacture:cut"); true');
+  // визуал нарезки: нож рубит, пока идёт резка
+  const cutPos = await evalJS('__dbg3d.stationPos("manufacture:cut")');
+  await evalJS(`__dbg3d.teleport(${cutPos.x + 1.9}, ${cutPos.z + 2.6}); __dbg3d.lookAt(${cutPos.x}, ${cutPos.y}, ${cutPos.z}); true`);
+  await evalJS('__dbg3d.station("manufacture:cut"); true');
+  let maxKnifeZ = 0;
+  let sawKnifeMove = false;
+  const knifeBase = await evalJS('__dbg3d.stationFx()');
+  for (let i = 0; i < 10; i++) {
+    await sleep(60);
+    const s = await evalJS('__dbg3d.stationFx()');
+    if (s.knifeZ > maxKnifeZ) maxKnifeZ = s.knifeZ;
+    if (Math.abs(s.knifeX - knifeBase.knifeX) > 0.02) sawKnifeMove = true;
+  }
+  check('cutting: knife slices while cutting pastila', sawKnifeMove && maxKnifeZ > 0.1, { knifeBase, maxKnifeZ });
+  await shot('07c_manufacture_cutting');
+  await evalJS('__dbg3d.station("manufacture:cut"); __dbg3d.station("manufacture:cut"); true');
   const classicDone = await evalJS('({ stage: __dbg3d.cycles().factory.stage, pastila: __dbg3d.state.pastila, berry: __dbg3d.state.berryPastila })');
   check('cutting yields classic pastila', classicDone.stage === 'idle' && classicDone.pastila === 1 && classicDone.berry === 0, classicDone);
 

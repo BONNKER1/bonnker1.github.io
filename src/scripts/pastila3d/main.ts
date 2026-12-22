@@ -1170,6 +1170,7 @@ export function initPastila3D() {
   if (fx.millGrain) staticExclude.add(fx.millGrain.points);
   if (fx.ovenLoaves) staticExclude.add(fx.ovenLoaves);
   if (fx.ovenHeat) staticExclude.add(fx.ovenHeat.mesh);
+  if (fx.knife) staticExclude.add(fx.knife);
   batchStatic(manufacture, staticExclude);
   batchStatic(mill, staticExclude);
   batchStatic(bakery, staticExclude);
@@ -1221,6 +1222,8 @@ export function initPastila3D() {
   }
   const steamTimers: Record<string, number> = {};
   const smokeTimers: Record<string, number> = {};
+  const sparkTimers: Record<number, number> = {};
+  const sparkVec = new THREE.Vector3();
 
   // --- механизм мойки яблок: бросок в корыто, вращение в воде, чистая пастила-сырьё ---
   type WashPhase = 'hidden' | 'flying' | 'floating' | 'unloading';
@@ -1692,6 +1695,21 @@ export function initPastila3D() {
         fx.millSieve.position.z += (baseZ - fx.millSieve.position.z) * Math.min(1, dt * 8);
       }
     }
+    // нож нарезки: рубит пастилу, когда идёт резка
+    if (fx.knife) {
+      const cutting = factoryCycle.stage === 'cutting';
+      const kx = fx.knife.userData.baseX as number;
+      if (cutting) {
+        const slice = Math.abs(Math.sin(t * 9));
+        fx.knife.position.x = kx + Math.sin(t * 9) * 0.16;
+        fx.knife.rotation.z = slice * 0.55;
+        fx.knife.position.y = 0.95 + slice * 0.06;
+      } else {
+        fx.knife.position.x += (kx - fx.knife.position.x) * Math.min(1, dt * 8);
+        fx.knife.rotation.z += (0 - fx.knife.rotation.z) * Math.min(1, dt * 8);
+        fx.knife.position.y += (0.95 - fx.knife.position.y) * Math.min(1, dt * 8);
+      }
+    }
     // хлебы в устье печи: появляются и «подходят» во время выпечки
     if (fx.ovenLoaves) {
       const baking = bakeryCycle.stage === 'baking';
@@ -1743,6 +1761,22 @@ export function initPastila3D() {
         fu.uIntensity.value = base * fl;
       } else if (mat && 'emissiveIntensity' in mat) {
         (mat as THREE.MeshStandardMaterial).emissiveIntensity = 1.4 + Math.sin(t * 17 + i) * 0.5;
+      }
+    }
+    // искры от очагов
+    for (let i = 0; i < fx.fires.length; i++) {
+      const f = fx.fires[i];
+      const kind = f.userData.fireKind as string | undefined;
+      const active = kind === 'oven' ? bakeryCycle.stage === 'baking' : kind === 'stove' ? factoryCycle.stage === 'steaming' : false;
+      sparkTimers[i] = (sparkTimers[i] || 0) + dt;
+      const period = active ? 0.12 : 0.4;
+      if (sparkTimers[i] >= period) {
+        sparkTimers[i] = 0;
+        f.getWorldPosition(sparkVec);
+        const n = active ? 3 : 1;
+        for (let k = 0; k < n; k++) {
+          emitPuff(sparkVec.x + (Math.random() - 0.5) * 0.5, sparkVec.y + 0.15, sparkVec.z + (Math.random() - 0.5) * 0.2, '#ffb347', 2.4, 0.28, 0.5, 0.05, 0.008, 1.0);
+        }
       }
     }
     // тесто «дышит» при замесе
@@ -1927,6 +1961,8 @@ export function initPastila3D() {
         ovenLoavesVisible: fx.ovenLoaves ? fx.ovenLoaves.visible : false,
         ovenLoafScale: fx.ovenLoaves ? Number(fx.ovenLoaves.scale.x.toFixed(3)) : 0,
         heatOpacity: heat ? Number((heat.mat.uniforms.uOpacity.value as number).toFixed(3)) : 0,
+        knifeZ: fx.knife ? Number(fx.knife.rotation.z.toFixed(3)) : 0,
+        knifeX: fx.knife ? Number(fx.knife.position.x.toFixed(3)) : 0,
         ovenFireIntensity: Number(fireIntensity(ovenFire).toFixed(3)),
         stoveFireIntensity: Number(fireIntensity(stoveFire).toFixed(3)),
         waterShader: !!(fx.wash && (fx.wash.water.material as unknown as { uniforms?: { uTime?: unknown } }).uniforms?.uTime),
