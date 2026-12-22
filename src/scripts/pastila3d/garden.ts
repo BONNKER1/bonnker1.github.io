@@ -69,8 +69,10 @@ interface WheatObj {
   stage: WheatStage;
   moisture: number;
   timer: number;
-  stalks: THREE.Mesh[];
+  stalkInst: THREE.InstancedMesh;
   mat: THREE.MeshStandardMaterial;
+  offX: number[];
+  offZ: number[];
 }
 
 const TREE_CFG: Record<TreeStage, { trunkH: number; crownR: number; crownY: number }> = {
@@ -315,18 +317,21 @@ export function buildGarden(
       soil.receiveShadow = true;
       g.add(soil);
 
+      // стебли пшеницы — один InstancedMesh на грядку (меньше draw calls)
       const mat = new THREE.MeshStandardMaterial({ color: '#6fae44' });
-      const stalks: THREE.Mesh[] = [];
+      const offX: number[] = [];
+      const offZ: number[] = [];
       for (let dz = -1.2; dz <= 1.2001; dz += 0.8) {
         for (const dx of [-0.9, 0, 0.9]) {
-          const s = new THREE.Mesh(stalkGeo, mat);
-          s.position.set(dx, 0.5, dz);
-          s.castShadow = true;
-          s.visible = false;
-          g.add(s);
-          stalks.push(s);
+          offX.push(dx);
+          offZ.push(dz);
         }
       }
+      const stalkInst = new THREE.InstancedMesh(stalkGeo, mat, offX.length);
+      stalkInst.castShadow = true;
+      stalkInst.visible = false;
+      stalkInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      g.add(stalkInst);
 
       const hit = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.5, 3.2), roofHiddenMat);
       hit.position.set(0, 0.75, 0);
@@ -335,7 +340,7 @@ export function buildGarden(
       g.add(hit);
       scene.add(g);
 
-      const plot: WheatObj = { x: px, z: pz, stage: 0, moisture: 0, timer: 0, stalks, mat };
+      const plot: WheatObj = { x: px, z: pz, stage: 0, moisture: 0, timer: 0, stalkInst, mat, offX, offZ };
       plots.push(plot);
 
       register('plot:' + plotIndex, {
@@ -374,16 +379,23 @@ export function buildGarden(
     }
   }
 
+  const _wMat = new THREE.Matrix4();
+  const _wQuat = new THREE.Quaternion();
+  const _wPos = new THREE.Vector3();
+  const _wScale = new THREE.Vector3();
   function applyWheatVisual(p: WheatObj) {
     const h = WHEAT_HEIGHT[p.stage];
     p.mat.color.set(p.stage === 3 ? '#e0b84a' : p.stage === 2 ? '#7fb84c' : '#6fae44');
-    for (const s of p.stalks) {
-      s.visible = p.stage > 0;
-      if (p.stage > 0) {
-        s.scale.set(1, h, 1);
-        s.position.y = 0.12 + h / 2;
-      }
+    const inst = p.stalkInst;
+    inst.visible = p.stage > 0;
+    if (p.stage <= 0) return;
+    for (let i = 0; i < p.offX.length; i++) {
+      _wPos.set(p.offX[i], 0.12 + h / 2, p.offZ[i]);
+      _wScale.set(1, h, 1);
+      _wMat.compose(_wPos, _wQuat, _wScale);
+      inst.setMatrixAt(i, _wMat);
     }
+    inst.instanceMatrix.needsUpdate = true;
   }
 
   // ============================================================
