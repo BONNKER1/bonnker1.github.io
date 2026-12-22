@@ -581,6 +581,7 @@ export function initPastila3D() {
   function startGame() {
     started = true;
     startBtn?.classList.add('hidden');
+    document.getElementById('game3d-intro')?.classList.add('hidden');
     initAudio();
     setHint(isTouch ? 'Джойстик — слева, обзор — свайп справа' : 'WASD — идти, мышь — обзор, Shift — бег');
     if (!isTouch) requestLock();

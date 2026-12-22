@@ -42,6 +42,14 @@ const ogImage = site + '/og-pastila3d.png';
         <span id="game3d-hint" class="game3d-hint">Кликни «Войти во двор»</span>
       </div>
       <div id="game3d-hud" class="game3d-hud"></div>
+      <div id="game3d-intro" class="game3d-intro">
+        <div class="game3d-intro-emblem" aria-hidden="true">
+          <span class="emb-main">БЕЛЁВСКАЯ</span>
+          <span class="emb-sub">ПАСТИЛЬНАЯ МАНУФАКТУРА</span>
+        </div>
+        <h1 class="game3d-intro-title">Пастила 3D</h1>
+        <p class="game3d-intro-sub">Вырасти антоновку, свари пастилу по рецепту 1888 года и стань пастильным магнатом Белёва.</p>
+      </div>
       <button id="game3d-start" class="game3d-start" type="button">Войти во двор</button>
       <div id="game3d-prompt" class="game3d-prompt"></div>
       <div id="game3d-toast" class="game3d-toast"></div>
@@ -197,6 +205,54 @@ const ogImage = site + '/og-pastila3d.png';
   }
   .game3d-start.hidden {
     display: none;
+  }
+  .game3d-intro {
+    position: absolute;
+    left: 50%;
+    top: clamp(56px, 11vh, 120px);
+    transform: translateX(-50%);
+    z-index: 24;
+    width: min(640px, 94vw);
+    padding: 14px 22px 16px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, rgba(24, 16, 9, 0.74), rgba(24, 16, 9, 0.52));
+    border: 1px solid rgba(226, 198, 117, 0.35);
+    box-shadow: 0 14px 38px rgba(0, 0, 0, 0.35);
+    text-align: center;
+    pointer-events: none;
+    box-sizing: border-box;
+    transition: opacity 0.35s ease;
+  }
+  .game3d-intro.hidden {
+    display: none;
+  }
+  .game3d-intro-emblem {
+    display: grid;
+    gap: 3px;
+    justify-items: center;
+  }
+  .game3d-intro-emblem .emb-main {
+    font: 700 15px/1 Georgia, serif;
+    letter-spacing: 0.14em;
+    color: #f0d488;
+  }
+  .game3d-intro-emblem .emb-sub {
+    font: 600 9px/1 Georgia, serif;
+    letter-spacing: 0.22em;
+    color: #e9c97f;
+    opacity: 0.85;
+  }
+  .game3d-intro-title {
+    margin: 9px 0 4px;
+    font: 700 clamp(26px, 5vw, 44px) / 1.02 Georgia, serif;
+    color: #fff3d6;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  }
+  .game3d-intro-sub {
+    margin: 0 auto;
+    max-width: 48ch;
+    font: 500 clamp(12px, 1.9vw, 15px) / 1.35 'Segoe UI', system-ui, sans-serif;
+    color: #f3e6cc;
   }
   .game3d-prompt {
     position: absolute;
