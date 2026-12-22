@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="СМИК ПРИНТ — баннеры, наклейки, таблички, холсты, постеры, плоттерная и лазерная резка, планшетная печать в Новосибирске. Самовывоз: ул. Титова, 1. Цены по запросу.">
+<title>СМИК ПРИНТ — печать и рекламные изделия в Новосибирске</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111827'/%3E%3Ccircle cx='11' cy='11' r='5' fill='%23ffd21f'/%3E%3Ccircle cx='21' cy='11' r='5' fill='%23ef3d61'/%3E%3Ccircle cx='11' cy='21' r='5' fill='%23155eef'/%3E%3Ccircle cx='21' cy='21' r='5' fill='%2311ad83'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+
+<a class="skip" href="#main">Перейти к содержанию</a>
+
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="#top">
+      <span class="mark" aria-hidden="true">CMYK</span>
+      <span class="brand-name">СМИК ПРИНТ</span>
+    </a>
+    <nav class="nav" aria-label="Основная навигация">
+      <a href="#catalog">Каталог</a>
+      <a href="#calc">Расчёт</a>
+      <a href="#cart">Корзина<span class="badge" id="cartBadge" hidden>0</span></a>
+      <a href="#about">О нас</a>
+      <a href="#contacts">Контакты</a>
+    </nav>
+    <div class="bar-contacts">
+      <a class="phone" href="tel:+79529028171">+7 952 902-81-71</a>
+      <a class="tg" href="https://t.me/CMYKPRINTNSK" target="_blank" rel="noopener">Telegram</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ШАПКА -->
+<section class="hero" id="top">
+  <img class="hero-bg" src="img/planchet-print.jpg" alt="" aria-hidden="true" fetchpriority="high">
+  <div class="hero-shade" aria-hidden="true"></div>
+  <div class="wrap hero-grid">
+    <div class="hero-text">
+      <p class="kicker">Новосибирск · ул. Титова, 1 · самовывоз</p>
+      <h1>Печать и рекламные изделия по вашим размерам</h1>
+      <p class="lead">Баннеры, наклейки, таблички, холсты, постеры, плоттерная и лазерная резка, планшетная печать. Посчитайте площадь, соберите заявку и отправьте её в Telegram — цену назовём по запросу.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="#catalog">Выбрать изделие</a>
+        <a class="btn btn-ghost" href="#calc">Посчитать площадь</a>
+      </div>
+      <p class="hero-note">Цены — по запросу. Способ оплаты согласуется при заказе.</p>
+    </div>
+    <div class="hero-card">
+      <h2 class="hero-card-title">Как это работает</h2>
+      <ul class="checks">
+        <li>Выберите изделие, материал и обработку</li>
+        <li>Введите ширину, высоту и количество — получите площадь в м²</li>
+        <li>Соберите несколько позиций в одной заявке</li>
+        <li>Отправьте черновик в Telegram, макет прикрепите в чате</li>
+      </ul>
+      <p class="hero-card-note">Иллюстрации на сайте созданы с помощью ИИ и не являются фотографиями реальных заказов.</p>
+    </div>
+  </div>
+</section>
+
+<!-- КАТАЛОГ -->
+<section class="section gray" id="catalog">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <p class="kicker kicker-dark">Каталог</p>
+        <h2>Услуги и изделия</h2>
+        <p class="sub">Цена по запросу и зависит от размера, тиража, материала и обработки. Нажмите на изображение, чтобы рассмотреть его крупно.</p>
+      </div>
+      <div class="filters" role="group" aria-label="Фильтр каталога">
+        <button type="button" class="chip is-active" id="filterAll" aria-pressed="true">Все <span id="countAll">10</span></button>
+        <button type="button" class="chip" id="filterFav" aria-pressed="false">Только избранное <span id="countFav">0</span></button>
+      </div>
+    </div>
+
+    <div class="cards" id="cards">
+
+      <article class="card" data-service="banner">
+        <figure class="media">
+          <button type="button" class="zoom" data-full="img/banner.jpg" data-alt="Иллюстрация: баннер с люверсами на ограждении">
+            <img src="img/banner.jpg" alt="Баннер с люверсами, закреплённый на ограждении. Иллюстрация продукции, создана с помощью ИИ" loading="lazy" width="900" height="1600">
+          </button>
+          <figcaption>Иллюстрации продукции, созданные с помощью ИИ</figcaption>
+        </figure>
+        <div class="card-body">
+          <div class="card-top">
+            <h3>Баннеры</h3>
+            <button type="button" class="fav" data-fav="banner" aria-pressed="false" aria-label="Добавить «Баннеры» в избранное" title="В избранное">♡</button>
+          </div>
+          <p>Рекламные баннеры для улицы, витрин и мероприятий. Размеры — под задачу.</p>
+          <p class="price">Цена по запросу</p>
+          <div class="card-actions">
+            <button type="button" class="btn btn-blue choose" data-service="banner">Выбрать</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-service="stickers">
+        <figure class="media">
+          <button type="button" class="zoom" data-full="img/nakleyki.jpg" data-alt="Иллюстрация: набор самоклеящихся наклеек">
+            <img src="img/nakleyki.jpg" alt="Набор самоклеящихся наклеек разной формы на столе. Иллюстрация продукции, создана с помощью ИИ" loading="lazy" width="900" height="1600">
+          </button>
+          <figcaption>Иллюстрации продукции, созданные с помощью ИИ</figcaption>
+        </figure>
+        <div class="card-body">
+          <div class="card-top">
+            <h3>Наклейки</h3>
+            <button type="button" class="fav" data-fav="stickers" aria-pressed="false" aria-label="Добавить «Наклейки» в избранное" title="В избранное">♡</button>
+          </div>
+          <p>Печать наклеек: разные размеры, формы и материалы.</p>
+          <p class="price">Цена по запросу</p>
+          <div class="card-actions">
+            <button type="button" class="btn btn-blue choose" data-service="stickers">Выбрать</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-service="stickers-lam">
+        <figure class="media">
+          <button type="button" class="zoom" data-full="img/nakleyki-lam.jpg" data-alt="Иллюстрация: ламинированные наклейки и рулон плёнки">
+            <img src="img/nakleyki-lam.jpg" alt="Глянцевые ламинированные наклейки и рулон защитной плёнки. Иллюстрация продукции, создана с помощью ИИ" loading="lazy" width="900" height="1600">
+          </button>
+          <figcaption>Иллюстрации продукции, созданные с помощью ИИ</figcaption>
+        </figure>
+        <div class="card-body">
+          <div class="card-top">
+            <h3>Наклейки с ламинацией</h3>
+            <button type="button" class="fav" data-fav="stickers-lam" aria-pressed="false" aria-label="Добавить «Наклейки с ламинацией» в избранное" title="В избранное">♡</button>
+          </div>
+          <p>Защитная плёнка поверх печати: глянец или мат, под задачу использования.</p>
+          <p class="price">Цена по запросу</p>
+          <div class="card-actions">
+            <button type="button" class="btn btn-blue choose" data-service="stickers-lam">Выбрать</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-service="pvh">
+        <figure class="media">
+          <button type="button" class="zoom" data-full="img/nakleyki-pvh.jpg" data-alt="Иллюстрация: печать на жёстком листе ПВХ">
+            <img src="img/nakleyki-pvh.jpg" alt="Печатный жёсткий лист ПВХ на раскройном коврике рядом с инструментом. Иллюстрация продукции, создана с помощью ИИ" loading="lazy" width="900" height="1600">
+          </button>
+          <figcaption>Иллюстрации продукции, созданные с помощью ИИ</figcaption>
+        </figure>
+        <div class="card-body">
+          <div class="card-top">
+            <h3>Наклейки на ПВХ</h3>
+            <button type="button" class="fav" data-fav="pvh" aria-pressed="false" aria-label="Добавить «Наклейки на ПВХ» в избранное" title="В избранное">♡</button>
+          </div>
+          <p>Печать с накаткой на пластик: жёсткие основы для табличек и рекламы.</p>
+          <p class="price">Цена по запросу</p>
+          <div class="card-actions">
+            <button type="button" class="btn btn-blue choose" data-service="pvh">Выбрать</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-service="signs">
+        <figure class="media">
+          <button type="button" class="zoom" data-full="img/tablichki.jpg" data-alt="Иллюстрация: табличка на стене">
+            <img src="img/tablichki.jpg" alt="Печатное полотно в раме, закреплённое на стене. Иллюстрация продукции, создана с помощью ИИ" loading="lazy" width="900" height="1600">
+          </button>
+          <figcaption>Иллюстрации продукции, созданные с помощью ИИ</figcaption>
+        </figure>
+        <div class="card-body">
+          <div class="card-top">
+            <h3>Таблички</h3>
+            <button type="button" class="fav" data-fav="signs" aria-pressed="false" aria-label="Добавить «Таблички» в избранное" title="В избранное">♡</button>
+          </div>
+          <p>Таблички и плашки под нужный размер, материал и способ крепления.</p>
+          <p class="price">Цена по запросу</p>
+          <div class="card-actions">
+            <button type="button" class="btn btn-blue choose" data-service="signs">Выбрать</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-service="canvas">
+        <figure class="media">
+          <button type="button" class="zoom" data-full="img/holst.jpg" data-alt="Иллюстрация: холст на подрамнике">
+            <img src="img/holst.jpg" alt="Холст с изображением пейзажа на деревянном столе мастерской. Иллюстрация продукции, создана с помощью ИИ" loading="lazy" width="900" height="1600">
+          </button>
+          <figcaption>Иллюстрации продукции, созданные с помощью ИИ</figcaption>
+        </figure>
+        <div class="card-body">
+          <div class="card-top">
+            <h3>Холсты</h3>
+            <button type="button" class="fav" data-fav="canvas" aria-pressed="false" aria-label="Добавить «Холсты» в избранное" title="В избранное">♡</button>
+          </div>
+          <p>Печать на холсте: на подрамнике или без него, размер — под задачу.</p>
+          <p class="price">Цена по запросу</p>
+          <div class="card-actions">
+            <button type="button" class="btn btn-blue choose" data-service="canvas">Выбрать</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-service="posters">
+        <figure class="media">
+          <button type="button" class="zoom" data-full="img/postery.jpg" data-alt="Иллюстрация: печатный постер в мастерской">
+            <img src="img/postery.jpg" alt="Печатный постер на раскройном столе мастерской рядом с инструментом. Иллюстрация продукции, создана с помощью ИИ" loading="lazy" width="900" height="1600">
+          </button>
+          <figcaption>Иллюстрации продукции, созданные с помощью ИИ</figcaption>
+        </figure>
+        <div class="card-body">
+          <div class="card-top">
+            <h3>Постеры</h3>
+            <button type="button" class="fav" data-fav="posters" aria-pressed="false" aria-label="Добавить «Постеры» в избранное" title="В избранное">♡</button>
+          </div>
+          <p>Печать постеров и больших изображений на бумаге или плёнке.</p>
+          <p class="price">Цена по запросу</p>
+          <div class="card-actions">
+            <button type="button" class="btn btn-blue choose" data-service="posters">Выбрать</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-service="plotter">
+        <div class="media media-empty" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 52 40 24"/><path d="M34 18l12-12 12 12-12 12z"/><circle cx="16" cy="48" r="4"/></svg>
+        </div>
+        <div class="card-body">
+          <div class="card-top">
+            <h3>Плоттерная резка</h3>
+            <button type="button" class="fav" data-fav="plotter" aria-pressed="false" aria-label="Добавить «Плоттерная резка» в избранное" title="В избранное">♡</button>
+          </div>
+          <p>Контурная резка по готовому макету: плёнка, бумага и другие материалы.</p>
+          <p class="price">Цена по запросу</p>
+          <div class="card-actions">
+            <button type="button" class="btn btn-blue choose" data-service="plotter">Выбрать</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-service="laser">
+        <figure class="media">
+          <button type="button" class="zoom" data-full="img/laser.jpg" data-alt="Иллюстрация: лазерная резка фанеры">
+            <img src="img/laser.jpg" alt="Лазерный станок режет узор на листе фанеры. Иллюстрация продукции, создана с помощью ИИ" loading="lazy" width="900" height="1600">
+          </button>
+          <figcaption>Иллюстрации продукции, созданные с помощью ИИ</figcaption>
+        </figure>
+        <div class="card-body">
+          <div class="card-top">
+            <h3>Лазерная резка</h3>
+            <button type="button" class="fav" data-fav="laser" aria-pressed="false" aria-label="Добавить «Лазерная резка» в избранное" title="В избранное">♡</button>
+          </div>
+          <p>Резка и гравировка по фанере, акрилу и другим материалам.</p>
+          <p class="price">Цена по запросу</p>
+          <div class="card-actions">
+            <button type="button" class="btn btn-blue choose" data-service="laser">Выбрать</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-service="flatbed">
+        <figure class="media">
+          <button type="button" class="zoom" data-full="img/planchet-print.jpg" data-alt="Иллюстрация: печатная мастерская">
+            <img src="img/planchet-print.jpg" alt="Печатная мастерская с широкоформатными принтерами и отпечатанным постером. Иллюстрация продукции, создана с помощью ИИ" loading="lazy" width="900" height="1600">
+          </button>
+          <figcaption>Иллюстрации продукции, созданные с помощью ИИ</figcaption>
+        </figure>
+        <div class="card-body">
+          <div class="card-top">
+            <h3>Планшетная печать</h3>
+            <button type="button" class="fav" data-fav="flatbed" aria-pressed="false" aria-label="Добавить «Планшетная печать» в избранное" title="В избранное">♡</button>
+          </div>
+          <p>Печать по жёстким материалам: ПВХ, акрил, картон, дерево и другое.</p>
+          <p class="price">Цена по запросу</p>
+          <div class="card-actions">
+            <button type="button" class="btn btn-blue choose" data-service="flatbed">Выбрать</button>
+          </div>
+        </div>
+      </article>
+
+    </div>
+
+    <p class="empty-filter" id="emptyFilter" hidden>В избранном пока ничего нет. Нажмите ♡ на карточке, чтобы добавить услугу.</p>
+    <p class="ai-note">Все изображения на сайте — иллюстрации продукции, созданные с помощью ИИ. Они не являются фотографиями реальных заказов.</p>
+  </div>
+</section>
+
+<!-- РАСЧЁТ -->
+<section class="section" id="calc">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <p class="kicker kicker-dark">Расчёт</p>
+        <h2>Параметры изделия</h2>
+        <p class="sub">Введите ширину, высоту и количество — покажем площадь в м². Это расчёт площади, а не стоимости: цену назовём по запросу.</p>
+      </div>
+    </div>
+
+    <form class="config" id="configForm" novalidate>
+      <div class="config-grid">
+
+        <div class="field field-full">
+          <label for="service">Изделие</label>
+          <select id="service" name="service">
+            <option value="banner">Баннеры</option>
+            <option value="stickers">Наклейки</option>
+            <option value="stickers-lam">Наклейки с ламинацией</option>
+            <option value="pvh">Наклейки на ПВХ</option>
+            <option value="signs">Таблички</option>
+            <option value="canvas">Холсты</option>
+            <option value="posters">Постеры</option>
+            <option value="plotter">Плоттерная резка</option>
+            <option value="laser">Лазерная резка</option>
+            <option value="flatbed">Планшетная печать</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="width">Ширина, м</label>
+          <input id="width" name="width" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="например, 3" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="height">Высота, м</label>
+          <input id="height" name="height" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="например, 2" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="qty">Количество, шт</label>
+          <input id="qty" name="qty" type="number" inputmode="numeric" min="1" step="1" value="1" autocomplete="off">
+        </div>
+
+        <div class="area-box" id="areaBox" aria-live="polite">
+          <span class="area-label">Общая площадь</span>
+          <strong class="area-value" id="areaTotal">—</strong>
+          <span class="area-sub" id="areaEach">Введите размеры, чтобы увидеть площадь</span>
+          <span class="area-hint">Площадь нужна для подбора материала. Стоимость считаем вручную — цена по запросу.</span>
+        </div>
+
+        <div class="field">
+          <label for="material">Материал</label>
+          <select id="material" name="material"></select>
+        </div>
+
+        <div class="field">
+          <span class="label-text" id="processingLabel">Обработка</span>
+          <div class="checks-group" id="processing" role="group" aria-labelledby="processingLabel"></div>
+        </div>
+
+        <div class="field field-full urgent-row">
+          <label class="inline">
+            <input type="checkbox" id="urgent" name="urgent">
+            <span>Срочно</span>
+          </label>
+          <div class="field due-field">
+            <label for="due">Желаемый срок</label>
+            <input id="due" name="due" type="date" autocomplete="off">
+          </div>
+          <p class="note">Дата — это ваше пожелание. Мы свяжемся, согласуем реальные сроки и не обещаем изготовить именно к этому числу.</p>
+        </div>
+
+        <div class="field field-full">
+          <label for="itemComment">Комментарий к позиции</label>
+          <textarea id="itemComment" name="itemComment" rows="3" placeholder="Например: нужен макет, особые цвета, размеры в мм"></textarea>
+        </div>
+
+      </div>
+
+      <div class="config-actions">
+        <button type="submit" class="btn btn-blue" id="addToCart">Добавить в корзину</button>
+        <button type="button" class="btn btn-outline" id="resetConfig">Сбросить</button>
+        <p class="form-msg" id="configMsg" role="status"></p>
+      </div>
+    </form>
+  </div>
+</section>
+
+<!-- КОРЗИНА -->
+<section class="section gray" id="cart">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <p class="kicker kicker-dark">Заявка</p>
+        <h2>Корзина</h2>
+        <p class="sub">Несколько позиций в одной заявке: количество можно менять, позицию — удалить или отредактировать. Состав сохраняется на этом устройстве после перезагрузки.</p>
+      </div>
+      <div class="cart-summary" id="cartSummary" aria-live="polite" hidden>
+        <span id="cartCount">0 позиций</span>
+        <span id="cartArea">0 м²</span>
+      </div>
+    </div>
+
+    <div class="cart-list" id="cartList"></div>
+
+    <div class="cart-empty" id="cartEmpty">
+      <p>Корзина пуста. Выберите изделие в каталоге или заполните расчёт выше.</p>
+      <a class="btn btn-outline" href="#catalog">Перейти в каталог</a>
+    </div>
+
+    <div class="cart-tools" id="cartTools" hidden>
+      <div class="tool-row">
+        <button type="button" class="btn btn-outline" id="repeatRequest">Повторить заявку</button>
+        <button type="button" class="btn btn-outline" id="clearCart">Очистить корзину</button>
+      </div>
+      <p class="note" id="repeatHint" hidden>Последняя подготовленная заявка восстановлена.</p>
+
+      <div class="field field-full">
+        <label for="orderComment">Комментарий к заявке</label>
+        <textarea id="orderComment" rows="3" placeholder="Общий комментарий: сроки, макет, вопросы"></textarea>
+      </div>
+
+      <div class="contact-row">
+        <div class="field">
+          <label for="customerName">Как к вам обращаться</label>
+          <input id="customerName" type="text" autocomplete="name" placeholder="Имя">
+        </div>
+        <div class="field">
+          <label for="customerPhone">Телефон</label>
+          <input id="customerPhone" type="tel" autocomplete="tel" placeholder="+7 900 000-00-00">
+        </div>
+      </div>
+
+      <div class="send-row">
+        <button type="button" class="btn btn-primary" id="sendTelegram">Отправить заявку в Telegram</button>
+        <button type="button" class="btn btn-outline" id="copyRequest">Скопировать текст заявки</button>
+      </div>
+      <p class="note">Откроется Telegram с черновиком сообщения — нажмите «Отправить». Макет или фотографию прикрепите в чате сами. Если черновик не подставился, скопируйте текст кнопкой выше и вставьте в чат.</p>
+
+      <div class="field field-full">
+        <label for="requestText">Текст заявки</label>
+        <textarea id="requestText" rows="7" readonly placeholder="Текст заявки появится здесь после нажатия кнопок"></textarea>
+      </div>
+      <p class="form-msg" id="cartMsg" role="status"></p>
+    </div>
+  </div>
+</section>
+
+<!-- О НАС -->
+<section class="section" id="about">
+  <div class="wrap about-grid">
+    <div>
+      <p class="kicker kicker-dark">СМИК ПРИНТ</p>
+      <h2>Печатаем по размерам задачи</h2>
+      <p class="sub">Работаем с готовым макетом или собираем решение по описанию. Параметры изделия, материал и обработку согласуем до запуска в производство.</p>
+      <ul class="bullets">
+        <li><span class="icon" aria-hidden="true">1</span><div><b>Расчёт по размеру</b><span>Считаем площадь в м² — по ней подбираем материал и объём.</span></div></li>
+        <li><span class="icon" aria-hidden="true">2</span><div><b>Материал и обработка</b><span>Люверсы, ламинация, контурная резка и другие варианты — под тип изделия.</span></div></li>
+        <li><span class="icon" aria-hidden="true">3</span><div><b>Самовывоз</b><span>Новосибирск, ул. Титова, 1 — забрать удобно в согласованное время.</span></div></li>
+        <li><span class="icon" aria-hidden="true">4</span><div><b>Оплата</b><span>Есть разные способы оплаты, конкретный способ согласуется при заказе.</span></div></li>
+      </ul>
+    </div>
+    <div class="about-panel">
+      <h3>Коротко о цене и сроках</h3>
+      <p>Цены на сайте указаны как «по запросу»: стоимость зависит от размера, тиража, материала и обработки, поэтому называем её после расчёта.</p>
+      <p>Сроки тоже согласуем индивидуально. Поле «желаемый срок» в расчёте — это пожелание, а не обещание даты.</p>
+      <p>Способ оплаты согласуется при заказе — конкретный способ назовём вместе с вами.</p>
+      <div class="actions">
+        <a class="btn btn-blue" href="tel:+79529028171">Позвонить</a>
+        <a class="btn btn-outline" href="https://t.me/CMYKPRINTNSK" target="_blank" rel="noopener">Написать в Telegram</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- КОНТАКТЫ -->
+<section class="section gray" id="contacts">
+  <div class="wrap contacts-grid">
+    <div class="contacts-card">
+      <h2>Контакты и самовывоз</h2>
+      <dl class="contacts-list">
+        <div><dt>Самовывоз</dt><dd>Новосибирск, ул. Титова, 1</dd></div>
+        <div><dt>Телефон</dt><dd><a href="tel:+79529028171">+7 952 902-81-71</a></dd></div>
+        <div><dt>Telegram</dt><dd><a href="https://t.me/CMYKPRINTNSK" target="_blank" rel="noopener">@CMYKPRINTNSK</a></dd></div>
+        <div><dt>Оплата</dt><dd>Способ оплаты согласуется при заказе</dd></div>
+        <div><dt>Цены</dt><dd>По запросу</dd></div>
+      </dl>
+      <div class="actions">
+        <a class="btn btn-primary" id="routeBtn" href="https://yandex.ru/maps/?rtext=~54.982031,82.889474&amp;rtt=auto" target="_blank" rel="noopener">Построить маршрут</a>
+        <a class="btn btn-outline" href="https://yandex.ru/maps/213/novosibirsk/?text=%D0%9D%D0%BE%D0%B2%D0%BE%D1%81%D0%B8%D0%B1%D0%B8%D1%80%D1%81%D0%BA%2C%20%D1%83%D0%BB%D0%B8%D1%86%D0%B0%20%D0%A2%D0%B8%D1%82%D0%BE%D0%B2%D0%B0%2C%201" target="_blank" rel="noopener">Открыть в Яндекс Картах</a>
+      </div>
+      <p class="note">Маршрут открывается в Яндекс Картах от вашего местоположения до ул. Титова, 1.</p>
+    </div>
+
+    <div class="contacts-card contacts-card-alt">
+      <h3>Заявка за две минуты</h3>
+      <ol class="steps">
+        <li><b>Выберите изделие</b><span>Каталог или расчёт выше.</span></li>
+        <li><b>Укажите размеры</b><span>Ширина, высота, количество — покажем площадь.</span></li>
+        <li><b>Соберите позиции</b><span>Можно добавить несколько изделий в одну заявку.</span></li>
+        <li><b>Отправьте в Telegram</b><span>Черновик подставится, макет прикрепите в чате.</span></li>
+      </ol>
+      <a class="btn btn-blue" href="#cart">Перейти к заявке</a>
+    </div>
+  </div>
+</section>
+
+<section class="section yellow-line">
+  <div class="wrap pay-row">
+    <div>
+      <h2>Оплата и получение</h2>
+      <p>Есть разные способы оплаты — конкретный способ согласуем при заказе. Готовый заказ забираете самовывозом: Новосибирск, ул. Титова, 1.</p>
+    </div>
+    <div class="actions">
+      <a class="btn btn-blue" href="tel:+79529028171">Позвонить</a>
+      <a class="btn btn-outline" href="#calc">Рассчитать площадь</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-row">
+    <div>
+      <div class="brand"><span class="mark" aria-hidden="true">CMYK</span><span class="brand-name">СМИК ПРИНТ</span></div>
+      <small>Печать и рекламные изделия в Новосибирске. Цены по запросу.</small>
+    </div>
+    <div class="footer-contacts">
+      <a href="tel:+79529028171">+7 952 902-81-71</a>
+      <a href="https://t.me/CMYKPRINTNSK" target="_blank" rel="noopener">@CMYKPRINTNSK</a>
+      <span>Новосибирск, ул. Титова, 1</span>
+    </div>
+  </div>
+  <div class="wrap footer-note">
+    <small>Изображения на сайте — иллюстрации продукции, созданные с помощью ИИ.</small>
+    <small><a href="improve.html">Задания по улучшению сайта →</a></small>
+  </div>
+</footer>
+
+<!-- ЛАЙТБОКС -->
+<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Просмотр иллюстрации">
+  <button type="button" class="lb-close" id="lbClose" aria-label="Закрыть">×</button>
+  <button type="button" class="lb-nav lb-prev" id="lbPrev" aria-label="Предыдущее изображение">‹</button>
+  <figure class="lb-figure">
+    <img id="lbImg" src="" alt="">
+    <figcaption id="lbCaption">Иллюстрации продукции, созданные с помощью ИИ</figcaption>
+  </figure>
+  <button type="button" class="lb-nav lb-next" id="lbNext" aria-label="Следующее изображение">›</button>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="assets/app.js"></script>
+</body>
+</html>

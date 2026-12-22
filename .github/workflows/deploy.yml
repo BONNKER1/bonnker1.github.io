@@ -36,6 +36,9 @@ jobs:
       - name: Build site
         run: pnpm build
 
+      - name: Copy smik-print site into dist
+        run: cp -r smik-print dist/
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:

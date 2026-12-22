@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="50 заданий по улучшению статического сайта СМИК ПРИНТ и анализ 5 похожих сайтов полиграфии.">
+<title>Улучшения сайта — СМИК ПРИНТ</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111827'/%3E%3Ccircle cx='11' cy='11' r='5' fill='%23ffd21f'/%3E%3Ccircle cx='21' cy='11' r='5' fill='%23ef3d61'/%3E%3Ccircle cx='11' cy='21' r='5' fill='%23155eef'/%3E%3Ccircle cx='21' cy='21' r='5' fill='%2311ad83'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+
+<a class="skip" href="#main">Перейти к содержанию</a>
+
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="index.html">
+      <span class="mark" aria-hidden="true">CMYK</span>
+      <span class="brand-name">СМИК ПРИНТ</span>
+    </a>
+    <nav class="nav" aria-label="Основная навигация">
+      <a href="index.html">Главная</a>
+      <a href="index.html#catalog">Каталог</a>
+      <a href="index.html#calc">Расчёт</a>
+      <a href="index.html#cart">Корзина</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ПЛАН -->
+<section class="section" id="plan">
+  <div class="wrap">
+    <h1>Улучшения сайта</h1>
+    <p class="sub">50 заданий по улучшению статического сайта «СМИК ПРИНТ» + анализ 5 похожих сайтов полиграфии.</p>
+
+    <h2>План</h2>
+    <p>Приоритеты работ, от базовой полноты до качества кода:</p>
+    <ul>
+      <li><b>P0 — базовая полнота:</b> favicon, 404, sitemap, robots, Open Graph, JSON-LD.</li>
+      <li><b>P1 — каталог:</b> поиск, сортировка, ссылки на все карточки.</li>
+      <li><b>P2 — корзина и заявка:</b> экспорт JSON и .txt, копирование размеров, автосохранение черновика.</li>
+      <li><b>P3 — доступность:</b> фокус, aria-live, контраст, prefers-reduced-motion.</li>
+      <li><b>P4 — качество кода:</b> токены вместо хардкода, линтеры, service worker, версионирование, print-стиль, README.</li>
+    </ul>
+
+    <h2>Фишки из изученных сайтов</h2>
+    <p>Общие фишки 5 проанализированных сайтов (Vistaprint, Sticker Mule, Posterjack, Redbubble, MOO):</p>
+    <ul>
+      <li>Каталог с категориями и поиском.</li>
+      <li>Конструктор с предварительным просмотром дизайна/продукта.</li>
+      <li>Размеры с вариантами (у Posterjack: «Available in N sizes»).</li>
+      <li>Сэмплы/пробные варианты (Vistaprint, Sticker Mule).</li>
+      <li>Онлайн-превью.</li>
+      <li>Корзина и управление позициями.</li>
+      <li>Пошаговая инструкция (Posterjack «How does it work»).</li>
+      <li>Рейтинги и отзывы (Posterjack, Redbubble).</li>
+      <li>Программы для продавцов (Sticker Mule PRO, Vistaprint services).</li>
+      <li>Скидки/промо и cutoff-даты доставки (Vistaprint).</li>
+      <li>Мультильные регионы/локализация (MOO).</li>
+      <li>Support/помощь (везде).</li>
+      <li>Возврат/гарантия (Redbubble).</li>
+      <li>Bulk orders (Redbubble).</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 50 ЗАДАНИЙ -->
+<section class="section gray" id="tasks">
+  <div class="wrap">
+    <h2>50 заданий</h2>
+    <ol class="tasks">
+      <li>1. Заменить inline SVG favicon на файл (favicon.ico/png) и добавить &lt;link rel="icon"&gt;.</li>
+      <li>2. Добавить мета-тег theme-color.</li>
+      <li>3. Добавить apple-touch-icon.</li>
+      <li>4. Добавить Open Graph image (og:image) и og:description для главной.</li>
+      <li>5. Добавить JSON-LD: Organization, WebPage, BreadcrumbList.</li>
+      <li>6. Добавить sitemap.xml и ссылку на него в robots.txt.</li>
+      <li>7. Добавить мета robots (index, follow).</li>
+      <li>8. Добавить страницу 404.html.</li>
+      <li>9. Добавить поиск по каталогу (фильтр по названию).</li>
+      <li>10. Добавить сортировку карточек (название, популярность).</li>
+      <li>11. Добавить навигацию со ссылками на все 10 карточек каталога.</li>
+      <li>12. Добавить раздел FAQ.</li>
+      <li>13. Добавить блок «Почему мы» / преимущества.</li>
+      <li>14. Заменить SVG-заглушку у карточки «Плоттерная резка» на нейтральное поле без изображения.</li>
+      <li>15. Убедиться, что у всех карточек с изображением есть loading="lazy" (кроме hero).</li>
+      <li>16. Добавить width/height (или aspect-ratio) для hero-bg.</li>
+      <li>17. Проверить и при необходимости улучшить alt-тексты всех изображений (должны описывать картинку, не «Иллюстрация»).</li>
+      <li>18. Привести figcaptions всех figure к единому стилю.</li>
+      <li>19. Добавить лайтбокс для hero-bg (если он используется как интерактивное изображение).</li>
+      <li>20. Проверить, что у всех локальных изображений есть корректный путь (без внешних ссылок).</li>
+      <li>21. Экспорт корзины в JSON (кнопка «Скачать JSON»).</li>
+      <li>22. Кнопка «Копировать размеры» позиции.</li>
+      <li>23. Toast при попытке добавить позицию без размеров.</li>
+      <li>24. Валидация поля «Желаемый срок» (формат ISO, не в прошлом? min уже есть).</li>
+      <li>25. Автосохранение черновика заказа (имя, телефон, комментарий к заявке) при отправке в Telegram.</li>
+      <li>26. Кнопка «Назад к каталогу» в корзине.</li>
+      <li>27. Подтверждение удаления позиции (confirm).</li>
+      <li>28. Редактирование комментария позиции (кнопка «Изменить» открывает форму с текущими значениями).</li>
+      <li>29. Сброс формы после сохранения изменений.</li>
+      <li>30. Экспорт текста заявки (Скачать .txt).</li>
+      <li>31. Проверить счётчик количества позиций в шапке (badge уже есть).</li>
+      <li>32. Кнопка «Очистить все избранное» (рядом с фильтром).</li>
+      <li>33. Автоподстановка материала/обработки при переключении изделия (сброс, если материал не подходит).</li>
+      <li>34. Проверить показ общей площади всех позиций в корзине (уже есть в cartArea).</li>
+      <li>35. Фокус-менеджер в лайтбоксе (return focus к кнопке при закрытии).</li>
+      <li>36. aria-live для всех уведомлений (toast, cartMsg).</li>
+      <li>37. Добавить недостающие aria-label у кнопок (иконки).</li>
+      <li>38. Добавить visible focus styles для всех интерактивных элементов.</li>
+      <li>39. Проверить контраст текста (WCAG AA).</li>
+      <li>40. Поддержка prefers-reduced-motion для всех анимаций.</li>
+      <li>41. Заменить hardcoded цвета в styles.css на переменные токенов.</li>
+      <li>42. Удалить неиспользуемые CSS-классы.</li>
+      <li>43. Добавить stylelint для CSS.</li>
+      <li>44. Добавить eslint для JS.</li>
+      <li>45. Добавить комментарии к ключевым блокам app.js.</li>
+      <li>46. Добавить service worker для офлайн-поддержки (или явно исключить задачу).</li>
+      <li>47. Добавить версионирование файлов (сброс кэша через версии в URL).</li>
+      <li>48. Автоматическая проверка валидности HTML (validator).</li>
+      <li>49. Добавить печатный stylesheet (print.css).</li>
+      <li>50. Добавить README с инструкцией по локальному запуску.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- АНАЛИЗ 5 САЙТОВ -->
+<section class="section" id="analysis">
+  <div class="wrap">
+    <h2>Анализ 5 похожих сайтов</h2>
+    <p>Сайты, которые удалось загрузить из текущего окружения: Vistaprint, Sticker Mule, Posterjack, Redbubble, MOO. Online-Printer.ru недоступен.</p>
+
+    <article class="card">
+      <h3>Vistaprint — https://www.vistaprint.com/</h3>
+      <ul>
+        <li>Каталог из десятков категорий: бизнес-карты, маркетинговые материалы, наклейки, холсты, рамки, упаковка.</li>
+        <li>Конструктор с предварительным просмотром дизайна.</li>
+        <li>Сервисы: бренд-кит, дизайн-сервисы, AI Logomaker, сэмплы.</li>
+        <li>Корзина, аккаунт, скидки/промо, cutoff-даты экспресс-доставки.</li>
+        <li>Дизайнеры и поддержка.</li>
+      </ul>
+    </article>
+
+    <article class="card">
+      <h3>Sticker Mule — https://www.stickermule.com/</h3>
+      <ul>
+        <li>Каталог: стикеры, наклейки, магниты, кнопки, упаковка, одежда, акрилы.</li>
+        <li>Free samples, free online proofs, free worldwide shipping.</li>
+        <li>PRO-инструменты для продавцов (продавать свои дизайны).</li>
+        <li>Покупка за 60 секунд, turnaround за дни.</li>
+      </ul>
+    </article>
+
+    <article class="card">
+      <h3>Posterjack — https://www.posterjack.com/</h3>
+      <ul>
+        <li>Каталог: холсты, постеры, рамки, фотопечать.</li>
+        <li>Пошаговая инструкция (Select a Product → Pick Your Size → Upload & Customize).</li>
+        <li>Размеры с вариантами (напр., canvas — 34 размера, рамки — 18).</li>
+        <li>Рейтинги и отзывы (40 000+).</li>
+        <li>Bulk-опции.</li>
+      </ul>
+    </article>
+
+    <article class="card">
+      <h3>Redbubble — https://www.redbubble.com/</h3>
+      <ul>
+        <li>Маркетплейс дизайна (художники подают работы).</li>
+        <li>Категории товаров, поиск, корзина.</li>
+        <li>Bulk orders, скидка для студентов, 24/7 support.</li>
+        <li>Возврат/гарантия, безопасные платежи.</li>
+      </ul>
+    </article>
+
+    <article class="card">
+      <h3>MOO — https://www.moo.com/</h3>
+      <ul>
+        <li>Региональные каталоги по регионам (цены по региону).</li>
+        <li>Продукция: футболки, постеры, рамки, аксессуары.</li>
+        <li>Локализация (EN, другие языки).</li>
+      </ul>
+    </article>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-row">
+    <div>
+      <div class="brand"><span class="mark" aria-hidden="true">CMYK</span><span class="brand-name">СМИК ПРИНТ</span></div>
+      <small>Печать и рекламные изделия в Новосибирске. Цены по запросу.</small>
+    </div>
+    <div class="footer-contacts">
+      <a href="tel:+79529028171">+7 952 902-81-71</a>
+      <a href="https://t.me/CMYKPRINTNSK" target="_blank" rel="noopener">@CMYKPRINTNSK</a>
+      <span>Новосибирск, ул. Титова, 1</span>
+    </div>
+  </div>
+  <div class="wrap footer-note">
+    <small>Документ со списком заданий и анализом похожих сайтов.</small>
+  </div>
+</footer>
+
+</body>
+</html>
