@@ -43,6 +43,7 @@ const ogImage = site + '/og-pastila3d.png';
       </div>
       <div id="game3d-hud" class="game3d-hud"></div>
       <button id="game3d-photo" class="game3d-photo hidden" type="button" aria-label="Сделать фото" title="Фото">📷</button>
+      <button id="game3d-pause" class="game3d-pause" type="button" aria-label="Пауза" title="Пауза">⏸</button>
       <div id="game3d-intro" class="game3d-intro">
         <div class="game3d-intro-emblem" aria-hidden="true">
           <span class="emb-main">БЕЛЁВСКАЯ</span>
@@ -133,7 +134,10 @@ const ogImage = site + '/og-pastila3d.png';
   }
   .game3d-top {
     position: absolute;
-    inset: 12px 14px auto 14px;
+    top: calc(12px + env(safe-area-inset-top));
+    left: calc(14px + env(safe-area-inset-left));
+    right: calc(14px + env(safe-area-inset-right));
+    bottom: auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -155,9 +159,9 @@ const ogImage = site + '/og-pastila3d.png';
   }
   .game3d-hud {
     position: absolute;
-    left: 14px;
-    right: 14px;
-    top: 46px;
+    left: calc(14px + env(safe-area-inset-left));
+    right: calc(14px + env(safe-area-inset-right));
+    top: calc(46px + env(safe-area-inset-top));
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
@@ -259,8 +263,8 @@ const ogImage = site + '/og-pastila3d.png';
   }
   .game3d-photo {
     position: absolute;
-    right: 14px;
-    top: 46px;
+    right: calc(14px + env(safe-area-inset-right));
+    top: calc(46px + env(safe-area-inset-top));
     z-index: 15;
     width: 42px;
     height: 42px;
@@ -282,6 +286,23 @@ const ogImage = site + '/og-pastila3d.png';
   }
   .game3d-photo.hidden {
     display: none;
+  }
+  .game3d-pause {
+    display: none;
+    position: absolute;
+    right: calc(70px + env(safe-area-inset-right));
+    top: calc(46px + env(safe-area-inset-top));
+    z-index: 15;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(226, 198, 117, 0.5);
+    background: rgba(25, 15, 8, 0.55);
+    color: #fff3d6;
+    font-size: 18px;
+    line-height: 1;
+    place-items: center;
+    cursor: pointer;
   }
   .game3d-win-achievements-label {
     margin: 2px 0 4px;
@@ -712,8 +733,8 @@ const ogImage = site + '/og-pastila3d.png';
   .game3d-action {
     display: none;
     position: absolute;
-    right: 20px;
-    bottom: 20px;
+    right: calc(20px + env(safe-area-inset-right));
+    bottom: calc(20px + env(safe-area-inset-bottom));
     width: 64px;
     height: 64px;
     border-radius: 50%;
@@ -728,6 +749,23 @@ const ogImage = site + '/og-pastila3d.png';
     .game3d-action.show {
       display: grid;
       place-items: center;
+    }
+    .game3d-photo {
+      width: 48px;
+      height: 48px;
+      font-size: 20px;
+    }
+    .game3d-pause {
+      width: 48px;
+      height: 48px;
+      font-size: 20px;
+    }
+    .game3d-pause.show {
+      display: grid;
+    }
+    .game3d-start {
+      padding: 16px 34px;
+      font-size: 19px;
     }
   }
 </style>

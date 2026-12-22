@@ -52,6 +52,7 @@ export function initPastila3D() {
   const canvas = document.getElementById('game3d-canvas') as HTMLCanvasElement | null;
   const startBtn = document.getElementById('game3d-start') as HTMLButtonElement | null;
   const photoBtn = document.getElementById('game3d-photo') as HTMLButtonElement | null;
+  const pauseBtn = document.getElementById('game3d-pause') as HTMLButtonElement | null;
   const hintEl = document.getElementById('game3d-hint');
   if (!host || !canvas) return;
 
@@ -532,6 +533,7 @@ export function initPastila3D() {
 
   const keys: Record<string, boolean> = {};
   let started = false;
+  let paused = false;
   const isTouch = window.matchMedia('(pointer: coarse)').matches;
 
   // --- качество графики: тени, DPR и частицы (M6-06). На тачфоне включаем «низкое» ---
@@ -623,9 +625,12 @@ export function initPastila3D() {
 
   function startGame(withCinematic = false) {
     started = true;
+    paused = false;
     startBtn?.classList.add('hidden');
     document.getElementById('game3d-intro')?.classList.add('hidden');
     photoBtn?.classList.remove('hidden');
+    pauseBtn?.classList.add('show');
+    if (pauseBtn) pauseBtn.textContent = '⏸';
     initAudio();
     setHint(isTouch ? 'Джойстик — слева, обзор — свайп справа' : 'WASD — идти, мышь — обзор, Shift — бег');
     if (!isTouch) requestLock();
@@ -633,6 +638,24 @@ export function initPastila3D() {
   }
 
   startBtn?.addEventListener('click', () => startGame(!started));
+
+  // пауза (для тач-фасада; на десктопе кнопка скрыта)
+  function setPaused(v: boolean) {
+    paused = v;
+    if (v) {
+      startBtn?.classList.remove('hidden');
+      if (startBtn) startBtn.textContent = 'Продолжить';
+      if (pauseBtn) pauseBtn.textContent = '▶';
+      setHint('Пауза — нажми «Продолжить»');
+    } else {
+      startBtn?.classList.add('hidden');
+      if (pauseBtn) pauseBtn.textContent = '⏸';
+    }
+  }
+  pauseBtn?.addEventListener('click', () => {
+    if (!started) return;
+    setPaused(!paused);
+  });
 
   document.addEventListener('pointerlockchange', () => {
     if (shopOpen || state.showWin) return;
@@ -1182,6 +1205,11 @@ export function initPastila3D() {
 
   function update(dt: number) {
     if (cinematic.active) { updateCinematic(dt); return; }
+    if (paused) {
+      camera.position.set(player.x, player.eye + player.y, player.z);
+      camera.rotation.set(player.pitch, player.yaw, 0);
+      return;
+    }
     if (state.showWin) {
       player.vx = 0;
       player.vz = 0;
