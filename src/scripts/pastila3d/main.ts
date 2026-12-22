@@ -578,16 +578,59 @@ export function initPastila3D() {
     } catch { /* ignore */ }
   }
 
-  function startGame() {
+  // --- кинематографичный пролёт камеры при входе (M9-03) ---
+  const cinematic = {
+    active: false,
+    t: 0,
+    dur: 2.8,
+    from: new THREE.Vector3(),
+    targetFrom: new THREE.Vector3(),
+    targetTo: new THREE.Vector3(),
+  };
+  function beginCinematic() {
+    cinematic.active = true;
+    cinematic.t = 0;
+    cinematic.from.set(player.x + 8, 22, player.z + 22);
+    cinematic.targetFrom.set(0, 2, -14);
+    const fx = -Math.sin(player.yaw);
+    const fz = -Math.cos(player.yaw);
+    cinematic.targetTo.set(player.x + fx * 12, player.eye + player.y - 1, player.z + fz * 12);
+  }
+  function endCinematic() {
+    if (!cinematic.active) return;
+    cinematic.active = false;
+    camera.position.set(player.x, player.eye + player.y, player.z);
+    camera.rotation.set(player.pitch, player.yaw, 0);
+    if (!isTouch) requestLock();
+  }
+  function updateCinematic(dt: number) {
+    cinematic.t += dt;
+    const u = Math.min(1, cinematic.t / cinematic.dur);
+    const e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+    camera.position.set(
+      THREE.MathUtils.lerp(cinematic.from.x, player.x, e),
+      THREE.MathUtils.lerp(cinematic.from.y, player.eye + player.y, e),
+      THREE.MathUtils.lerp(cinematic.from.z, player.z, e),
+    );
+    camera.lookAt(
+      THREE.MathUtils.lerp(cinematic.targetFrom.x, cinematic.targetTo.x, e),
+      THREE.MathUtils.lerp(cinematic.targetFrom.y, cinematic.targetTo.y, e),
+      THREE.MathUtils.lerp(cinematic.targetFrom.z, cinematic.targetTo.z, e),
+    );
+    if (u >= 1) endCinematic();
+  }
+
+  function startGame(withCinematic = false) {
     started = true;
     startBtn?.classList.add('hidden');
     document.getElementById('game3d-intro')?.classList.add('hidden');
     initAudio();
     setHint(isTouch ? 'Джойстик — слева, обзор — свайп справа' : 'WASD — идти, мышь — обзор, Shift — бег');
     if (!isTouch) requestLock();
+    if (withCinematic) beginCinematic();
   }
 
-  startBtn?.addEventListener('click', startGame);
+  startBtn?.addEventListener('click', () => startGame(!started));
 
   document.addEventListener('pointerlockchange', () => {
     if (shopOpen || state.showWin) return;
@@ -598,6 +641,7 @@ export function initPastila3D() {
     }
   });
   canvas.addEventListener('click', () => {
+    if (cinematic.active) { endCinematic(); return; }
     if (!started || shopOpen || state.showWin) return;
     if (!isTouch && document.pointerLockElement !== canvas) requestLock();
   });
@@ -606,6 +650,11 @@ export function initPastila3D() {
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
     const isE = e.code === 'KeyE' || k === 'e' || k === 'у';
+    if (cinematic.active && (k === 'escape' || k === ' ' || k === 'enter')) {
+      e.preventDefault();
+      endCinematic();
+      return;
+    }
     if (state.showWin) {
       if (k === 'enter' || k === ' ' || k === 'escape') {
         e.preventDefault();
@@ -1071,6 +1120,7 @@ export function initPastila3D() {
   let lastTime = performance.now();
 
   function update(dt: number) {
+    if (cinematic.active) { updateCinematic(dt); return; }
     if (state.showWin) {
       player.vx = 0;
       player.vz = 0;
@@ -1941,7 +1991,7 @@ export function initPastila3D() {
     renderer,
     player,
     colliders,
-    start: startGame,
+    start: () => startGame(false),
     isStarted: () => started,
     teleport: (x: number, z: number, yaw = 0) => { player.x = x; player.z = z; player.yaw = yaw; player.vx = 0; player.vz = 0; },
     hitAt: (x: number, z: number) => colliders.filter((c) => circleHits(x, z, 0.01, c)).map((c) => c.name),
