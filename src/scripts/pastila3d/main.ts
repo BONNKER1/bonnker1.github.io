@@ -876,6 +876,75 @@ export function initPastila3D() {
     return postcardReady;
   }
 
+  // --- праздничный финал: конфетти поверх экрана победы ---
+  let confettiCanvas: HTMLCanvasElement | null = null;
+  let confettiRaf = 0;
+  function ensureConfetti(): HTMLCanvasElement | null {
+    if (!confettiCanvas) {
+      confettiCanvas = document.createElement('canvas');
+      const s = confettiCanvas.style;
+      s.position = 'fixed';
+      s.inset = '0';
+      s.width = '100%';
+      s.height = '100%';
+      s.pointerEvents = 'none';
+      s.zIndex = '9999';
+      document.body.appendChild(confettiCanvas);
+    }
+    return confettiCanvas;
+  }
+  function celebrate() {
+    const c = ensureConfetti();
+    if (!c) return;
+    c.width = window.innerWidth;
+    c.height = window.innerHeight;
+    const g = c.getContext('2d');
+    if (!g) return;
+    const colors = ['#f2d06b', '#e3a052', '#d94f45', '#4f8a3d', '#7fc6e8', '#f08fb0'];
+    const parts = Array.from({ length: 160 }, () => ({
+      x: Math.random() * c.width,
+      y: -20 - Math.random() * c.height * 0.5,
+      vx: (Math.random() - 0.5) * 120,
+      vy: 120 + Math.random() * 180,
+      w: 6 + Math.random() * 8,
+      h: 8 + Math.random() * 10,
+      rot: Math.random() * Math.PI,
+      vr: (Math.random() - 0.5) * 8,
+      color: colors[(Math.random() * colors.length) | 0],
+    }));
+    cancelAnimationFrame(confettiRaf);
+    let last = performance.now();
+    const t0 = last;
+    const step = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      g.clearRect(0, 0, c.width, c.height);
+      for (const p of parts) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 220 * dt;
+        p.rot += p.vr * dt;
+        g.save();
+        g.translate(p.x, p.y);
+        g.rotate(p.rot);
+        g.fillStyle = p.color;
+        g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        g.restore();
+      }
+      if (now - t0 < 5000) confettiRaf = requestAnimationFrame(step);
+      else g.clearRect(0, 0, c.width, c.height);
+    };
+    confettiRaf = requestAnimationFrame(step);
+  }
+  function stopCelebrate() {
+    cancelAnimationFrame(confettiRaf);
+    const c = confettiCanvas;
+    if (c) {
+      const g = c.getContext('2d');
+      if (g) g.clearRect(0, 0, c.width, c.height);
+    }
+  }
+
   function checkWin() {
     if (state.showWin) return;
     if (!markWin(state)) return;
@@ -895,6 +964,7 @@ export function initPastila3D() {
     if (winEl) winEl.hidden = false;
     setHint('Победа! Ты — Пастильный магнат');
     audio.sfx('win');
+    celebrate();
     void startPostcard();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     winContinueBtn?.focus({ preventScroll: true });
@@ -904,6 +974,7 @@ export function initPastila3D() {
     if (!state.showWin) return;
     state.showWin = false;
     if (winEl) winEl.hidden = true;
+    stopCelebrate();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     setHint(isTouch ? 'Джойстик — слева, обзор — свайп справа, ✋ — действие' : 'WASD — идти, мышь — обзор, Shift — бег, E — действие');
     if (!isTouch) requestLock();
