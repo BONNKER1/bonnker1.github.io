@@ -190,7 +190,16 @@ export function createAudio(): AudioHandle {
       tone(ctx, 880, t, 0.09, 'triangle', 0.07, dest);
       tone(ctx, 1318.5, t + 0.06, 0.12, 'triangle', 0.06, dest);
     } else if (kind === 'win') {
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ctx!, f, t + i * 0.12, 0.4, 'sine', 0.1, dest));
+      // фанфары: восходящее арпеджио в два голоса + финальный аккорд, бас и «искра»
+      const seq = [523.25, 659.25, 783.99, 1046.5]; // C5 E5 G5 C6
+      seq.forEach((f, i) => {
+        tone(ctx!, f, t + i * 0.13, 0.5, 'triangle', 0.09, dest);
+        tone(ctx!, f * 0.5, t + i * 0.13, 0.5, 'sine', 0.05, dest);
+      });
+      const chordAt = t + seq.length * 0.13 + 0.02;
+      [1046.5, 1318.5, 1568.0].forEach((f, i) => tone(ctx!, f, chordAt + i * 0.01, 0.9, 'sine', 0.06, dest));
+      tone(ctx!, 130.81, t, 1.1, 'sine', 0.05, dest);
+      tone(ctx!, 2093, chordAt + 0.4, 0.35, 'sine', 0.03, dest);
     }
   }
 
