@@ -920,6 +920,32 @@ export function initPastila3D() {
     }
   }
 
+  function renderAchievements() {
+    const el = document.getElementById('game3d-win-achievements');
+    if (!el) return;
+    const list: { ico: string; name: string; hint: string }[] = [];
+    if (state.totalBerryPastila >= 3) list.push({ ico: '🍓', name: 'Ягодный магнат', hint: '3+ ягодной пастилы' });
+    if (state.totalApples >= 25) list.push({ ico: '🌳', name: 'Садовод', hint: '25+ яблок собрано' });
+    if (state.totalServed >= 5) list.push({ ico: '🤝', name: 'Любимец Белёва', hint: '5+ покупателей' });
+    if (state.totalBread >= 4) list.push({ ico: '🍞', name: 'Хлебосол', hint: '4+ хлеба испечено' });
+    if (state.totalPastila + state.totalBerryPastila >= 10) list.push({ ico: '🍬', name: 'Сладкий поток', hint: '10+ пастилы' });
+    list.push({ ico: '🏅', name: 'Пастильный магнат', hint: '1000 ₽ заработано' });
+    el.textContent = '';
+    for (const m of list) {
+      const span = document.createElement('span');
+      span.className = 'game3d-win-medal';
+      span.title = m.hint;
+      const ico = document.createElement('span');
+      ico.className = 'm-ico';
+      ico.textContent = m.ico;
+      const name = document.createElement('span');
+      name.className = 'm-name';
+      name.textContent = m.name;
+      span.append(ico, name);
+      el.append(span);
+    }
+  }
+
   function startPostcard(): Promise<boolean> {
     if (!postcardCanvas) return Promise.resolve(false);
     postcardCanvas.dataset.ready = '';
@@ -1012,6 +1038,7 @@ export function initPastila3D() {
     promptWorld = null;
     promptStation = null;
     renderWinStats();
+    renderAchievements();
     setWinMsg('Открытка с QR-кодом готова');
     if (winEl) winEl.hidden = false;
     setHint('Победа! Ты — Пастильный магнат');

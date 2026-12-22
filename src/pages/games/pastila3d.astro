@@ -76,6 +76,8 @@ const ogImage = site + '/og-pastila3d.png';
             <h2 id="game3d-win-title" class="game3d-win-title">ПАСТИЛЬНЫЙ МАГНАТ</h2>
             <p class="game3d-win-sub">Мечта сбылась: Белёв славится твоей пастилой!</p>
             <dl id="game3d-win-stats" class="game3d-win-stats"></dl>
+            <div class="game3d-win-achievements-label">Награды</div>
+            <div id="game3d-win-achievements" class="game3d-win-achievements"></div>
             <p class="game3d-win-thanks">Спасибо, что играешь в «Белёвскую пастилу»!</p>
             <p class="game3d-win-recipe">Рецепт 1888 года · Антоновка · берёзовые дрова</p>
             <button id="game3d-win-continue" class="game3d-win-btn green game3d-win-continue" type="button">Продолжить</button>
@@ -280,6 +282,35 @@ const ogImage = site + '/og-pastila3d.png';
   }
   .game3d-photo.hidden {
     display: none;
+  }
+  .game3d-win-achievements-label {
+    margin: 2px 0 4px;
+    font: 700 11px/1 'Segoe UI', system-ui, sans-serif;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #8a5a2a;
+    text-align: center;
+  }
+  .game3d-win-achievements {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+    margin: 0 0 8px;
+  }
+  .game3d-win-medal {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: rgba(31, 91, 60, 0.12);
+    border: 1px solid rgba(201, 160, 82, 0.55);
+    color: #3e2412;
+    font: 600 12px/1 'Segoe UI', system-ui, sans-serif;
+  }
+  .game3d-win-medal .m-ico {
+    font-size: 14px;
   }
   .game3d-prompt {
     position: absolute;

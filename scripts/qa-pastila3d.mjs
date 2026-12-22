@@ -733,6 +733,8 @@ try {
   await sleep(450);
   const winRows = await evalJS('(() => { const rows = [...document.querySelectorAll("#game3d-win-stats .game3d-win-row")].map((r) => [r.querySelector("dt")?.textContent, r.querySelector("dd")?.textContent]); return Object.fromEntries(rows); })()');
   check('win overlay shows the six run stats', winRows['Заработано всего'] === '1000 ₽' && winRows['В кошельке сейчас'] === '1035 ₽' && winRows['Пастилы приготовлено'] === '9 шт.' && winRows['Ягодной пастилы'] === '2 шт.' && winRows['Покупателей обслужено'] === '4' && winRows['Яблок собрано'] === '31 шт.', winRows);
+  const winMedals = await evalJS('(() => { const el = document.getElementById("game3d-win-achievements"); return el ? [...el.querySelectorAll(".game3d-win-medal .m-name")].map((n) => n.textContent) : []; })()');
+  check('win overlay shows earned medals', Array.isArray(winMedals) && winMedals.length >= 1 && winMedals.includes('Пастильный магнат'), winMedals);
   await shot('21_win_overlay');
 
   const frozenBefore = await evalJS('({ x: __dbg3d.player.x, z: __dbg3d.player.z, phase: __dbg3d.dayNight().phase, locked: document.pointerLockElement !== null })');
