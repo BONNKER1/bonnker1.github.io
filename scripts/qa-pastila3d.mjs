@@ -134,6 +134,11 @@ try {
     if (/Фото сохранено|поделились|Не удалось/.test(frameShareMsg)) break;
   }
   check('share frame uses Web Share or falls back to download', /Фото сохранено|поделились/.test(frameShareMsg), frameShareMsg);
+  const muteShown = await evalJS('(() => { const b = document.getElementById("game3d-mute"); return !!b && !b.classList.contains("hidden"); })()');
+  check('mute button appears after start', muteShown === true, muteShown);
+  const muteOn = await evalJS('(() => { document.getElementById("game3d-mute").click(); return { text: document.getElementById("game3d-mute").textContent, muted: __dbg3d.audio().muted }; })()');
+  const muteOff = await evalJS('(() => { document.getElementById("game3d-mute").click(); return { text: document.getElementById("game3d-mute").textContent, muted: __dbg3d.audio().muted }; })()');
+  check('sound toggle mutes and restores audio', muteOn.muted === true && muteOn.text === '🔇' && muteOff.muted === false && muteOff.text === '🔊', { muteOn, muteOff });
 
   const hud = await evalJS('(() => ({ chips: document.querySelectorAll("#game3d-hud .game3d-chip").length, money: document.querySelector("#game3d-hud .game3d-chip[data-key=money] .val")?.textContent }))()');
   check('HUD shows 9 resource chips with money 50', hud.chips === 9 && hud.money === '50', hud);

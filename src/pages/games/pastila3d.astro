@@ -44,6 +44,7 @@ const ogImage = site + '/og-pastila3d.png';
       <div id="game3d-hud" class="game3d-hud"></div>
       <button id="game3d-photo" class="game3d-photo hidden" type="button" aria-label="Сделать фото" title="Фото">📷</button>
       <button id="game3d-share" class="game3d-share hidden" type="button" aria-label="Поделиться кадром" title="Поделиться">📤</button>
+      <button id="game3d-mute" class="game3d-mute hidden" type="button" aria-label="Звук" title="Звук">🔊</button>
       <button id="game3d-pause" class="game3d-pause" type="button" aria-label="Пауза" title="Пауза">⏸</button>
       <div id="game3d-intro" class="game3d-intro">
         <div class="game3d-intro-emblem" aria-hidden="true">
@@ -314,10 +315,36 @@ const ogImage = site + '/og-pastila3d.png';
   .game3d-share:active {
     transform: scale(0.94);
   }
+  .game3d-mute {
+    position: absolute;
+    right: calc(126px + env(safe-area-inset-right));
+    top: calc(46px + env(safe-area-inset-top));
+    z-index: 15;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(226, 198, 117, 0.5);
+    background: rgba(25, 15, 8, 0.55);
+    color: #fff3d6;
+    font-size: 18px;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .game3d-mute.hidden {
+    display: none;
+  }
+  .game3d-mute:hover {
+    filter: brightness(1.15);
+  }
+  .game3d-mute:active {
+    transform: scale(0.94);
+  }
   .game3d-pause {
     display: none;
     position: absolute;
-    right: calc(126px + env(safe-area-inset-right));
+    right: calc(182px + env(safe-area-inset-right));
     top: calc(46px + env(safe-area-inset-top));
     z-index: 15;
     width: 44px;
@@ -783,6 +810,11 @@ const ogImage = site + '/og-pastila3d.png';
       font-size: 20px;
     }
     .game3d-share {
+      width: 48px;
+      height: 48px;
+      font-size: 20px;
+    }
+    .game3d-mute {
       width: 48px;
       height: 48px;
       font-size: 20px;

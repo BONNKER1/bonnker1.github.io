@@ -54,6 +54,7 @@ export function initPastila3D() {
   const photoBtn = document.getElementById('game3d-photo') as HTMLButtonElement | null;
   const pauseBtn = document.getElementById('game3d-pause') as HTMLButtonElement | null;
   const shareBtn = document.getElementById('game3d-share') as HTMLButtonElement | null;
+  const muteBtn = document.getElementById('game3d-mute') as HTMLButtonElement | null;
   const hintEl = document.getElementById('game3d-hint');
   if (!host || !canvas) return;
 
@@ -535,6 +536,7 @@ export function initPastila3D() {
   const keys: Record<string, boolean> = {};
   let started = false;
   let paused = false;
+  let soundMuted = false;
   const isTouch = window.matchMedia('(pointer: coarse)').matches;
 
   // --- качество графики: тени, DPR и частицы (M6-06). На тачфоне включаем «низкое» ---
@@ -631,6 +633,7 @@ export function initPastila3D() {
     document.getElementById('game3d-intro')?.classList.add('hidden');
     photoBtn?.classList.remove('hidden');
     shareBtn?.classList.remove('hidden');
+    muteBtn?.classList.remove('hidden');
     pauseBtn?.classList.add('show');
     if (pauseBtn) pauseBtn.textContent = '⏸';
     initAudio();
@@ -1168,6 +1171,11 @@ export function initPastila3D() {
   }
   photoBtn?.addEventListener('click', takePhoto);
   shareBtn?.addEventListener('click', sharePhoto);
+  muteBtn?.addEventListener('click', () => {
+    soundMuted = !soundMuted;
+    audio.setMuted(soundMuted);
+    if (muteBtn) muteBtn.textContent = soundMuted ? '🔇' : '🔊';
+  });
 
   winContinueBtn?.addEventListener('click', closeWin);
   winDownloadBtn?.addEventListener('click', async () => {

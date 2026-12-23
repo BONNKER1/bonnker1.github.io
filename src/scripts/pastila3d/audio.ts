@@ -6,7 +6,8 @@ export interface AudioHandle {
   update: (dt: number, opts: { rain: number; night: boolean }) => void;
   setListener: (x: number, y: number, z: number, fx: number, fy: number, fz: number) => void;
   sfx: (kind: 'step' | 'ok' | 'err' | 'coin' | 'win', pos?: { x: number; y: number; z: number }) => void;
-  snapshot: () => { ok: boolean; state: string; music: boolean; rain: boolean; positional: boolean };
+  setMuted: (muted: boolean) => void;
+  snapshot: () => { ok: boolean; state: string; music: boolean; rain: boolean; positional: boolean; muted: boolean };
 }
 
 export function createAudio(): AudioHandle {
@@ -16,6 +17,7 @@ export function createAudio(): AudioHandle {
   let rainGain: GainNode | null = null;
   let musicStarted = false;
   let rainLevel = 0;
+  let muted = false;
 
   function ensure(): AudioContext | null {
     if (!ctx) {
@@ -27,7 +29,7 @@ export function createAudio(): AudioHandle {
         return null;
       }
       master = ctx.createGain();
-      master.gain.value = 0.34;
+      master.gain.value = muted ? 0 : 0.34;
       master.connect(ctx.destination);
     }
     if (ctx.state === 'suspended') void ctx.resume();
@@ -164,6 +166,7 @@ export function createAudio(): AudioHandle {
 
   function sfx(kind: 'step' | 'ok' | 'err' | 'coin' | 'win', pos?: { x: number; y: number; z: number }) {
     if (!ctx || ctx.state !== 'running' || !master) return;
+    if (muted) return;
     const t = ctx.currentTime;
     const dest: AudioNode = pos ? makePanner(pos.x, pos.y, pos.z) : master;
     if (pos) dest.connect(master);
@@ -216,17 +219,28 @@ export function createAudio(): AudioHandle {
     }
   }
 
+  function setMuted(m: boolean) {
+    muted = m;
+    if (master && ctx && ctx.state === 'running') {
+      master.gain.setTargetAtTime(m ? 0 : 0.34, ctx.currentTime, 0.05);
+    } else if (master) {
+      master.gain.value = m ? 0 : 0.34;
+    }
+  }
+
   return {
     start,
     update,
     setListener,
     sfx,
+    setMuted,
     snapshot: () => ({
       ok: !!ctx,
       state: ctx ? ctx.state : 'none',
       music: musicStarted,
       rain: rainLevel > 0.02,
       positional: true,
+      muted,
     }),
   };
 }
