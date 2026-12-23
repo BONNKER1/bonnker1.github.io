@@ -144,6 +144,8 @@ try {
   const outroPos = await evalJS('({ active: __dbg3d.cinematic().active, y: __dbg3d.camera.position.y })');
   await evalJS('__dbg3d.endOutro(); true');
   check('ending flyover camera runs and can be stopped', outroStart === true && outroPos.active === true && outroPos.y > 2, outroPos);
+  const nextHint = await evalJS('(() => { const el = document.getElementById("game3d-next"); return { hidden: el?.hasAttribute("hidden"), text: (el?.textContent || "").trim() }; })()');
+  check('next-step hint is visible after start', nextHint.hidden === false && nextHint.text.length > 0, nextHint);
 
   const hud = await evalJS('(() => ({ chips: document.querySelectorAll("#game3d-hud .game3d-chip").length, money: document.querySelector("#game3d-hud .game3d-chip[data-key=money] .val")?.textContent }))()');
   check('HUD shows 9 resource chips with money 50', hud.chips === 9 && hud.money === '50', hud);

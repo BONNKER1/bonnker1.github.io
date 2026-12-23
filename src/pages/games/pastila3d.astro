@@ -57,6 +57,7 @@ const ogImage = site + '/og-pastila3d.png';
       <button id="game3d-start" class="game3d-start" type="button">Войти во двор</button>
       <div id="game3d-prompt" class="game3d-prompt"></div>
       <div id="game3d-toast" class="game3d-toast"></div>
+      <div id="game3d-next" class="game3d-next" hidden></div>
       <div id="game3d-shop" class="game3d-overlay" hidden>
         <div class="game3d-shop-card" role="dialog" aria-modal="true" aria-label="Лавка улучшений">
           <div class="game3d-shop-head">
@@ -425,6 +426,28 @@ const ogImage = site + '/og-pastila3d.png';
   }
   .game3d-toast.show {
     opacity: 1;
+  }
+  .game3d-next {
+    position: absolute;
+    right: calc(20px + env(safe-area-inset-right));
+    bottom: calc(96px + env(safe-area-inset-bottom));
+    z-index: 12;
+    max-width: min(56vw, 340px);
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(25, 15, 8, 0.62);
+    border: 1px solid rgba(226, 198, 117, 0.4);
+    color: #fff3d6;
+    font: 600 12px/1.2 'Segoe UI', system-ui, sans-serif;
+    text-align: right;
+    pointer-events: none;
+  }
+  .game3d-next::before {
+    content: '➜ ';
+    color: #f2d27a;
+  }
+  .game3d-next[hidden] {
+    display: none;
   }
   .game3d-overlay {
     position: absolute;

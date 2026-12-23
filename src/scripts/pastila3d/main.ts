@@ -639,6 +639,8 @@ export function initPastila3D() {
     if (pauseBtn) pauseBtn.textContent = '⏸';
     initAudio();
     setHint(isTouch ? 'Джойстик — слева, обзор — свайп справа' : 'WASD — идти, мышь — обзор, Shift — бег');
+    nextEl?.removeAttribute('hidden');
+    updateNextHint();
     if (!isTouch) requestLock();
     if (withCinematic) beginCinematic();
   }
@@ -757,10 +759,40 @@ export function initPastila3D() {
   const promptEl = document.getElementById('game3d-prompt');
   const toastEl = document.getElementById('game3d-toast');
   const actionBtn = document.getElementById('game3d-action');
+  const nextEl = document.getElementById('game3d-next');
   let prompt = '';
   let promptStation: string | null = null;
   let promptWorld: string | null = null;
   let toastTimer = 0;
+  let nextText = '';
+  function nextStepText(): string {
+    const f = factoryCycle.stage;
+    const m = millCycle.stage;
+    const b = bakeryCycle.stage;
+    if (f === 'washed') return 'Свари пастилу в котле';
+    if (f === 'steamed') return 'Протри массу через сито';
+    if (f === 'pureed') return 'Разложи пастилу сушиться';
+    if (f === 'dried') return 'Нарежь пастилу ножом';
+    if (f === 'cutting') return 'Продолжай нарезать пастилу';
+    if (f === 'washing' || f === 'steaming' || f === 'drying') return 'Идёт производство — подожди';
+    if (b === 'kneaded') return 'Поставь тесто в печь';
+    if (b === 'baked') return 'Забери хлеб с полки';
+    if (m === 'ground' || m === 'sifting') return 'Просей муку через сито';
+    if (m === 'sifted') return 'Наполни мешок мукой';
+    if (state.pastila > 0 || state.berryPastila > 0 || state.bread > 0) return 'Продай товар на ярмарке';
+    if (state.flour >= 2) return 'Замеси тесто в пекарне';
+    if (state.wheat >= 2) return 'Смели зерно в мукомольне';
+    if (state.apples >= 3 || (state.apples >= 2 && state.berries >= 2)) return 'Помой плоды в мануфактуре';
+    return 'Собери яблоки в саду';
+  }
+  function updateNextHint() {
+    if (!nextEl) return;
+    const text = nextStepText();
+    if (text !== nextText) {
+      nextText = text;
+      nextEl.textContent = text;
+    }
+  }
 
   // маркер подсветки объекта под прицелом
   const focusRing = new THREE.Mesh(
@@ -2024,6 +2056,7 @@ export function initPastila3D() {
     const t = performance.now() * 0.001;
     updateWashFX(dt, t);
     updateStationFX(dt, t);
+    updateNextHint();
     // река: анимированный водный шейдер
     riverWaterMat.uniforms.uTime.value = t;
     riverWaterMat.uniforms.uAgitate.value = 0.08 + weather.snapshot().amount * 0.3;
