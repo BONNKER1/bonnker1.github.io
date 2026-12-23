@@ -537,6 +537,7 @@ export function initPastila3D() {
   let started = false;
   let paused = false;
   let soundMuted = false;
+  let endingPending = false;
   const isTouch = window.matchMedia('(pointer: coarse)').matches;
 
   // --- качество графики: тени, DPR и частицы (M6-06). На тачфоне включаем «низкое» ---
@@ -1075,6 +1076,7 @@ export function initPastila3D() {
     void startPostcard();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     winContinueBtn?.focus({ preventScroll: true });
+    endingPending = true;
   }
 
   function closeWin() {
@@ -1085,6 +1087,12 @@ export function initPastila3D() {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     setHint(isTouch ? 'Джойстик — слева, обзор — свайп справа, ✋ — действие' : 'WASD — идти, мышь — обзор, Shift — бег, E — действие');
     if (!isTouch) requestLock();
+    // концовка: после победы реальный игрок получает короткий облёт двора
+    if (endingPending) {
+      endingPending = false;
+      const ua = (navigator as unknown as { userActivation?: { isActive?: boolean } }).userActivation;
+      if (ua?.isActive === true) beginCinematic();
+    }
   }
 
   // --- фотомомент: скрыть HUD и сохранить чистый 3D-кадр (M9-04) ---
@@ -2144,6 +2152,9 @@ export function initPastila3D() {
     player,
     colliders,
     start: () => startGame(false),
+    cinematic: () => ({ active: cinematic.active }),
+    playOutro: () => { beginCinematic(); },
+    endOutro: () => { endCinematic(); },
     isStarted: () => started,
     teleport: (x: number, z: number, yaw = 0) => { player.x = x; player.z = z; player.yaw = yaw; player.vx = 0; player.vz = 0; },
     hitAt: (x: number, z: number) => colliders.filter((c) => circleHits(x, z, 0.01, c)).map((c) => c.name),

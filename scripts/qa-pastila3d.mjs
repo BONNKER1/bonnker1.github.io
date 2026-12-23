@@ -139,6 +139,11 @@ try {
   const muteOn = await evalJS('(() => { document.getElementById("game3d-mute").click(); return { text: document.getElementById("game3d-mute").textContent, muted: __dbg3d.audio().muted }; })()');
   const muteOff = await evalJS('(() => { document.getElementById("game3d-mute").click(); return { text: document.getElementById("game3d-mute").textContent, muted: __dbg3d.audio().muted }; })()');
   check('sound toggle mutes and restores audio', muteOn.muted === true && muteOn.text === '🔇' && muteOff.muted === false && muteOff.text === '🔊', { muteOn, muteOff });
+  const outroStart = await evalJS('(() => { __dbg3d.playOutro(); return __dbg3d.cinematic().active; })()');
+  await sleep(140);
+  const outroPos = await evalJS('({ active: __dbg3d.cinematic().active, y: __dbg3d.camera.position.y })');
+  await evalJS('__dbg3d.endOutro(); true');
+  check('ending flyover camera runs and can be stopped', outroStart === true && outroPos.active === true && outroPos.y > 2, outroPos);
 
   const hud = await evalJS('(() => ({ chips: document.querySelectorAll("#game3d-hud .game3d-chip").length, money: document.querySelector("#game3d-hud .game3d-chip[data-key=money] .val")?.textContent }))()');
   check('HUD shows 9 resource chips with money 50', hud.chips === 9 && hud.money === '50', hud);
