@@ -123,6 +123,17 @@ try {
     if (/Фото сохранено/.test(photoMsg)) break;
   }
   check('photo mode saves a PNG and confirms it', /Фото сохранено/.test(photoMsg), photoMsg);
+  const shareShown = await evalJS('(() => { const b = document.getElementById("game3d-share"); return !!b && !b.classList.contains("hidden"); })()');
+  check('share button appears after start', shareShown === true, shareShown);
+  await evalJS('(() => { const t = document.getElementById("game3d-toast"); if (t) t.textContent = ""; return true; })()');
+  await evalJS('document.getElementById("game3d-share").click(); true');
+  let frameShareMsg = '';
+  for (let i = 0; i < 16; i++) {
+    await sleep(60);
+    frameShareMsg = await evalJS('document.getElementById("game3d-toast")?.textContent || ""');
+    if (/Фото сохранено|поделились|Не удалось/.test(frameShareMsg)) break;
+  }
+  check('share frame uses Web Share or falls back to download', /Фото сохранено|поделились/.test(frameShareMsg), frameShareMsg);
 
   const hud = await evalJS('(() => ({ chips: document.querySelectorAll("#game3d-hud .game3d-chip").length, money: document.querySelector("#game3d-hud .game3d-chip[data-key=money] .val")?.textContent }))()');
   check('HUD shows 9 resource chips with money 50', hud.chips === 9 && hud.money === '50', hud);

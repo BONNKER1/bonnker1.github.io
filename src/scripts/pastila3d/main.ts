@@ -53,6 +53,7 @@ export function initPastila3D() {
   const startBtn = document.getElementById('game3d-start') as HTMLButtonElement | null;
   const photoBtn = document.getElementById('game3d-photo') as HTMLButtonElement | null;
   const pauseBtn = document.getElementById('game3d-pause') as HTMLButtonElement | null;
+  const shareBtn = document.getElementById('game3d-share') as HTMLButtonElement | null;
   const hintEl = document.getElementById('game3d-hint');
   if (!host || !canvas) return;
 
@@ -629,6 +630,7 @@ export function initPastila3D() {
     startBtn?.classList.add('hidden');
     document.getElementById('game3d-intro')?.classList.add('hidden');
     photoBtn?.classList.remove('hidden');
+    shareBtn?.classList.remove('hidden');
     pauseBtn?.classList.add('show');
     if (pauseBtn) pauseBtn.textContent = '⏸';
     initAudio();
@@ -1083,8 +1085,8 @@ export function initPastila3D() {
   }
 
   // --- фотомомент: скрыть HUD и сохранить чистый 3D-кадр (M9-04) ---
-  function takePhoto() {
-    if (!started || cinematic.active || !canvas) return;
+  function buildPhotoFrame(): string | null {
+    if (!started || cinematic.active || !canvas) return null;
     const cv = canvas;
     const els: (HTMLElement | null)[] = [
       document.getElementById('game3d-hud'),
@@ -1094,6 +1096,7 @@ export function initPastila3D() {
       document.getElementById('game3d-action'),
       document.querySelector('.game3d-crosshair') as HTMLElement | null,
       photoBtn,
+      shareBtn,
     ];
     for (const el of els) if (el) el.style.visibility = 'hidden';
     try {
@@ -1120,21 +1123,51 @@ export function initPastila3D() {
       g.font = '500 ' + Math.round(frame.height * 0.028) + "px 'Segoe UI', system-ui, sans-serif";
       g.textAlign = 'right';
       g.fillText(new Date().toLocaleDateString('ru-RU'), frame.width - pad * 2, frame.height - barH * 0.52);
-      const url = frame.toDataURL('image/png');
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'belevskaya-pastila-3d.png';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      showToast('📷 Фото сохранено');
+      return frame.toDataURL('image/png');
     } catch {
-      showToast('Не удалось сделать фото');
+      return null;
     } finally {
       for (const el of els) if (el) el.style.visibility = '';
     }
   }
+  function downloadPhoto(url: string) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'belevskaya-pastila-3d.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+  function takePhoto() {
+    const url = buildPhotoFrame();
+    if (!url) { showToast('Не удалось сделать фото'); return; }
+    downloadPhoto(url);
+    showToast('📷 Фото сохранено');
+  }
+  async function sharePhoto() {
+    const url = buildPhotoFrame();
+    if (!url) { showToast('Не удалось сделать фото'); return; }
+    try {
+      const blob = await (await fetch(url)).blob();
+      const file = new File([blob], 'belevskaya-pastila-3d.png', { type: 'image/png' });
+      const nav = navigator as unknown as {
+        canShare?: (data: { files?: File[] }) => boolean;
+        share?: (data: { files?: File[]; title?: string; text?: string }) => Promise<void>;
+      };
+      const ua = (navigator as unknown as { userActivation?: { isActive?: boolean } }).userActivation;
+      if (nav.share && nav.canShare && nav.canShare({ files: [file] }) && ua?.isActive === true) {
+        await nav.share({ files: [file], title: 'Белёвская пастила 3D', text: 'Моя пастильная мануфактура в Белёве!' });
+        showToast('📤 Кадром поделились');
+      } else {
+        downloadPhoto(url);
+        showToast('📷 Фото сохранено');
+      }
+    } catch (e) {
+      if ((e as { name?: string })?.name !== 'AbortError') showToast('Не удалось поделиться');
+    }
+  }
   photoBtn?.addEventListener('click', takePhoto);
+  shareBtn?.addEventListener('click', sharePhoto);
 
   winContinueBtn?.addEventListener('click', closeWin);
   winDownloadBtn?.addEventListener('click', async () => {
