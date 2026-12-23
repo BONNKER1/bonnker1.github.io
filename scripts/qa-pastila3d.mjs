@@ -873,6 +873,24 @@ try {
   const mSize = await evalJS('(() => { const r = document.getElementById("game3d-canvas").getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })()');
   check('mobile canvas fits viewport', mSize.w <= 844 && mSize.h <= 390, mSize);
   await shot('05_mobile');
+  const mUi = await evalJS(`(() => {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const r = (id) => { const el = document.getElementById(id); if (!el) return null; const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, shown: getComputedStyle(el).display !== 'none' }; };
+    const inside = (q) => !!q && q.shown && q.l >= -1 && q.r <= vw + 1 && q.t >= -1 && q.b <= vh + 1;
+    const hud = r('game3d-hud');
+    const nextEl = document.getElementById('game3d-next');
+    return {
+      vw, vh,
+      photo: inside(r('game3d-photo')),
+      share: inside(r('game3d-share')),
+      mute: inside(r('game3d-mute')),
+      next: inside(r('game3d-next')) && ((nextEl && nextEl.textContent) || '').trim().length > 0,
+      hudInside: !!hud && hud.l >= -1 && hud.r <= vw + 1,
+      overflowX: document.documentElement.scrollWidth <= vw + 1,
+    };
+  })()`);
+  check('mobile gameplay UI fits: photo/share/mute/next/hud', mUi.photo && mUi.share && mUi.mute && mUi.next && mUi.hudInside && mUi.overflowX, mUi);
+  await shot('05b_mobile_hud');
 
   // экран победы на телефоне помещается в экран
   await evalJS('(() => { __dbg3d.setDayPhase(0.17); Object.assign(__dbg3d.state, { money: 995, pastila: 1, berryPastila: 0, bread: 0, won: false, showWin: false }); __dbg3d.updateHud(); return __dbg3d.useWorld("market").ok; })()');
