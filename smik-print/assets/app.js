@@ -681,20 +681,39 @@
   var lbImg = $('#lbImg');
   var lbCaption = $('#lbCaption');
   var zooms = $$('.zoom');
+  var illustrationZooms = zooms.filter(function (b) { return !b.classList.contains('work'); });
+  var lbList = illustrationZooms.length ? illustrationZooms : zooms;
   var lbIndex = 0;
   var lastFocused = null;
 
+  function captionFor(btn) {
+    if (btn.classList.contains('work')) {
+      return btn.dataset.alt || 'Наши работы';
+    }
+    return (btn.dataset.alt ? btn.dataset.alt + ' · ' : '') + AI_NOTE;
+  }
+
   function openLightbox(i) {
-    lbIndex = (i + zooms.length) % zooms.length;
-    var btn = zooms[lbIndex];
+    lbIndex = (i + lbList.length) % lbList.length;
+    var btn = lbList[lbIndex];
     var img = $('img', btn);
     lbImg.src = btn.dataset.full || img.src;
     lbImg.alt = btn.dataset.alt || img.alt;
-    lbCaption.textContent = (btn.dataset.alt ? btn.dataset.alt + ' · ' : '') + AI_NOTE;
+    lbCaption.textContent = captionFor(btn);
     lastFocused = document.activeElement;
     lightbox.hidden = false;
     document.body.style.overflow = 'hidden';
     $('#lbClose').focus();
+  }
+  function openZoom(btn) {
+    var g = btn.dataset.group;
+    if (g) {
+      lbList = zooms.filter(function (b) { return b.dataset.group === g; });
+    } else {
+      lbList = illustrationZooms.length ? illustrationZooms : [btn];
+    }
+    var idx = lbList.indexOf(btn);
+    openLightbox(idx === -1 ? 0 : idx);
   }
   function closeLightbox() {
     lightbox.hidden = true;
@@ -702,8 +721,8 @@
     if (lastFocused && lastFocused.focus) lastFocused.focus();
   }
 
-  zooms.forEach(function (btn, i) {
-    btn.addEventListener('click', function () { openLightbox(i); });
+  zooms.forEach(function (btn) {
+    btn.addEventListener('click', function () { openZoom(btn); });
   });
   $('#lbClose').addEventListener('click', closeLightbox);
   $('#lbPrev').addEventListener('click', function () { openLightbox(lbIndex - 1); });
@@ -743,7 +762,7 @@
     var firstImg = $('img', firstBtn);
     lbImg.src = firstBtn.dataset.full || firstImg.src;
     lbImg.alt = firstBtn.dataset.alt || firstImg.alt;
-    lbCaption.textContent = (firstBtn.dataset.alt ? firstBtn.dataset.alt + ' · ' : '') + AI_NOTE;
+    lbCaption.textContent = captionFor(firstBtn);
   }
 
   // Сообщение об ошибке загрузки картинок (если файлы не лежат рядом с index.html)

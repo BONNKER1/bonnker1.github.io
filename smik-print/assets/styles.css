@@ -162,23 +162,27 @@ p{margin:0 0 .8em}
 .card[hidden]{display:none}
 
 .media{margin:0;position:relative;background:#eef1f7}
-.media .zoom{
+.media-frame{position:relative}
+.media-frame .zoom{
   display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;
   aspect-ratio:4/5;overflow:hidden;
 }
-.media img{width:100%;height:100%;object-fit:cover;transition:transform .35s ease}
-.media .zoom:hover img{transform:scale(1.04)}
+.media-frame img{width:100%;height:100%;object-fit:cover;transition:transform .35s ease}
+.media-frame .zoom:hover img{transform:scale(1.04)}
 .media figcaption{
   position:absolute;left:10px;bottom:10px;right:10px;
   background:rgba(17,24,39,.72);color:#fff;font-size:11.5px;line-height:1.35;
   padding:6px 9px;border-radius:8px;backdrop-filter:blur(4px);
 }
-.media-empty{
-  aspect-ratio:4/5;display:grid;place-items:center;
-  background:
-    repeating-linear-gradient(135deg,#eef1f7 0 14px,#e7ebf3 14px 28px);
-  color:#9aa6bb;
+.works{padding:12px 14px 14px;background:#fff;border-top:1px solid var(--line)}
+.works-label{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.works-grid{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.works-grid .zoom{
+  flex:0 0 64px;width:64px;height:64px;padding:0;border:0;border-radius:10px;
+  overflow:hidden;background:#eef1f7;cursor:zoom-in;
 }
+.works-grid img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s ease}
+.works-grid .zoom:hover img{transform:scale(1.06)}
 .card-body{padding:18px 18px 20px;display:flex;flex-direction:column;gap:8px;flex:1}
 .card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .card-top h3{margin:0;font-size:19px}
@@ -197,6 +201,18 @@ p{margin:0 0 .8em}
   background:#fff;border:1px dashed var(--line);border-radius:14px;
   padding:26px;text-align:center;color:var(--muted);
 }
+
+/* ---------- Монтаж вывесок: галерея работ ---------- */
+.montazh{
+  margin-top:36px;background:#fff;border:1px solid var(--line);border-radius:22px;
+  padding:clamp(18px,3vw,30px);box-shadow:var(--shadow);
+}
+.montazh .head{margin-bottom:18px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.shot{margin:0;border-radius:14px;overflow:hidden;background:#eef1f7}
+.shot .zoom{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;aspect-ratio:4/3;overflow:hidden}
+.shot img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s ease}
+.shot .zoom:hover img{transform:scale(1.04)}
 
 /* ---------- Форма расчёта ---------- */
 .config{
@@ -403,6 +419,8 @@ input[aria-invalid="true"]{border-color:var(--red)}
   .actions .btn,.tool-row .btn,.send-row .btn{width:100%}
   .hero-card{padding:20px}
   .lb-nav{width:44px;height:44px}
+  .gallery{grid-template-columns:repeat(2,1fr)}
+  .montazh{padding:16px}
 }
 
 @media (prefers-reduced-motion:reduce){
